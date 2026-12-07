@@ -5,7 +5,7 @@
     root.classList.add('pe');
     let physics = false, expanded = true, wide = false;
     let lastNative = null;
-    let screen = 'game', returnTab = null, returnWide = false, returnPhysics = false, returnScroll = 0;
+    let screen = 'game', returnTab = null, returnWide = false, returnPhysics = false, returnScroll = 0, returnAnchor = null, logOrigin = 'game', filtersOpen = false;
     const openActions = new Set(), openResources = new Set();
     let pendingScroll = null;
     const workspaceScreens = new Set(['options','save','about','reset']);
@@ -14,7 +14,7 @@
         wide = next;
         root.dataset.wide = String(next);
         const b = document.querySelector('#pe-wide');
-        if (b) { b.textContent = next ? 'Panels' : 'Full width'; b.setAttribute('aria-pressed',String(next)); }
+        if (b) { b.querySelector('strong').textContent = next ? 'Show split panels' : 'Full width'; b.setAttribute('aria-pressed',String(next)); }
     };
     function nativeTabs() {
         const nav = document.querySelector('#mainColumn > .content > .b-tabs > .tabs') ||
@@ -44,18 +44,51 @@
         if(pane) pane.hidden=next!=='menu';
         const menu=document.getElementById('pe-menu');
         if(menu) menu.textContent=next==='game'?'Menu':'Back';
-        const full=document.getElementById('pe-wide');
-        if(full) full.hidden=next!=='game';
+        if(next==='log') filtersOpen=false;
+        syncLog();
         const title=document.querySelector('#pe-title strong');
-        if(title) title.textContent=({options:'Settings',save:'Save management',about:'About',reset:'Reset game'})[next]||'Physics Evolved';
+        if(title) title.textContent=({options:'Settings',save:'Save management',about:'About',reset:'Reset game',log:'Message log'})[next]||'Physics Evolved';
         scrollRight(); schedule();
     }
+    function rememberGame() {
+        const pane=rightPane();
+        returnTab=nativeTabs().find(t=>t.li.classList.contains('is-active'))?.index ?? 0;
+        returnWide=wide; returnPhysics=physics; returnScroll=pane?.scrollTop||0;
+        const top=pane?.getBoundingClientRect().top||0;
+        const first=[...(pane?.querySelectorAll('.action[id]')||[])].find(el=>el.getClientRects().length&&el.getBoundingClientRect().bottom>top);
+        returnAnchor=first?{anchor:first.id,y:first.getBoundingClientRect().top-top}:null;
+    }
     function openMenu() {
-        if(screen==='game') {
-            returnTab=nativeTabs().find(t=>t.li.classList.contains('is-active'))?.index ?? 0;
-            returnWide=wide; returnPhysics=physics; returnScroll=rightPane()?.scrollTop||0;
-        }
+        if(screen==='game') rememberGame();
         setPhysics(false); setWide(false); setScreen('menu');
+        setWideMenuLabel();
+    }
+    function setWideMenuLabel() {
+        const b=document.querySelector('#pe-wide');
+        if(b){b.querySelector('strong').textContent=returnWide?'Show split panels':'Full width';b.setAttribute('aria-pressed',String(returnWide));}
+    }
+    function openLog() {
+        if(screen!=='game'&&screen!=='menu') return;
+        logOrigin=screen;
+        if(screen==='game')rememberGame();
+        setPhysics(false);setWide(true);setScreen('log');
+    }
+    function syncLog() {
+        const toggle=document.getElementById('pe-log-filters');
+        if(toggle){toggle.setAttribute('aria-expanded',String(filtersOpen));toggle.textContent=filtersOpen?'Hide controls':'Filters & controls';}
+        root.dataset.peLogFilters=String(filtersOpen);
+    }
+    function installLog(queue) {
+        const log=queue?.querySelector('#msgQueue');
+        if(!log||log.querySelector('#pe-log-open'))return;
+        const open=document.createElement('button');open.id='pe-log-open';open.type='button';open.textContent='Message log ›';
+        open.addEventListener('click',openLog);
+        const filters=document.createElement('button');filters.id='pe-log-filters';filters.type='button';
+        filters.addEventListener('click',()=>{filtersOpen=!filtersOpen;syncLog();});
+        log.prepend(open,filters);
+        const messages=log.querySelector('#msgQueueLog');
+        if(messages)messages.addEventListener('click',()=>{if(screen!=='log')openLog();});
+        syncLog();
     }
     function openWorkspace(next) {
         const tab=settingsTab();
@@ -67,11 +100,15 @@
     }
     function back() {
         if(screen==='game') return false;
+        if(screen==='log'&&logOrigin==='game') return restoreGame();
         if(screen!=='menu'){openMenu();return true;}
+        return restoreGame();
+    }
+    function restoreGame(){
         const t=nativeTabs().find(t=>t.index===returnTab && t.visible) || nativeTabs().find(t=>t.visible&&t.index!==7);
-        if(t) t.anchor.click();
+        if(t&&!t.li.classList.contains('is-active')) t.anchor.click();
         setPhysics(returnPhysics && Boolean(document.querySelector('#pe-physics [data-investigation]:not([hidden])')));
-        setWide(returnWide); setScreen('game'); pendingScroll={top:returnScroll,tab:t?.index}; schedule();
+        setWide(returnWide); setScreen('game'); pendingScroll={top:returnScroll,tab:t?.index,...returnAnchor,relative:true}; schedule();
         return true;
     }
     window.peHandleBack=back;
@@ -160,12 +197,9 @@
         if (!document.getElementById('pe-title')) {
             const bar = document.createElement('header'); bar.id='pe-title';
             const title = document.createElement('strong'); title.textContent='Physics Evolved';
-            const full = document.createElement('button'); full.id='pe-wide'; full.type='button';
-            full.textContent='Full width'; full.setAttribute('aria-pressed','false');
-            full.addEventListener('click',()=>setWide(!wide));
             const menu = document.createElement('button'); menu.type='button'; menu.id='pe-menu'; menu.textContent='Menu';
             menu.addEventListener('click',()=>{if(!back())openMenu();});
-            bar.append(title,full,menu);
+            bar.append(title,menu);
             document.body.prepend(bar);
         }
         if (!document.getElementById('pe-sections')) {
@@ -177,7 +211,7 @@
                 expanded=!expanded; list.hidden=!expanded;
                 toggle.setAttribute('aria-expanded',String(expanded)); syncTabs();
             });
-            nav.append(toggle,list); left.prepend(nav);
+            nav.append(list); left.prepend(nav); document.getElementById('pe-title').prepend(toggle);
         }
         if (!document.getElementById('pe-physics')) {
             const pane=document.createElement('section'); pane.id='pe-physics'; pane.setAttribute('aria-label','Physics research'); pane.hidden=!physics;
@@ -190,6 +224,7 @@
             const node=document.getElementById(id);
             if(node && node.parentNode!==queue) queue.append(node);
         }
+        installLog(queue);
         syncTabs();
         installResources();
         for(const action of right.querySelectorAll('.action[id]')) {
@@ -233,7 +268,7 @@
             if(saved.anchor){
                 const replacement=document.getElementById(saved.anchor);
                 if(replacement&&replacement.getClientRects().length){
-                    right.scrollTop+=replacement.getBoundingClientRect().top-saved.y;
+                    right.scrollTop+=replacement.getBoundingClientRect().top-(saved.relative?right.getBoundingClientRect().top:0)-saved.y;
                 }
             }
         }
@@ -263,13 +298,19 @@
             pane.setAttribute('aria-label','Main menu');
             for(const [key,name,detail] of [
                 ['options','Settings','Appearance, game options and controls'],
+                ['wide','Full width','Change gameplay panel layout'],
+                ['log','Message log','View messages and filters'],
                 ['save','Save management','Import, export and restore'],
                 ['about','About','Version, attribution and licenses'],
                 ['reset','Reset game','Reset options and warnings']]) {
                 const b=document.createElement('button'); b.type='button'; b.dataset.workspace=key;
                 const title=document.createElement('strong'); title.textContent=name;
                 const hint=document.createElement('span'); hint.textContent=detail;
-                b.append(title,hint); b.addEventListener('click',()=>openWorkspace(key)); pane.append(b);
+                b.append(title,hint);
+                if(key==='wide'){b.id='pe-wide';b.addEventListener('click',()=>{returnWide=!returnWide;restoreGame();});}
+                else if(key==='log')b.addEventListener('click',openLog);
+                else b.addEventListener('click',()=>openWorkspace(key));
+                pane.append(b);
             }
             right.append(pane);
         }
@@ -281,6 +322,19 @@
             const kind=child.id==='pe-about'?'about':child.classList.contains('reset')?'reset':
                 child.classList.contains('importExport')&&child.querySelector('#importExport')?'save':'options';
             if(child.dataset.peWorkspace!==kind) child.dataset.peWorkspace=kind;
+        }
+        // Add headings without reparenting any Vue-managed controls.
+        const sections=[
+            ['appearance','Appearance & language',settings.querySelector('.theme')],
+            ['queue','Construction queue',settings.querySelector('.queue')],
+            ['game','Gameplay & interaction',settings.querySelector('.setting:not(.stringPack)')],
+            ['keys','Keyboard shortcuts', [...settings.children].find(el=>el.querySelector('#x10Key'))],
+            ['strings','Custom translations',settings.querySelector('.stringPack')]
+        ];
+        for(const [key,title,first] of sections){
+            if(!first||settings.querySelector('[data-pe-category="'+key+'"]'))continue;
+            const h=document.createElement('h3');h.className='pe-settings-heading';h.dataset.peCategory=key;
+            h.dataset.peWorkspace='options';h.textContent=title;first.before(h);
         }
         const saves=settings.querySelector('[data-pe-workspace="save"]');
         if(saves && !saves.querySelector('#pe-import-file')) {
@@ -364,7 +418,7 @@
             const a=document.createElement('span'), b=document.createElement('span');
             a.textContent=name; b.textContent=value; item.append(a,b); return item;
         };
-        const items=[line('Resource',data.name),line('Stored',data.amount)];
+        const items=[];
         if(data.capacity!==null) items.push(line('Capacity',data.capacity));
         items.push(line('Net rate',data.rate+'/s'));
         if(data.seconds!==null && Number.isFinite(data.seconds)) items.push(line(data.direction,timeLabel(data.seconds)));
@@ -395,6 +449,14 @@
         }
     }
     function refreshVisible() {
+        for(const wrapper of document.querySelectorAll('#evolution .evolving')){
+            const progress=wrapper.querySelector('progress');
+            if(!progress)continue;
+            let label=wrapper.querySelector('.pe-evolution-label');
+            if(!label){label=document.createElement('span');label.className='pe-evolution-label';wrapper.append(label);}
+            const value='Evolving · '+Math.round(progress.value/progress.max*100)+'%';
+            if(label.textContent!==value)label.textContent=value;
+        }
         document.querySelectorAll('#mainColumn .action.pe-open').forEach(refreshPanel);
         document.querySelectorAll('#mainColumn .action[id]').forEach(refreshProgress);
         document.querySelectorAll('#resources > .resource').forEach(row=>{
@@ -405,6 +467,12 @@
     // the simulation without running additional simulation ticks.
     document.addEventListener('pe-action-complete',()=>{refreshVisible();schedule();});
     setInterval(refreshVisible,500);
+    document.addEventListener('pointerup',e=>{
+        if(e.pointerType!=='touch')return;
+        for(const node of document.querySelectorAll('#main .hl-ca,#main .hl-cna'))node.classList.remove('hl-ca','hl-cna');
+        const el=e.target.closest('a.button,.pe-build,.pe-details,.pe-resource-toggle');
+        if(el)requestAnimationFrame(()=>{if(document.activeElement===el)el.blur();});
+    });
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshVisible();schedule();}});
     let pending=false;
     function schedule(){

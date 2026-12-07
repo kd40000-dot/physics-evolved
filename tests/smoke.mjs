@@ -63,6 +63,10 @@ try {
     await resource.locator('.pe-resource-toggle').click();
     assert.ok(await resource.locator('.pe-resource-panel').isVisible());
     assert.match(await resource.locator('.pe-resource-panel').innerText(),/Capacity/);
+    await resource.locator('.count').dispatchEvent('mouseover');
+    assert.equal(await page.locator('#popper').isVisible(),false);
+    await resource.dispatchEvent('mouseover');
+    assert.equal(await page.locator('#main .hl-ca,#main .hl-cna').count(),0);
     await resource.locator('.pe-resource-toggle').click();
     assert.equal(await resource.locator('.pe-resource-panel').isVisible(),false);
     // Unlock a real paid action via ordinary play and check the resource label
@@ -136,10 +140,24 @@ try {
     const menuStart=await page.locator('#cntRNA').innerText();
     await page.waitForFunction(old=>parseFloat(document.querySelector('#cntRNA').textContent)>parseFloat(old),menuStart,{timeout:15000});
     await page.locator('#pe-menu').click();
+    await page.locator('#pe-menu').click();
     await page.locator('#pe-wide').click();
-    assert.equal(await page.locator('.leftColumn').isVisible(),false);
+    await page.locator('.leftColumn').waitFor({state:'hidden'});
+    await page.locator('#pe-menu').click();
     await page.locator('#pe-wide').click();
-    assert.equal(await page.locator('.leftColumn').isVisible(),true);
+    await page.locator('.leftColumn').waitFor({state:'visible'});
+    assert.equal(await page.locator('#msgQueueFilters').isVisible(),false);
+    await page.locator('#pe-log-open').click();
+    await page.locator('#pe-log-filters').waitFor({state:'visible'});
+    assert.equal(await action.isVisible(),false);
+    assert.equal(await page.locator('#msgQueueFilters').isVisible(),false);
+    await page.locator('#pe-log-filters').click();
+    assert.ok(await page.locator('#msgQueueFilters').isVisible());
+    assert.ok(await page.locator('#msgQueueHeader').isVisible());
+    await page.locator('#pe-log-filters').click();
+    assert.equal(await page.locator('#msgQueueFilters').isVisible(),false);
+    await page.locator('#pe-menu').click();
+    await action.waitFor({state:'visible'});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+2));
     await page.locator('#pe-menu').click();
     await page.locator('#pe-menu-pane').waitFor({state:'visible'});
@@ -151,6 +169,9 @@ try {
     await page.locator('#settings').waitFor({state:'visible'});
     assert.equal(await page.locator('.leftColumn').isVisible(),false);
     assert.ok(await page.locator('#settings .theme').isVisible());
+    assert.equal(await page.locator('#msgQueue').isVisible(),false);
+    assert.equal(await page.locator('#topBar').isVisible(),false);
+    assert.ok(await page.locator('[data-pe-category=appearance]').isVisible());
     assert.equal(await action.isVisible(),false);
     assert.equal(await page.locator('#importExport').isVisible(),false);
     await page.locator('#pe-menu').click();
@@ -172,7 +193,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha10',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha11',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);

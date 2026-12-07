@@ -336,3 +336,51 @@ html.pe #main .content .evolving::after { position:absolute; inset:0; height:18p
 @media (prefers-reduced-motion:reduce) {
     html.pe #main .content .action.pe-card-action > .pe-affordability span { transition:none; }
 }
+
+/* Alpha 11: header aligned with gameplay, compact native log and full log view. */
+html.pe #pe-title { display:grid; grid-template-columns:minmax(0,40fr) minmax(0,1fr) auto; gap:0; padding:0; min-height:42px; }
+html.pe #pe-title #pe-section-toggle { grid-column:1; grid-row:1; border-bottom:0; border-right:1px solid #8886; min-height:42px; padding:5px 7px; }
+html.pe #pe-title strong { grid-column:2; grid-row:1; padding-left:7px; text-align:center; font-size:.86rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html.pe #pe-title #pe-menu { grid-column:3; grid-row:1; }
+html.pe[data-wide=true] #pe-title { grid-template-columns:minmax(0,1fr) auto; }
+html.pe[data-wide=true] #pe-title #pe-section-toggle { display:none; }
+html.pe[data-wide=true] #pe-title strong { grid-column:1; }
+html.pe[data-wide=true] #pe-title #pe-menu { grid-column:2; }
+html.pe #pe-sections { border-bottom:0; }
+html.pe #topBar { margin-left:40%; min-height:22px; padding:2px 6px; border-bottom:1px solid #8885; }
+html.pe[data-wide=true] #topBar { margin-left:0; }
+html.pe #sideQueue #msgQueue { height:11dvh !important; max-height:11dvh; padding:2px 5px; }
+html.pe #msgQueueHeader, html.pe #msgQueueFilters, html.pe #pe-log-filters { display:none !important; }
+html.pe #pe-log-open, html.pe #pe-log-filters { font:inherit; background:transparent; color:inherit; border:0; padding:2px 0; text-align:left; cursor:pointer; }
+html.pe #pe-log-open { display:block; font-size:.68rem; min-height:21px; }
+html.pe #msgQueueLog { cursor:pointer; }
+html.pe[data-pe-screen=log] #main > .columns, html.pe[data-pe-screen=log] #topBar,
+html.pe[data-pe-screen=log] #buildQueue { display:none !important; }
+html.pe[data-pe-screen=log] #sideQueue { flex:1 1 0; max-height:none; min-height:0; overflow:hidden; }
+html.pe[data-pe-screen=log] #sideQueue #msgQueue { display:flex; flex-direction:column; height:100% !important; max-height:none; min-height:0; padding:6px; overflow:hidden; }
+html.pe[data-pe-screen=log] #pe-log-open { display:none; }
+html.pe[data-pe-screen=log] #pe-log-filters { display:block !important; min-height:36px; border-bottom:1px solid #8886; }
+html.pe[data-pe-screen=log][data-pe-log-filters=true] #msgQueueHeader { display:flex !important; }
+html.pe[data-pe-screen=log][data-pe-log-filters=true] #msgQueueFilters { display:flex !important; flex-wrap:wrap; gap:5px; padding:6px 0; }
+html.pe[data-pe-screen=log] #msgQueueLog { flex:1 1 0; min-height:0; overflow:auto; cursor:auto; }
+html.pe:is([data-pe-screen=options],[data-pe-screen=save],[data-pe-screen=about],[data-pe-screen=reset]) #topBar,
+html.pe:is([data-pe-screen=options],[data-pe-screen=save],[data-pe-screen=about],[data-pe-screen=reset]) #sideQueue { display:none !important; }
+html.pe #settings .pe-settings-heading { font-size:.94rem; font-weight:600; color:inherit; margin:15px 0 5px; padding:5px 0; border-bottom:1px solid #8888; }
+html.pe #settings .keyMap { display:grid; grid-template-columns:minmax(0,1fr) minmax(70px,35%); width:100%; min-width:0; gap:8px; align-items:center; }
+html.pe #settings .keyMap > span { width:auto; min-width:0; overflow-wrap:anywhere; }
+html.pe #settings .keyMap .control { width:100%; max-width:100%; min-width:0; }
+html.pe #settings .keyMap input { width:100%; min-width:0; }
+html.pe #settings input:not([type=checkbox]):not([type=radio]):not([type=file]), html.pe #settings textarea {
+    color:inherit; background:color-mix(in srgb,currentColor 7%,transparent); border:1px solid #8888;
+}
+html.pe #settings .stringPack { display:flex; flex-wrap:wrap; gap:6px; max-width:100%; min-width:0; }
+html.pe #settings .stringPack input[type=file] { display:none; }
+html.pe #settings .stringPack button { max-width:100%; white-space:normal; height:auto; min-height:36px; margin:0; }
+html.pe #settings .importExport { max-width:100%; min-width:0; }
+html.pe #main .content .evolving::after { content:none; }
+html.pe #main .content .evolving .pe-evolution-label { display:block; position:static; color:inherit; font-size:.76rem; text-align:center; padding:3px 0; }
+html.pe #main .content .evolving .progress { height:8px; }
+@media (hover:none) {
+    html.pe #main .content .action.pe-card-action > a.button.hl-ca .aTitle,
+    html.pe #main .content .action.pe-card-action > a.button.hl-cna .aTitle { color:inherit; }
+}

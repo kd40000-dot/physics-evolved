@@ -152,3 +152,13 @@ path.write_text(s)
 s = path.read_text()
 replace('id="mainTabs" v-model="s.civTabs" :animated="s.animated"', 'id="mainTabs" v-model="s.civTabs" :animated="false"')
 path.write_text(s)
+
+# Do not install desktop count/rate popovers or hover cross-highlights on
+# sidebar resources; inline resource panels are their mobile replacement.
+path = Path(sys.argv[1]) / 'src/resources.js'
+s = path.read_text()
+replace('function breakdownPopover(id,name,type){', '''function breakdownPopover(id,name,type){
+    const target = document.getElementById(id);
+    if (target && target.closest('#resources')) return;''')
+replace("    $(`#res${name}`).on('mouseover',function(){", "    $(`#res${name}`).on('mouseover',function(){\n        if (document.documentElement.classList.contains('pe')) return;")
+path.write_text(s)
