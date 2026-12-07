@@ -133,6 +133,37 @@ try {
     await membrane.waitFor({state:'visible'});
     await membrane.locator('.pe-details').click();
     assert.ok(await membrane.locator('.pe-cost-row').first().isVisible());
+    // Render a real native cost with three resource states, then restore the
+    // isolated browser's original resource values before normal play resumes.
+    const costStates=await membrane.evaluate(el=>{
+        const row=el.querySelector('.pe-cost-row[data-pe-resource="RNA"]');
+        const res=document.querySelector('#resRNA').__vue__.$data;
+        const required=Number(row.dataset.peRequired);
+        if(!Number.isFinite(required)||required<=0||typeof res.amount!=='number')throw Error('Missing native RNA state');
+        const original={amount:res.amount,max:res.max};
+        const read=()=>{
+            const temp=document.createElement('div');el.peAction.render(temp);
+            const value=temp.querySelector('.pe-cost-row[data-pe-resource="RNA"] > [data-pe-cost-state]');
+            return {state:value.dataset.peCostState,warning:value.classList.contains('has-text-warning'),danger:value.classList.contains('has-text-danger'),storage:el.peAction.storageBlocked(),text:value.textContent};
+        };
+        try {
+            res.amount=required;res.max=required;const met=read();
+            res.amount=0;res.max=required;const waiting=read();
+            res.max=required-1;const storage=read();
+            res.max=-1;const uncapped=read();
+            return {met,waiting,storage,uncapped};
+        } finally {res.amount=original.amount;res.max=original.max;}
+    });
+    assert.equal(costStates.met.state,'met');
+    assert.equal(costStates.waiting.state,'waiting');
+    assert.equal(costStates.waiting.warning,true);
+    assert.equal(costStates.waiting.danger,false);
+    assert.equal(costStates.storage.state,'storage');
+    assert.equal(costStates.storage.danger,true);
+    assert.equal(costStates.storage.storage,true);
+    assert.equal(costStates.uncapped.state,'waiting');
+    assert.equal(costStates.uncapped.storage,false);
+    assert.ok(!costStates.storage.text.includes('*'));
     const purchase=await page.evaluate(()=>{
         const before=document.querySelector('#cntRNA').textContent;
         document.querySelector('#evolution-membrane .pe-build').click();
@@ -286,6 +317,7 @@ try {
     assert.equal(await page.evaluate(()=>window.peHandleBack()),true);
     await action.waitFor({state:'visible'});
     assert.ok(await page.locator('.leftColumn').isVisible());
+    {
     // Exercise the mobile decorator using native-shaped workforce rows without
     // modifying the player's real save or bypassing the actual engine rules.
     await page.evaluate(()=>{
@@ -322,6 +354,7 @@ try {
     assert.equal(await page.locator('.pe-info-toggle').count(),0);
     assert.equal(await page.locator('#topBar .pe-calendar-toggle').count(),1);
     await page.locator('#pe-worker-fixture').evaluate(el=>el.remove());
+    }
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
     await page.close();

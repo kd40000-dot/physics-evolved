@@ -483,6 +483,11 @@
         const meter=action.querySelector(':scope > .pe-affordability');
         if(!meter || !action.peAction || !action.getClientRects().length) return;
         const enqueue=action.querySelector('.pe-enqueue');if(enqueue)enqueue.hidden=!action.peAction.canQueue?.();
+        const storage=Boolean(action.peAction.storageBlocked?.());
+        const affordable=action.peAction.affordable?.() ?? true;
+        action.dataset.peAffordability=affordable?'met':storage?'storage':'waiting';
+        const build=action.querySelector('.pe-build');
+        if(build&&build.disabled===affordable)build.disabled=!affordable;
         const ratio=action.peAction.progress();
         meter.hidden=!action.peAction.hasCost;
         const width=ratio===null?'0%':(Math.round(ratio*1000)/10)+'%';
@@ -492,6 +497,8 @@
         if(timer && !timer.hidden){
             const value=action.peAction.timer();
             if(timer.textContent!==value) timer.textContent=value;
+            timer.classList.toggle('has-text-danger',storage);
+            timer.classList.toggle('has-text-advanced',!storage);
             action.classList.toggle('pe-has-timer',Boolean(value));
         }
     }

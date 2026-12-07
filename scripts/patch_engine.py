@@ -30,6 +30,8 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
                 document.dispatchEvent(new Event('pe-action-complete'));
             },
             hasCost: Boolean(c_action.cost) && !old,
+            affordable: () => !old && checkAffordable(c_action,false,['genes','blood'].includes(action)),
+            storageBlocked: () => !old && peStorageBlocked(c_action,['genes','blood'].includes(action)),
             canQueue: () => !old && (action === 'tech' ? Boolean(global.tech.r_queue) && !(c_action.no_queue && c_action.no_queue()) && global.r_queue.queue.length < global.r_queue.max && !global.r_queue.queue.some(item=>item.id===id) :
                 !['genes','blood'].includes(action) && !['spcdock-launch_ship'].includes(id) && Boolean(global.tech.queue) && global.queue.queue.reduce((sum,item)=>sum+Math.ceil(item.q/item.qs),0)<global.queue.max &&
                 (c_action.queue_complete ? c_action.queue_complete() : Number.MAX_SAFE_INTEGER)>global.queue.queue.filter(item=>item.id===id).reduce((sum,item)=>sum+item.q,0)),
@@ -39,12 +41,15 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
                 document.dispatchEvent(new Event('pe-action-complete'));
             },
             timer: () => {
-                if (old || !c_action.cost || checkAffordable(c_action) || !checkAffordable(c_action,true)) return '';
+                const raw = ['genes','blood'].includes(action);
+                if (old || !c_action.cost || checkAffordable(c_action,false,raw)) return '';
+                if (peStorageBlocked(c_action,raw)) return 'Requires more storage';
+                if (!checkAffordable(c_action,true,raw)) return '';
                 const estimate = timeCheck(c_action,false,true).t;
                 return Number.isFinite(estimate) && estimate > 0 ? loc('action_ready',[timeFormat(estimate)]) : '';
             },
             progress: () => {
-                if (old || !c_action.cost) return null;
+                if (old || !c_action.cost || peStorageBlocked(c_action,['genes','blood'].includes(action))) return null;
                 if (checkAffordable(c_action,false,['genes','blood'].includes(action))) return 1;
                 const costs = ['genes','blood'].includes(action) ? c_action.cost : adjustCosts(c_action);
                 let ratio = 1, any = false;
@@ -74,7 +79,11 @@ replace('                        cost.append($(`<div class="${color} res-${res}"
                             const row = $('<div class="pe-cost-row"></div>');
                             row.append($('<span></span>').text(label.replace(/: $/,'')));
                             const value = $('<span></span>').text(sizeApproximation(have,1)+' / '+display_cost);
-                            value.toggleClass('has-text-danger',have < res_cost);
+                            const state = peCostState(global.resource[f_res],res_cost);
+                            row.attr('data-pe-resource',f_res).attr('data-pe-required',res_cost);
+                            value.attr('data-pe-cost-state',state);
+                            if (state==='storage')value.addClass('has-text-danger').attr('aria-label',value.text()+'; insufficient storage capacity');
+                            else if (state==='waiting')value.addClass('has-text-warning').attr('aria-label',value.text()+'; insufficient resources');
                             row.append(value);
                             cost.append(row);
                         } else {
@@ -88,6 +97,28 @@ part=s[start:end]
 part=part.replace("if (obj && obj['time']){","if (obj && obj['time'] && !inline){")
 part=part.replace("if (!old && c_action.id.substring(0,5) !== 'blood'", "if (!inline && !old && c_action.id.substring(0,5) !== 'blood'")
 s=s[:start]+part+s[end:]
+# Supply has a separate native storage structure rather than global.resource.
+start = s.index('export function actionDesc(')
+end = s.index('export function removeAction(',start)
+part = s[start:end]
+a = part.index("else if (res === 'Supply'){")
+b = part.index("else if (res !== 'Morale'",a)
+supply = part[a:b]
+old = '                    cost.append($(`<div class="${color} res-${res}" data-${res}="${res_cost}">${label}: ${res_cost}${aria}</div>`));'
+assert supply.count(old)==1
+supply=supply.replace(old,'''                    if(inline){
+                        const p=global.portal.purifier;
+                        const state=peCostState({amount:p.supply,max:p.sup_max},res_cost);
+                        const row=$('<div class="pe-cost-row"></div>').attr('data-pe-resource','Supply').attr('data-pe-required',res_cost);
+                        row.append($('<span></span>').text(label));
+                        const value=$('<span></span>').text(sizeApproximation(p.supply,1)+' / '+sizeApproximation(res_cost,1)).attr('data-pe-cost-state',state);
+                        if(state==='storage')value.addClass('has-text-danger').attr('aria-label',value.text()+'; insufficient storage capacity');
+                        else if(state==='waiting')value.addClass('has-text-warning').attr('aria-label',value.text()+'; insufficient resources');
+                        row.append(value);cost.append(row);
+                    } else {
+'''+old+'''
+                    }''')
+s=s[:start]+part[:a]+supply+part[b:]+s[end:]
 path.write_text(s)
 
 # Resource presentation uses the same formatter and source state as the Vue row.
@@ -186,6 +217,24 @@ s = s[:start]+part+s[end:]
 # The dedicated queue view uses the same queue arrays, capacity and removal
 # semantics as native controls. No simulation or progression rules are changed.
 s += '''
+function peCostState(resource,required){
+    if (!resource || Number(resource.amount)>=Number(required)) return 'met';
+    // Negative capacity values represent uncapped/special crafted resources.
+    const max=Number(resource.max);
+    return Number.isFinite(max)&&max>=0&&Number(required)>max?'storage':'waiting';
+}
+function peStorageBlocked(c_action,raw){
+    if (!c_action.cost) return false;
+    const costs=raw?c_action.cost:adjustCosts(c_action);
+    return Object.keys(costs).some(key=>{
+        if(key==='Supply'){
+            const p=global.portal?.purifier;
+            return p&&peCostState({amount:p.supply,max:p.sup_max},costs[key]())==='storage';
+        }
+        const res=global.resource[key==='Species'?global.race.species:key];
+        return res&&peCostState(res,costs[key]())==='storage';
+    });
+}
 window.peQueues = {
     snapshot(){
         return [

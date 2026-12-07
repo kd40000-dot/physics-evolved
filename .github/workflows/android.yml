@@ -17,6 +17,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Validate source syntax
+        run: |
+          python3 -m py_compile scripts/patch_engine.py scripts/bundle.py
+          node --check mobile/mobile.js
+          node --check tests/smoke.mjs
       - name: Fetch pinned Evolve source
         run: |
           git init upstream
