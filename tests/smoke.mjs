@@ -367,7 +367,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.8',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.9',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);
@@ -436,13 +436,53 @@ try {
                 if(wasOpen)toggle.click();
                 api.snapshot=()=>({name:'Brick',capacity:null,rate:'0',seconds:null,sources:[{type:'Crafting',label:'Foundry',value:'+6%'}],crafting:[{label:'+5',requested:5,actual:0,output:'5.3',actualOutput:'0',inputs:[{name:'Cement',required:'200',enough:false}]}]});
                 toggle.click();
-                const expanded=panel.textContent.includes('Foundry')&&panel.textContent.includes('200 Cement')&&panel.textContent.includes('5.3 Brick');
-                const inside=Boolean(panel.querySelector('.pe-craft-preview'));
+                const expanded=panel.textContent.includes('Foundry')&&panel.textContent.includes('Cement')&&panel.textContent.includes('200')&&panel.textContent.includes('5.3');
+                const inside=Boolean(panel.querySelector('table.pe-craft-table'));
                 toggle.click();
                 return {expanded,inside,collapsed:panel.hidden,popup:document.querySelectorAll('.popper').length};
             }finally{api.snapshot=original;if(wasOpen===panel.hidden)toggle.click();document.dispatchEvent(new Event('pe-action-complete'));}
         });
         assert.deepEqual(craftFixture,{expanded:true,inside:true,collapsed:true,popup:0});
+    }
+    // Native-shaped fixture: ensure district grouping, actual node movement,
+    // preserved activation listener, and same collapsed height as other cards.
+    {
+        await page.evaluate(()=>{
+            const district=document.createElement('div');district.id='city-dist-pe-test';district.className='city pe-district';
+            district.innerHTML='<div><h3 class="name has-text-warning">Military Complex</h3></div><div class="action" id="pe-powered"><a class="button"><span class="aTitle">Barracks</span><span class="count">2</span></a><span role="button" class="on">2</span><span role="button" class="off">0</span></div><div class="action" id="pe-ready"><a class="button"><span class="aTitle">Bank</span></a></div><div class="action" id="pe-waiting"><a class="button"><span class="aTitle">Quarry</span></a></div>';
+            let city=document.querySelector('#city');
+            if(!city||!city.getClientRects().length){
+                city=document.createElement('section');city.id='city';city.className='content';city.dataset.peFixture='true';document.querySelector('#mainColumn').append(city);
+            }
+            city.append(district);
+            district.peDistrict={target:district.querySelector('h3'),render:panel=>{panel.textContent='Native district description';}};
+            for(const node of district.querySelectorAll('.action')){
+                node.peAction={label:'Build',hasCost:true,old:false,affordable:()=>node.id!=='pe-waiting',storageBlocked:()=>false,progress:()=>node.id==='pe-waiting'?.5:1,timer:()=>'',render:target=>{target.textContent='Native effects';},run:()=>{}};
+            }
+            const powered=district.querySelector('#pe-powered');
+            powered.peOriginalOn=powered.querySelector('.on');
+            powered.peOriginalOn.addEventListener('click',()=>{powered.dataset.activated='yes';});
+        });
+        const district=page.locator('#city-dist-pe-test');
+        await district.locator('.pe-district-toggle').waitFor({state:'visible'});
+        const powered=district.locator('#pe-powered');
+        await powered.locator('.pe-details').waitFor({state:'visible'});
+        assert.equal(await powered.locator('.on').isVisible(),false);
+        const geometry=await district.evaluate(el=>{
+            const p=el.querySelector('#pe-powered'),r=el.querySelector('#pe-ready'),w=el.querySelector('#pe-waiting');
+            return {sameHeight:Math.abs(p.getBoundingClientRect().height-r.getBoundingClientRect().height)<=2,shades:new Set([el,r,w].map(x=>getComputedStyle(x).backgroundColor)).size,inside:p.querySelector('.pe-activation .on')===p.peOriginalOn};
+        });
+        assert.deepEqual(geometry,{sameHeight:true,shades:3,inside:true});
+        await district.locator('.pe-district-toggle').click();
+        assert.ok(await district.locator('.pe-district-info').isVisible());
+        assert.ok(await powered.isVisible());
+        await powered.locator('.pe-details').click();
+        assert.ok(await powered.locator('.on').isVisible());
+        await powered.locator('.on').click();
+        assert.equal(await powered.getAttribute('data-activated'),'yes');
+        await powered.locator('.pe-details').click();
+        assert.equal(await powered.locator('.on').isVisible(),false);
+        await district.evaluate(el=>{const host=el.parentElement;el.remove();if(host.dataset.peFixture)host.remove();});
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);

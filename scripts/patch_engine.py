@@ -433,6 +433,33 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
             }
         }
     }
+    const district=peTarget?.closest('#city > [id^="city-dist-"]');
+    if(district&&id.startsWith('dist-')){
+        district.classList.add('pe-district');
+        district.peDistrict={target:peTarget,render:panel=>{
+            const box=$(panel);box.empty();
+            if(content)box.append(typeof content==='function'?content({this:peTarget,popper:box}):content);
+        }};
+        return;
+    }
+    const military=peTarget?.closest('#garrison,#c_garrison');
+    if(military&&/^(garrison|cGarrison|garRivaldesc2)/.test(id)){
+        // Group statistics under Garrison, campaign/battalion under their
+        // existing selector labels, and assessments under the rival title.
+        const group=peTarget.closest('.tactics,.launch')||military.querySelector('.header');
+        if(group){
+            const heading=group.querySelector('.tactics > span:first-child,.launch > div:first-child,h2')||group.firstElementChild;
+            if(!group.peMilitaryInfo)group.peMilitaryInfo=new Map();
+            group.peMilitaryInfo.set(id,{target:peTarget,heading,render(panel){
+                const uid='pe-military-'+id;
+                const box=$('<div class="pe-military-entry"></div>').attr('id',uid);
+                $(panel).append(box);
+                if(content)box.append(typeof content==='function'?content({this:peTarget,popper:box}):$(content).clone());
+                if(typeof opts.in==='function')opts.in({this:peTarget,popper:box,id:uid});
+            },cleanup(panel){clearElement($(panel));}});
+            return;
+        }
+    }
     if (opts.bind){
         // Remaining native informational popovers: explicit inline disclosure,
         // preserve the native #popper binding contract for live Vue callbacks.
@@ -447,7 +474,7 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
             const details=document.createElement('details');details.className='pe-native-disclosure';
             const summary=document.createElement('summary');
             const title=(target.getAttribute('aria-label')||target.textContent||'').trim();
-            summary.textContent=title&&title.length<=55?title+' — Details':'Details';
+            summary.textContent=title&&title.length<=55&&!/^[\\d\\s.,/%+-]+$/.test(title)?title:'Details';
             const panel=document.createElement('div');panel.className='pe-native-info';
             details.append(summary,panel);
             if(anchor.matches('tr')){

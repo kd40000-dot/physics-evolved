@@ -282,9 +282,22 @@
             const anchor=action.querySelector(':scope > a.button, :scope > span.oldTech');
             if(!anchor) continue;
             const b=document.createElement('button'); b.type='button'; b.className='pe-details';
-            b.setAttribute('aria-label','Action details'); b.setAttribute('aria-expanded','false'); b.textContent='›';
+            b.setAttribute('aria-label','Action details'); setChevron(b,false);
             const panel=document.createElement('div'); panel.className='pe-action-panel'; panel.hidden=true;
             const content=document.createElement('div'); content.className='pe-action-content';
+            // Move the existing Vue-bound nodes, retaining their native click
+            // handlers, visibility, labels and counts. Never clone or recalculate.
+            const controls=[...action.querySelectorAll(':scope > .on,:scope > .off')];
+            if(controls.length){
+                const activation=document.createElement('div');activation.className='pe-activation';
+                for(const control of controls){
+                    const item=document.createElement('div');item.className='pe-activation-item';
+                    const label=document.createElement('span');label.className='pe-activation-label';
+                    label.textContent=control.classList.contains('on')?'Active':'Inactive';
+                    item.append(control,label);activation.append(item);
+                }
+                panel.append(activation);
+            }
             panel.append(content);
             const timer=document.createElement('div');timer.className='pe-ready-time has-text-advanced';timer.hidden=true;
             panel.append(timer);
@@ -383,7 +396,7 @@
         const b=action.querySelector(':scope > .pe-details');
         if(!panel||!b)return;
         openActions.add(action.id);
-        panel.hidden=false; b.textContent='⌄'; b.setAttribute('aria-expanded','true');
+        panel.hidden=false; setChevron(b,true);
         action.classList.add('pe-open'); refreshPanel(action); refreshProgress(action);
     }
     function installMenu(right) {
@@ -465,7 +478,7 @@
         const b=action.querySelector(':scope > .pe-details');
         if(!panel||!b) return;
         openActions.delete(action.id);
-        panel.hidden=true; b.textContent='›'; b.setAttribute('aria-expanded','false');
+        panel.hidden=true; setChevron(b,false);
         action.classList.remove('pe-open');
     }
     function refreshPanel(action) {
@@ -511,6 +524,16 @@
             if(!affordable&&storage)syncDangerColor();
             if(!affordable&&storage)header.setAttribute('aria-description','Insufficient storage capacity');
             else header.removeAttribute('aria-description');
+        }
+        const activation=action.querySelector('.pe-activation');
+        if(activation&&!activation.closest('.pe-action-panel').hidden){
+            let any=false;
+            for(const item of activation.children){
+                const control=item.querySelector('.on,.off');
+                item.hidden=!control||getComputedStyle(control).display==='none';
+                if(!item.hidden)any=true;
+            }
+            activation.hidden=!any;
         }
         const build=action.querySelector('.pe-build');
         if(build&&build.disabled===affordable)build.disabled=!affordable;
@@ -668,17 +691,25 @@
             const heading=document.createElement('strong'); heading.textContent=type; items.push(heading);
             items.push(...entries.map(x=>line(x.label,x.value)));
         }
-        for(const batch of data.crafting||[]){
-            const group=document.createElement('div');group.className='pe-craft-preview';
-            const title=document.createElement('strong');title.textContent=batch.label+' craft';group.append(title);
-            group.append(line('Craft',batch.output+' '+data.name));
-            for(const cost of batch.inputs){
-                const item=line('Use',cost.required+' '+cost.name);
-                if(!cost.enough)item.lastElementChild.classList.add('has-text-warning');
-                group.append(item);
+        const batches=data.crafting||[];
+        if(batches.length){
+            // One matrix: batch labels across the top and each material as
+            // a row. This also handles recipes with more than one ingredient.
+            const table=document.createElement('table');table.className='pe-craft-preview pe-craft-table';
+            const head=table.createTHead().insertRow();
+            for(const label of ['Batch',...batches.map(x=>x.label)]){
+                const th=document.createElement('th');th.scope='col';th.textContent=label;head.append(th);
             }
-            if(batch.actual<batch.requested)group.append(line('Available now',batch.actualOutput+' '+data.name));
-            items.push(group);
+            const body=table.createTBody();
+            const addRow=(name,values)=>{
+                const tr=body.insertRow();const th=document.createElement('th');th.scope='row';th.textContent=name;tr.append(th);
+                values.forEach(value=>{const td=tr.insertCell();td.textContent=value.text;if(value.warning)td.classList.add('has-text-warning');});
+            };
+            addRow(data.name,batches.map(x=>({text:x.output})));
+            const names=[...new Set(batches.flatMap(x=>x.inputs.map(c=>c.name)))];
+            for(const name of names)addRow(name,batches.map(x=>{const cost=x.inputs.find(c=>c.name===name);return {text:cost?.required??'—',warning:cost&&!cost.enough};}));
+            if(batches.some(x=>x.actual<x.requested))addRow('Available now',batches.map(x=>({text:x.actualOutput})));
+            items.push(table);
         }
         if(row.peResource.describe){const description=document.createElement('div');row.peResource.describe(description);items.push(description);}
         const next=document.createElement('div');next.append(...items);
@@ -688,21 +719,59 @@
         for(const row of document.querySelectorAll('#resources > .resource')) {
             if(!row.peResource || row.querySelector(':scope > .pe-resource-toggle')) continue;
             const b=document.createElement('button'); b.type='button'; b.className='pe-resource-toggle';
-            b.textContent='›'; b.setAttribute('aria-label','Resource details'); b.setAttribute('aria-expanded','false');
+            b.setAttribute('aria-label','Resource details'); setChevron(b,false);
             const panel=document.createElement('div'); panel.className='pe-resource-panel'; panel.hidden=true;
             b.addEventListener('click',()=>{
                 panel.hidden=!panel.hidden;
                 if(panel.hidden)openResources.delete(row.id);else openResources.add(row.id);
-                b.textContent=panel.hidden?'›':'⌄';
-                b.setAttribute('aria-expanded',String(!panel.hidden)); renderResource(row);
+                setChevron(b,!panel.hidden); renderResource(row);
             });
             row.classList.add('pe-resource-row');
             row.append(b,panel);
             row.peResource.sync();
-            if(openResources.has(row.id)){panel.hidden=false;b.textContent='⌄';b.setAttribute('aria-expanded','true');renderResource(row);}
+            if(openResources.has(row.id)){panel.hidden=false;setChevron(b,true);renderResource(row);}
+        }
+    }
+    const openDistricts=new Set(),openMilitary=new Set();
+    function installGroupedDetails(){
+        for(const district of document.querySelectorAll('#city > .pe-district')){
+            const entry=district.peDistrict;if(!entry||district.querySelector(':scope > .pe-district-heading'))continue;
+            const heading=entry.target.parentElement;
+            if(!heading)continue;
+            heading.classList.add('pe-district-heading');
+            const button=document.createElement('button');button.type='button';button.className='pe-district-toggle';
+            button.setAttribute('aria-label',entry.target.textContent.trim()+' details');
+            const panel=document.createElement('div');panel.className='pe-district-info';panel.hidden=true;
+            heading.append(button);heading.after(panel);
+            const sync=()=>{const open=openDistricts.has(district.id);setChevron(button,open);panel.hidden=!open;if(open)entry.render(panel);};
+            button.addEventListener('click',()=>{if(openDistricts.has(district.id))openDistricts.delete(district.id);else openDistricts.add(district.id);sync();});
+            sync();
+        }
+        for(const garrison of document.querySelectorAll('#garrison,#c_garrison')){
+            for(const group of garrison.querySelectorAll('.header,.tactics,.launch')){
+                const entries=group.peMilitaryInfo;if(!entries?.size||group.querySelector('.pe-military-toggle'))continue;
+                const first=entries.values().next().value, heading=first.heading;
+                if(!heading)continue;
+                const key=garrison.id+':'+(group.id||group.className);
+                // Keep the native label and the arrow in a shared header.
+                const header=document.createElement('div');header.className='pe-military-heading';
+                heading.before(header);header.append(heading);
+                const button=document.createElement('button');button.type='button';button.className='pe-military-toggle';
+                button.setAttribute('aria-label',(heading.textContent.trim()||'Military')+' details');header.append(button);
+                const panel=document.createElement('div');panel.className='pe-military-info';panel.hidden=true;
+                group.append(panel);
+                const sync=()=>{
+                    const open=openMilitary.has(key);setChevron(button,open);panel.hidden=!open;
+                    first.cleanup(panel);
+                    if(open)for(const item of entries.values())if(item.target.getClientRects().length)item.render(panel);
+                };
+                button.addEventListener('click',()=>{if(openMilitary.has(key))openMilitary.delete(key);else openMilitary.add(key);sync();});
+                sync();
+            }
         }
     }
     function syncInlineTooltips(){
+        installGroupedDetails();
         for(const details of document.querySelectorAll('.pe-native-disclosure')){
             if(!details.peTarget?.isConnected){details.remove();continue;}
             details.hidden=!details.peTarget.getClientRects().length;

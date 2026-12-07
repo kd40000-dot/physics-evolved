@@ -743,3 +743,65 @@ html.pe #main .content .action.pe-card-action .pe-cost-number {
 @media(max-width:320px){
     html.pe #main .content .action.pe-card-action .pe-cost-row > .pe-cost-value { white-space:normal; }
 }
+
+/* Alpha 12.9: three opaque shades within districts. Derive neutral shades
+   from the active theme's foreground and base. Dracula matches the approved
+   preview; light themes retain clear contrast without inverting text. */
+html.pe {
+    --pe-district-bg:color-mix(in srgb, currentColor 4%, #202329);
+    --pe-ready-bg:color-mix(in srgb, currentColor 15%, #202329);
+    --pe-waiting-bg:color-mix(in srgb, currentColor 7%, #202329);
+}
+html.pe.dracula { --pe-district-bg:#1b1d26; --pe-ready-bg:#414553; --pe-waiting-bg:#2e303c; }
+html.pe:is(.light,.gruvboxLight) { --pe-district-bg:#c9c7c1; --pe-ready-bg:#fff; --pe-waiting-bg:#e3e1dc; }
+html.pe:is(.gruvboxDark,.gruvboxDarkRG) { --pe-district-bg:#1d2021; --pe-ready-bg:#45413c; --pe-waiting-bg:#302d2b; }
+html.pe #city > .pe-district {
+    display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
+    padding:4px; margin:0 0 8px; border:1px solid #8886; border-radius:4px;
+    background:var(--pe-district-bg);
+}
+html.pe #city > .pe-district > .pe-district-heading {
+    display:flex; align-items:center; justify-content:space-between; min-height:30px; gap:4px; padding:0 2px;
+}
+html.pe #city .pe-district-heading h3 { margin:0; padding:0; min-width:0; font-size:.83rem; }
+html.pe #city .pe-district-info { padding:4px; margin:0 0 4px; border-top:1px solid #8885; font-size:.75rem; overflow-wrap:break-word; }
+html.pe #city .pe-district-info[hidden] { display:none !important; }
+html.pe #main .content .pe-district > .action.pe-card-action {
+    width:100%; max-width:100%; margin:0 0 4px; background:var(--pe-ready-bg) !important;
+}
+html.pe #main .content .pe-district > .action.pe-card-action:last-child { margin-bottom:0; }
+html.pe #main .content .pe-district > .action.pe-card-action:is([data-pe-affordability="waiting"],[data-pe-affordability="storage"]) {
+    background:var(--pe-waiting-bg) !important;
+}
+/* Old activation geometry no longer applies because the controls live in
+   the expanded panel. Native v-show remains authoritative. */
+html.pe #main .content .action.pe-card-action .pe-activation {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin:0 0 7px;
+}
+html.pe #main .content .action.pe-card-action .pe-activation-item {
+    min-width:0; display:flex; flex-direction:column; align-items:stretch; gap:2px;
+}
+html.pe #main .content .action.pe-card-action .pe-activation :is(.on,.off) {
+    position:static !important; inset:auto !important; width:100%; min-width:0; max-width:100%;
+    height:34px; margin:0; padding:3px; border:1px solid #8886;
+    display:flex; align-items:center; justify-content:center; box-sizing:border-box;
+}
+html.pe #main .content .action.pe-card-action .pe-activation :is(.on,.off)[style*="display: none"] { display:none !important; }
+html.pe #main .content .action.pe-card-action .pe-activation-label { font-size:.7rem; text-align:center; }
+html.pe #main .content .action.pe-card-action :is(.pe-activation,.pe-activation-item)[hidden] { display:none !important; }
+html.pe :is(.pe-details,.pe-resource-toggle,.pe-district-toggle,.pe-military-toggle) {
+    display:flex; align-items:center; justify-content:center; color:inherit;
+}
+html.pe :is(.pe-district-toggle,.pe-military-toggle) { width:28px; min-width:28px; height:30px; padding:0; background:transparent; border:0; }
+html.pe :is(.pe-details,.pe-resource-toggle,.pe-district-toggle,.pe-military-toggle) svg { display:block; flex:none; transform-origin:center; }
+html.pe :is(.pe-details,.pe-resource-toggle,.pe-district-toggle,.pe-military-toggle)[aria-expanded="true"] svg { transform:rotate(90deg); }
+html.pe :is(#garrison,#c_garrison) .pe-military-heading { display:flex; align-items:center; justify-content:space-between; gap:3px; }
+html.pe :is(#garrison,#c_garrison) .pe-military-heading > :first-child { margin:0; min-width:0; flex:1; }
+html.pe :is(#garrison,#c_garrison) .tactics > .pe-military-heading { grid-area:1 / 1 / 2 / 4; width:100%; }
+html.pe :is(#garrison,#c_garrison) .pe-military-info { grid-column:1 / -1; width:100%; min-width:0; font-size:.74rem; padding:4px 0; white-space:normal; overflow-wrap:break-word; }
+html.pe :is(#garrison,#c_garrison) .pe-military-info[hidden] { display:none !important; }
+html.pe :is(#garrison,#c_garrison) .pe-military-entry + .pe-military-entry { border-top:1px solid #8885; padding-top:4px; margin-top:4px; }
+html.pe #resources .pe-craft-table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:.66rem; font-variant-numeric:tabular-nums; }
+html.pe #resources .pe-craft-table :is(th,td) { padding:3px 1px; border-bottom:1px solid #8884; text-align:right; font-weight:normal; color:inherit; overflow-wrap:break-word; }
+html.pe #resources .pe-craft-table :is(th,td):first-child { width:37%; text-align:left; }
+html.pe #resources .pe-craft-table thead th { font-weight:600; }

@@ -122,3 +122,10 @@
 - User approved compact notation in expanded building/technology cost lists: abbreviate from 1,000 (K/M/B/T and higher), up to two decimal places without trailing zeroes. Promote rounded suffix boundaries; preserve native sub-1000 formatting, raw values for all calculations and exact accessible amount/requirement. Resource sidebar and theme cost states unchanged.
 - Replace shrinking grid cost rows with flex layout that wraps the complete numeric pair beneath the resource name when necessary. Never break resource names mid-word or split individual numbers. Supply uses same formatter. No floating tooltip added.
 - Browser tests actual native cost display at sample magnitudes and suffix boundary, raw accessible values, and long-label geometry with fallback. Alpha 12.7 CI passed 47914535617. VersionCode 20.
+
+## Alpha 12.9 — three-shade district and grouped details
+- User approved option 1: darkest district, intermediate unavailable, lightest ready. Dracula exact preview shades with adapted neutral light/dark themes. District title expands its native description without collapsing buildings. Preserve name truncation, cost colors, progress and compact timer.
+- Move the original Vue-bound on/off spans into expanded building panel, above costs/effects. Keep original handlers and native visibility; collapsed powered rows use same 44px geometry. Resource/building/district/military chevrons standardized.
+- Group military native information by garrison header, campaign/battalion selector and rival title; keep controls visible, use unique native Vue binding targets, clear on collapse. Generic fallback no longer appends redundant “— Details” or numeric labels.
+- Compact crafting into batch-column table (one row per output/input, available-now row when partial) preserving native recipe snapshot.
+- Browser fixture checks distinct shades, compact collapsed powered geometry, native node identity/click retention, district expansion and compact crafting table. Real civilization/late-game and device validation still required. Alpha 12.8 CI passed 47916844624. VersionCode 21.
