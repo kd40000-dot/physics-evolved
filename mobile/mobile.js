@@ -218,7 +218,12 @@
             });
             const progress=document.createElement('div'); progress.className='pe-affordability'; progress.hidden=true; progress.setAttribute('aria-hidden','true');
             const fill=document.createElement('span'); progress.append(fill);
-            action.append(b,panel,progress);
+            // Keep a permanent header geometry: title/count, timer slot and meter.
+            const timer=document.createElement('div'); timer.className='pe-ready-time has-text-advanced';
+            timer.hidden=!action.peAction.hasCost;
+            action.append(b,timer,progress,panel);
+            action.classList.add('pe-card-action');
+            action.classList.toggle('pe-has-cost',action.peAction.hasCost);
             if(openActions.has(action.id)) openPanel(action);
             refreshProgress(action);
         }
@@ -239,6 +244,9 @@
         // Remember the viewport-relative action position across engine redraws.
         if(pane&&active) pendingScroll={top:pane.scrollTop,tab:active.index,anchor:action.id,y:action.getBoundingClientRect().top};
         action.peAction.run();
+        if(matchMedia('(hover: none)').matches){
+            for(const node of document.querySelectorAll('#main .hl-ca,#main .hl-cna')) node.classList.remove('hl-ca','hl-cna');
+        }
         schedule();
     }
     function openPanel(action) {
@@ -327,10 +335,14 @@
         const meter=action.querySelector(':scope > .pe-affordability');
         if(!meter || !action.peAction || !action.getClientRects().length) return;
         const ratio=action.peAction.progress();
-        meter.hidden=ratio===null || ratio>=1;
-        if(!meter.hidden) {
-            const width=(Math.round(ratio*1000)/10)+'%';
-            if(meter.firstElementChild.style.width!==width) meter.firstElementChild.style.width=width;
+        meter.hidden=!action.peAction.hasCost;
+        const width=ratio===null?'0%':(Math.round(ratio*1000)/10)+'%';
+        if(meter.firstElementChild.style.width!==width) meter.firstElementChild.style.width=width;
+        meter.classList.toggle('pe-meter-inactive',ratio===null || ratio>=1);
+        const timer=action.querySelector(':scope > .pe-ready-time');
+        if(timer && !timer.hidden){
+            const value=action.peAction.timer();
+            if(timer.textContent!==value) timer.textContent=value;
         }
     }
     function timeLabel(seconds) {
@@ -352,7 +364,7 @@
             const a=document.createElement('span'), b=document.createElement('span');
             a.textContent=name; b.textContent=value; item.append(a,b); return item;
         };
-        const items=[line('Stored',data.amount)];
+        const items=[line('Resource',data.name),line('Stored',data.amount)];
         if(data.capacity!==null) items.push(line('Capacity',data.capacity));
         items.push(line('Net rate',data.rate+'/s'));
         if(data.seconds!==null && Number.isFinite(data.seconds)) items.push(line(data.direction,timeLabel(data.seconds)));
@@ -376,7 +388,9 @@
                 b.textContent=panel.hidden?'›':'⌄';
                 b.setAttribute('aria-expanded',String(!panel.hidden)); renderResource(row);
             });
+            row.classList.add('pe-resource-row');
             row.append(b,panel);
+            row.peResource.sync();
             if(openResources.has(row.id)){panel.hidden=false;b.textContent='⌄';b.setAttribute('aria-expanded','true');renderResource(row);}
         }
     }

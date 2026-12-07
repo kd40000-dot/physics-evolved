@@ -100,6 +100,34 @@ try {
     const organelles=page.locator('#evolution-organelles');
     await organelles.waitFor({state:'visible'});
     await organelles.locator('a.button').first().click();
+    // Numeric width changes must not change row height or move the next resource.
+    const stable=await page.evaluate(()=>{
+        const row=document.querySelector('#resRNA'), dna=document.querySelector('#resDNA');
+        const count=document.querySelector('#cntRNA'), node=count.firstChild, original=node.nodeValue;
+        const before=[row.getBoundingClientRect().height,dna.getBoundingClientRect().top];
+        const measurements=[];
+        for(const value of ['9','99.99','9,999.99','13.6K','1.234e123','123,456,789.12']){
+            node.nodeValue=value;
+            measurements.push([row.getBoundingClientRect().height,dna.getBoundingClientRect().top]);
+        }
+        node.nodeValue=original; row.peResource.sync();
+        return {before,measurements,whiteSpace:getComputedStyle(count).whiteSpace};
+    });
+    assert.equal(stable.whiteSpace,'nowrap');
+    for(const measurement of stable.measurements) assert.deepEqual(measurement,stable.before,'Resource quantity changes must not shift layout');
+    assert.ok(!(await page.locator('#cntRNA').innerText()).includes('/'),'Capacity belongs in resource details');
+    const membraneHeader=membrane.locator('a.button').first();
+    const geometry=await membrane.evaluate(el=>{
+        const header=el.querySelector('a.button').getBoundingClientRect();
+        const arrow=el.querySelector('.pe-details').getBoundingClientRect();
+        const timer=el.querySelector('.pe-ready-time').getBoundingClientRect();
+        const meter=el.querySelector('.pe-affordability').getBoundingClientRect();
+        const panel=el.querySelector('.pe-action-panel').getBoundingClientRect();
+        return {headerBottom:header.bottom,arrowTop:arrow.top,headerTop:header.top,timerTop:timer.top,meterBottom:meter.bottom,panelTop:panel.top};
+    });
+    assert.ok(Math.abs(geometry.arrowTop-geometry.headerTop)<2);
+    assert.ok(geometry.timerTop>=geometry.headerBottom-1);
+    assert.ok(geometry.meterBottom<=geometry.panelTop+1);
     const passiveStart=await page.locator('#cntRNA').innerText();
     await page.waitForFunction(old=>parseFloat(document.querySelector('#cntRNA').textContent)>parseFloat(old),passiveStart,{timeout:15000});
     // Menu must not pause the native simulation. Spend RNA before opening it.
@@ -144,7 +172,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha9',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha10',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);

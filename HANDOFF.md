@@ -10,6 +10,11 @@
 ## Build reporting
 - After every successful build, provide the signed APK link, test results, user verification actions, next step and updated roadmap progress bars. Percentages are estimates, not measured coverage; distinguish CI and device validation.
 
+## Alpha 10
+- User verified Alpha 9 resource freezing and navigation flashes fixed on device. Alpha 10 addresses observed RNA row height oscillation as values wrap; sidebar displays quantity only, max in expanded details. Fixed grid geometry, reserved rate line, nowrap/tabular numeric labels, theme-relative storage fill. Very long numeric labels can ellipsize; expanded details retain values.
+- Unified action header and arrow; fixed title/count geometry, reserved affordability timer slot and meter above expanded body. Native action-ready timer rendered outside absolute-positioned desktop flair, no duplicate; context-specific evolution/build labels; static layout for expanded flair; short progress transitions with reduced-motion support. Preserve genuine game-state highlights, clear stale hover affordability classes on touch purchases. Evolving progress uses full pane width.
+- Regression checks verify resource row height and following row position with changing numerical widths, capacity omitted from collapsed label, timer below title and meter before details. Alpha 9 CI passed (47860587592). Device validation pending, especially long labels and later-game crafting/power controls.
+
 ## Alpha 9
 - Root cause candidate for frozen resource numbers: Alpha 7 assigned count.textContent, removing the original Vue-managed text node. Immediate repaint now edits that text node in place; periodic visible-resource reconciliation reads authoritative amounts. Native simulation speed unchanged. Passive production and menu-production regression tests added, along with text-node identity check.
 - Disable upstream main tab animation (secondary tabs unchanged); workspace CSS excludes outgoing gameplay tab, restores normal settings positioning. Preserve open action/resource IDs through engine redraws and restore viewport anchor after purchases. Avoid identical inline detail DOM replacements; neutralize sticky tap highlight while keeping keyboard focus.

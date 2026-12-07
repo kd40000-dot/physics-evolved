@@ -230,3 +230,109 @@ html.pe:is([data-pe-screen=options],[data-pe-screen=save],[data-pe-screen=about]
 html.pe button, html.pe a, html.pe .resource { -webkit-tap-highlight-color:transparent; }
 html.pe .action > a.button:focus:not(:focus-visible), html.pe .action > button:focus:not(:focus-visible), html.pe .pe-resource-toggle:focus:not(:focus-visible) { outline:none; box-shadow:none; }
 html.pe #mainColumn, html.pe #resources { overflow-anchor:none; }
+
+/* Alpha 10 — fixed geometry for live numbers. Use only a bounded quantity
+   column; capacity is available in the expanded resource panel. */
+html.pe #resources > .resource.pe-resource-row {
+    --pe-row-height:44px;
+    display:grid; grid-template-columns:minmax(0,1fr) 24px;
+    grid-template-rows:23px 17px auto; column-gap:0; row-gap:0;
+    min-height:var(--pe-row-height); padding:2px 0 1px 3px;
+    box-sizing:border-box; background-image:none !important;
+    background-color:transparent; position:relative; isolation:isolate;
+}
+html.pe #resources > .resource.pe-resource-row.showBar::before {
+    content:""; position:absolute; z-index:-1; pointer-events:none; top:0; left:0;
+    height:var(--pe-row-height); width:var(--pe-storage,0%); background:currentColor; opacity:.09;
+}
+html.pe #resources > .resource.pe-resource-row > div:first-child {
+    grid-area:1 / 1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,55%);
+    align-items:center; gap:3px; width:100%; min-width:0; height:23px;
+}
+html.pe #resources > .resource.pe-resource-row > div:first-child .res,
+html.pe #resources > .resource.pe-resource-row > div:first-child .count {
+    display:block; min-width:0; max-width:100%; width:auto; height:20px; line-height:20px;
+    margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal;
+}
+html.pe #resources > .resource.pe-resource-row > div:first-child .count {
+    text-align:right; font-size:.73rem; font-variant-numeric:tabular-nums;
+}
+html.pe #resources > .resource.pe-resource-row > .diff {
+    grid-area:2 / 1; min-width:0; width:auto; height:17px; line-height:17px;
+    text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    font-variant-numeric:tabular-nums;
+}
+html.pe #resources > .resource.pe-resource-row > :nth-child(2):not(.diff):not(.craftable):not(.pe-resource-toggle):not(.pe-resource-panel) {
+    grid-area:2 / 1; justify-self:start; width:auto; min-width:0; height:17px;
+}
+html.pe #resources > .resource.pe-resource-row .interact { min-height:17px; line-height:17px; min-width:20px; }
+html.pe #resources > .resource.pe-resource-row > .craftable {
+    grid-area:2 / 1; justify-self:end; width:auto; min-width:0; height:17px; white-space:nowrap; font-size:.67rem;
+}
+html.pe #resources > .resource.pe-resource-row > .craftable a { padding:0 2px; }
+html.pe #resources > .resource.pe-resource-row > .pe-resource-toggle {
+    position:static; grid-area:1 / 2 / 3 / 3; width:24px; height:40px; min-height:40px;
+}
+html.pe #resources > .resource.pe-resource-row > .pe-resource-panel {
+    grid-area:3 / 1 / 4 / 3; width:100%; min-width:0; margin-top:3px;
+}
+html.pe #main .content .action.pe-card-action {
+    display:grid; grid-template-columns:minmax(0,1fr) 36px;
+    grid-template-rows:auto auto 3px auto; position:relative;
+    border:1px solid #8885; border-radius:3px; margin:0 0 5px;
+    background:color-mix(in srgb,currentColor 7%,transparent);
+}
+html.pe #main .content .action.pe-card-action > a.button,
+html.pe #main .content .action.pe-card-action > span.oldTech {
+    grid-area:1 / 1; display:flex; flex-wrap:nowrap; align-items:center;
+    width:100%; max-width:100%; min-width:0; height:48px; min-height:48px;
+    padding:5px 7px; gap:4px; background:transparent !important; color:inherit;
+    border:0; border-radius:0; box-shadow:none; white-space:nowrap;
+}
+html.pe #main .content .action.pe-card-action > a.button .aTitle,
+html.pe #main .content .action.pe-card-action > span.oldTech .aTitle {
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal;
+    flex:0 1 auto; min-width:0; font-size:.86rem;
+}
+html.pe #main .content .action.pe-card-action > a.button .count {
+    flex:none; white-space:nowrap; font-size:.86rem; font-variant-numeric:tabular-nums;
+}
+html.pe #main .content .action.pe-card-action.cna { background:transparent; }
+html.pe #main .content .action.pe-card-action.cna > a.button { opacity:.76; }
+html.pe #main .content .action.pe-card-action.pe-open { background:transparent; }
+html.pe #main .content .action.pe-card-action > .pe-details {
+    position:static; grid-area:1 / 2; width:36px; min-height:48px; height:100%;
+    border:0; background:transparent; color:inherit; border-radius:0;
+}
+html.pe #main .content .action.pe-card-action > .pe-ready-time {
+    grid-area:2 / 1 / 3 / 3; height:17px; line-height:17px; font-size:.69rem;
+    padding:0 7px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;
+    text-align:right; font-variant-numeric:tabular-nums;
+}
+html.pe #main .content .action.pe-card-action > .pe-ready-time[hidden] { display:none; }
+html.pe #main .content .action.pe-card-action > .pe-affordability { grid-area:3 / 1 / 4 / 3; }
+html.pe #main .content .action.pe-card-action > .pe-affordability.pe-meter-inactive { visibility:hidden; }
+html.pe #main .content .action.pe-card-action > .pe-affordability span { transition:width 180ms linear; }
+html.pe #main .content .action.pe-card-action > .pe-action-panel {
+    grid-area:4 / 1 / 5 / 3; width:100%; min-width:0; border:0; border-top:1px solid #8885;
+    padding:10px 8px; font-size:.86rem;
+}
+html.pe #main .content .action.pe-card-action .pe-action-content .flair,
+html.pe #main .content .action.pe-card-action .pe-action-content .flair:nth-of-type(n) {
+    position:static; height:auto; line-height:1.35; margin:5px 0; padding:0;
+}
+html.pe #main .content .action.pe-card-action .pe-cost-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; }
+html.pe #main .content .action.pe-card-action .pe-cost-row > :last-child { text-align:right; white-space:nowrap; }
+html.pe #main .content .action.pe-card-action:has(> .special:not([style*="display: none"])) > a.button { padding-left:26px; }
+html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > a.button { height:64px; min-height:64px; padding-bottom:21px; }
+html.pe #main .content .action.pe-card-action > .on, html.pe #main .content .action.pe-card-action > .off { top:43px; bottom:auto; }
+html.pe #main .content .evolving { width:100%; max-width:100%; margin:8px 0; position:relative; }
+html.pe #main .content .evolving .progress { height:18px; margin:0; width:100%; border-radius:2px; }
+html.pe #main .content .evolving::after { position:absolute; inset:0; height:18px; line-height:18px; margin:0; font-size:.72rem; color:inherit; pointer-events:none; }
+@media (hover:none) {
+    html.pe #main .content .action.pe-card-action > a.button:hover,
+    html.pe #main .content .action.pe-card-action > a.button:focus:not(:focus-visible) { background:transparent !important; box-shadow:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+    html.pe #main .content .action.pe-card-action > .pe-affordability span { transition:none; }
+}

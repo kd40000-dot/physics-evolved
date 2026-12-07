@@ -16,7 +16,8 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
         peNode.peAction = {
             old: Boolean(old),
             label: c_action.touchlabel || (action === 'tech' ? 'Unlock' :
-                (action === 'evolution' && !c_action.cost ? 'Produce' : loc('construct'))),
+                action === 'evolution' ? (type === 'rna' ? 'Produce RNA' : type === 'dna' ? 'Form DNA' : 'Evolve') :
+                action === 'genes' || action === 'blood' ? 'Unlock' : 'Build'),
             run: () => {
                 if (old) return;
                 runAction(c_action,action,type);
@@ -26,6 +27,11 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
                     if (row.peResource) row.peResource.sync();
                 }
                 document.dispatchEvent(new Event('pe-action-complete'));
+            },
+            hasCost: Boolean(c_action.cost) && !old,
+            timer: () => {
+                if (old || !c_action.cost || checkAffordable(c_action) || !checkAffordable(c_action,true)) return '';
+                return loc('action_ready',[timeFormat(timeCheck(c_action,false,true).t)]);
             },
             progress: () => {
                 if (old || !c_action.cost) return null;
@@ -70,6 +76,7 @@ start=s.index('export function actionDesc(')
 end=s.index('\n}',start)+2
 part=s[start:end]
 part=part.replace("if (obj && obj['time']){","if (obj && obj['time'] && !inline){")
+part=part.replace("if (!old && c_action.id.substring(0,5) !== 'blood'", "if (!inline && !old && c_action.id.substring(0,5) !== 'blood'")
 s=s[:start]+part+s[end:]
 path.write_text(s)
 
@@ -77,6 +84,8 @@ path.write_text(s)
 path = Path(sys.argv[1]) / 'src/resources.js'
 s = path.read_text()
 replace('return value ? sizeApproximation(value,0) : value;', 'return value ? sizeApproximation(value,2) : value;')
+# Only the sidebar count omits capacity; retain the authoritative max in expanded details.
+replace('{{ amount | size }} / {{ max | size }}</span></div></div>', '{{ amount | size }}</span></div></div>')
 replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = document.getElementById(`res${name}`);
     if (peRow && peRow.closest('#resources')) {
         const format = (v, precision=2) => v ? sizeApproximation(v,precision) : '0';
@@ -108,7 +117,10 @@ replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = d
                 const res = global.resource[name];
                 const count = document.getElementById(`cnt${name}`);
                 if (!res || !count) return;
-                const expected = peRow.classList.contains('crafted') ? format(res.amount) : format(res.amount)+' / '+format(res.max);
+                const fullness = res.max > 0 ? Math.max(0,Math.min(100,res.amount/res.max*100)) : 0;
+                const level = Math.round(fullness*10)/10+'%';
+                if(peRow.style.getPropertyValue('--pe-storage')!==level) peRow.style.setProperty('--pe-storage',level);
+                const expected = format(res.amount);
                 if (count.textContent !== expected) {
                     // Vue's VNode retains a reference to its original text node.
                     // Replacing textContent detaches that node and freezes subsequent updates.
