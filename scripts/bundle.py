@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """Package the pinned upstream distribution; validate CDN assets against upstream SRI."""
-import base64, hashlib, pathlib, re, shutil, sys, urllib.request
+import base64, hashlib, html, json, pathlib, re, shutil, sys, urllib.request
 from urllib.parse import urlparse
 root = pathlib.Path(__file__).resolve().parents[1]
 src = pathlib.Path(sys.argv[1]).resolve()
@@ -15,6 +15,8 @@ for name in ['evolve','lib','font','strings','wiki','LICENSE','index.html','wiki
 vendor = out / 'vendor'
 vendor.mkdir()
 seen = {}
+version = re.search(r"versionName\s+'([^']+)'", (root/'app/build.gradle').read_text()).group(1)
+engine_version = json.loads((src/'package.json').read_text())['version']
 for path in out.glob('*.html'):
     text = path.read_text()
     def local(match):
@@ -47,6 +49,9 @@ for path in out.glob('*.html'):
     text = re.sub(r'<script[^>]+googletagmanager[.]com[^>]*></script>', '', text)
     text = re.sub(r'<script>\s*window[.]dataLayer[\s\S]*?</script>', '<script>function gtag(){}</script>', text)
     if path.name == 'index.html':
+        metadata = '<meta name="pe-version" content="'+html.escape(version, quote=True)+'">\n'
+        metadata += '<meta name="pe-upstream-version" content="'+html.escape(engine_version, quote=True)+'">\n'
+        text = text.replace('</head>',metadata+'</head>')
         text=text.replace('</head>','<link rel="stylesheet" href="mobile.css">\n<script defer src="mobile.js"></script>\n</head>')
     if re.search(r'(?:src|href)="https://(?:unpkg|fonts[.]googleapis|www[.]googletagmanager)',text): raise ValueError(path)
     path.write_text(text)
@@ -59,3 +64,8 @@ main.write_text(text.replace(needle,'package.json'))
 for file in ['mobile.css','mobile.js']: shutil.copy2(root/'mobile'/file,out/file)
 (out/'UPSTREAM.txt').write_text('Evolve Idle by Peter Motschmann and contributors\nMPL-2.0\nhttps://github.com/pmotschmann/Evolve/tree/3436358dcd03d9f9e071d51ea071e0a78c0322e4\n')
 print(f'Bundled {len(list(out.rglob("*")))} assets; verified {len(seen)} vendor scripts.')
+
+# Notices are available offline inside Settings, as well as in the APK assets.
+notices = [out/'LICENSE', *sorted(vendor.glob('*.LICENSE'))]
+sections = ''.join('<details><summary>'+html.escape(p.name)+'</summary><pre>'+html.escape(p.read_text(errors='replace'))+'</pre></details>' for p in notices)
+(out/'licenses.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Open source licenses</title><style>body{font:16px system-ui,sans-serif;background:#242424;color:#eee;margin:16px}a{color:#a5d69b}summary{padding:10px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px monospace}</style><h1>Open source licenses</h1><p><a href="index.html">Return to game</a> (Android Back returns to the previous screen.)</p><p>Evolve Idle by Peter Motschmann and contributors; modified source: https://github.com/kd40000-dot/physics-evolved</p>'+sections+'</html>')

@@ -10,7 +10,45 @@
         document.querySelectorAll('#pe-nav button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === next)));
         window.scrollTo(0,0);
     }
+    function installAbout() {
+        const settings = document.querySelector('#settings');
+        if (!settings) return;
+        let about = settings.querySelector('#pe-about');
+        if (!about) {
+            about = document.createElement('details');
+            about.id = 'pe-about';
+            const summary = document.createElement('summary');
+            summary.textContent = 'About / Open source licenses';
+            const body = document.createElement('div');
+            body.className = 'pe-about-body';
+            const add = text => {
+                const p = document.createElement('p');
+                p.textContent = text; body.append(p);
+            };
+            const version = document.querySelector('meta[name="pe-version"]')?.content || 'Development build';
+            const engine = document.querySelector('meta[name="pe-upstream-version"]')?.content || 'Unknown';
+            add('Physics Evolved ' + version);
+            add('Evolve Idle engine: v' + engine);
+            add('Unofficial adaptation of Evolve Idle by Peter Motschmann (Demagorddon) and contributors.');
+            add('Mozilla Public License 2.0');
+            add('Modified source: https://github.com/kd40000-dot/physics-evolved');
+            add('Upstream source: https://github.com/pmotschmann/Evolve');
+            for (const [url, label] of [['licenses.html','Open source licenses'],['wiki.html','Offline Evolve wiki']]) {
+                const p = document.createElement('p');
+                const link = document.createElement('a');
+                link.href = url; link.textContent = label; link.className = 'pe-about-link';
+                p.append(link); body.append(p);
+            }
+            about.append(summary,body);
+            settings.prepend(about);
+        }
+        // Preserve the original credit node, including upstream seasonal event
+        // controls. The social/support links remain hidden on the mobile port.
+        const promo = document.querySelector('body > .promoBar');
+        if (promo) about.querySelector('.pe-about-body').append(promo);
+    }
     function install() {
+        installAbout();
         const resources = document.querySelector('#resources');
         if (!resources || !document.querySelector('#mainColumn')) return;
         if (!document.getElementById('pe-stock-header')) {
