@@ -732,7 +732,19 @@
             if(openResources.has(row.id)){panel.hidden=false;setChevron(b,true);renderResource(row);}
         }
     }
-    const openDistricts=new Set(),openMilitary=new Set();
+    // UI preference, not part of the engine save or simulation. Stable native
+    // IDs survive district rebuilds, translation, tab changes and app restarts.
+    const districtStorageKey='physics-evolved.ui.collapsed-districts.v1';
+    const collapsedDistricts=new Set();
+    try{
+        const stored=JSON.parse(localStorage.getItem(districtStorageKey)||'[]');
+        if(Array.isArray(stored))for(const id of stored)if(typeof id==='string'&&id.startsWith('city-dist-'))collapsedDistricts.add(id);
+    }catch(error){ /* Invalid/unavailable storage: default to expanded. */ }
+    function persistDistricts(){
+        try{localStorage.setItem(districtStorageKey,JSON.stringify([...collapsedDistricts]));}
+        catch(error){ /* The current session remains usable if storage is unavailable. */ }
+    }
+    const openMilitary=new Set();
     function installGroupedDetails(){
         for(const district of document.querySelectorAll('#city > .pe-district')){
             const entry=district.peDistrict;if(!entry||district.querySelector(':scope > .pe-district-heading'))continue;
@@ -740,11 +752,30 @@
             if(!heading)continue;
             heading.classList.add('pe-district-heading');
             const button=document.createElement('button');button.type='button';button.className='pe-district-toggle';
-            button.setAttribute('aria-label',entry.target.textContent.trim()+' details');
+            button.setAttribute('aria-label',entry.target.textContent.trim()+' district');
             const panel=document.createElement('div');panel.className='pe-district-info';panel.hidden=true;
             heading.append(button);heading.after(panel);
-            const sync=()=>{const open=openDistricts.has(district.id);setChevron(button,open);panel.hidden=!open;if(open)entry.render(panel);};
-            button.addEventListener('click',()=>{if(openDistricts.has(district.id))openDistricts.delete(district.id);else openDistricts.add(district.id);sync();});
+            const sync=()=>{
+                const open=!collapsedDistricts.has(district.id);
+                district.dataset.peCollapsed=String(!open);
+                setChevron(button,open);panel.hidden=!open;
+                if(open)entry.render(panel);
+            };
+            const toggle=()=>{
+                if(collapsedDistricts.has(district.id))collapsedDistricts.delete(district.id);
+                else collapsedDistricts.add(district.id);
+                persistDistricts();sync();
+                // Hidden action rows were not refreshed. Restore immediately
+                // when expanded; never modify native simulation visibility flags.
+                if(district.dataset.peCollapsed==='false'){
+                    for(const action of district.querySelectorAll('.pe-card-action')){
+                        refreshPanel(action);refreshProgress(action);
+                    }
+                }
+                schedule();
+            };
+            button.addEventListener('click',toggle);
+            heading.addEventListener('click',event=>{if(!button.contains(event.target))toggle();});
             sync();
         }
         for(const garrison of document.querySelectorAll('#garrison,#c_garrison')){

@@ -367,7 +367,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.9',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.10',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);
@@ -444,10 +444,10 @@ try {
         });
         assert.deepEqual(craftFixture,{expanded:true,inside:true,collapsed:true,popup:0});
     }
-    // Native-shaped fixture: ensure district grouping, actual node movement,
+    // Native-shaped fixture: ensure rail hierarchy, persistent district collapse,
     // preserved activation listener, and same collapsed height as other cards.
     {
-        await page.evaluate(()=>{
+        const mountDistrictFixture=()=>{
             const district=document.createElement('div');district.id='city-dist-pe-test';district.className='city pe-district';
             district.innerHTML='<div><h3 class="name has-text-warning">Military Complex</h3></div><div class="action" id="pe-powered"><a class="button"><span class="aTitle">Barracks</span><span class="count">2</span></a><span role="button" class="on">2</span><span role="button" class="off">0</span></div><div class="action" id="pe-ready"><a class="button"><span class="aTitle">Bank</span></a></div><div class="action" id="pe-waiting"><a class="button"><span class="aTitle">Quarry</span></a></div>';
             let city=document.querySelector('#city');
@@ -462,7 +462,8 @@ try {
             const powered=district.querySelector('#pe-powered');
             powered.peOriginalOn=powered.querySelector('.on');
             powered.peOriginalOn.addEventListener('click',()=>{powered.dataset.activated='yes';});
-        });
+        };
+        await page.evaluate(mountDistrictFixture);
         const district=page.locator('#city-dist-pe-test');
         await district.locator('.pe-district-toggle').waitFor({state:'visible'});
         const powered=district.locator('#pe-powered');
@@ -470,12 +471,34 @@ try {
         assert.equal(await powered.locator('.on').isVisible(),false);
         const geometry=await district.evaluate(el=>{
             const p=el.querySelector('#pe-powered'),r=el.querySelector('#pe-ready'),w=el.querySelector('#pe-waiting');
-            return {sameHeight:Math.abs(p.getBoundingClientRect().height-r.getBoundingClientRect().height)<=2,shades:new Set([el,r,w].map(x=>getComputedStyle(x).backgroundColor)).size,inside:p.querySelector('.pe-activation .on')===p.peOriginalOn};
+            return {sameHeight:Math.abs(p.getBoundingClientRect().height-r.getBoundingClientRect().height)<=2,contrast:getComputedStyle(r).backgroundColor!==getComputedStyle(w).backgroundColor,inside:p.querySelector('.pe-activation .on')===p.peOriginalOn,indented:p.getBoundingClientRect().left-el.getBoundingClientRect().left>=10,rail:getComputedStyle(el,'::before').width==='3px'};
         });
-        assert.deepEqual(geometry,{sameHeight:true,shades:3,inside:true});
-        await district.locator('.pe-district-toggle').click();
+        assert.deepEqual(geometry,{sameHeight:true,contrast:true,inside:true,indented:true,rail:true});
         assert.ok(await district.locator('.pe-district-info').isVisible());
         assert.ok(await powered.isVisible());
+        await district.locator('.pe-district-toggle').click();
+        assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
+        assert.equal(await powered.isVisible(),false);
+        assert.equal(await district.locator('.pe-district-info').isVisible(),false);
+        assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('physics-evolved.ui.collapsed-districts.v1')).includes('city-dist-pe-test')));
+        // A native district redraw must not lose the saved collapsed state.
+        await district.evaluate(el=>el.remove());
+        await page.evaluate(mountDistrictFixture);
+        await district.locator('.pe-district-toggle').waitFor({state:'visible'});
+        assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
+        assert.equal(await powered.isVisible(),false);
+        // Full reload uses the same browser origin/storage but a new JS realm.
+        await page.reload();
+        await page.locator('#pe-sections').waitFor();
+        await page.evaluate(mountDistrictFixture);
+        await district.locator('.pe-district-toggle').waitFor({state:'visible'});
+        assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
+        assert.equal(await powered.isVisible(),false);
+        await district.locator('.pe-district-heading h3').click();
+        assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'true');
+        assert.ok(await powered.isVisible());
+        assert.ok(await district.locator('.pe-district-info').isVisible());
+        assert.ok(await page.evaluate(()=>!JSON.parse(localStorage.getItem('physics-evolved.ui.collapsed-districts.v1')).includes('city-dist-pe-test')));
         await powered.locator('.pe-details').click();
         assert.ok(await powered.locator('.on').isVisible());
         await powered.locator('.on').click();

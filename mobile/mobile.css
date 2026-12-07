@@ -744,35 +744,47 @@ html.pe #main .content .action.pe-card-action .pe-cost-number {
     html.pe #main .content .action.pe-card-action .pe-cost-row > .pe-cost-value { white-space:normal; }
 }
 
-/* Alpha 12.9: three opaque shades within districts. Derive neutral shades
-   from the active theme's foreground and base. Dracula matches the approved
-   preview; light themes retain clear contrast without inverting text. */
+/* Alpha 12.10: structural hierarchy independent of affordability.
+   Open districts use an accent rail and indented cards, without outer boxes.
+   Do not reparent native actions: engine redraw and Vue bindings stay intact. */
 html.pe {
-    --pe-district-bg:color-mix(in srgb, currentColor 4%, #202329);
-    --pe-ready-bg:color-mix(in srgb, currentColor 15%, #202329);
-    --pe-waiting-bg:color-mix(in srgb, currentColor 7%, #202329);
+    --pe-district-rail:color-mix(in srgb,currentColor 65%,transparent);
+    --pe-ready-bg:color-mix(in srgb,currentColor 9%,transparent);
+    --pe-waiting-bg:transparent;
 }
-html.pe.dracula { --pe-district-bg:#1b1d26; --pe-ready-bg:#414553; --pe-waiting-bg:#2e303c; }
-html.pe:is(.light,.gruvboxLight) { --pe-district-bg:#c9c7c1; --pe-ready-bg:#fff; --pe-waiting-bg:#e3e1dc; }
-html.pe:is(.gruvboxDark,.gruvboxDarkRG) { --pe-district-bg:#1d2021; --pe-ready-bg:#45413c; --pe-waiting-bg:#302d2b; }
+html.pe.dracula { --pe-district-rail:#bd93f9; --pe-ready-bg:#3b3e4c; --pe-waiting-bg:#282a36; }
+html.pe:is(.light,.gruvboxLight) { --pe-district-rail:#78629b; --pe-ready-bg:#fff; --pe-waiting-bg:#e9e7e2; }
+html.pe:is(.gruvboxDark,.gruvboxDarkRG) { --pe-district-rail:#d3869b; --pe-ready-bg:#3c3836; --pe-waiting-bg:#282828; }
 html.pe #city > .pe-district {
-    display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
-    padding:4px; margin:0 0 8px; border:1px solid #8886; border-radius:4px;
-    background:var(--pe-district-bg);
+    position:relative; display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
+    padding:0; margin:0 0 12px; border:0; border-radius:0; background:transparent;
+    --pe-district-indent:12px;
 }
+html.pe #city > .pe-district::before {
+    content:""; position:absolute; left:1px; top:34px; bottom:0; width:3px;
+    background:var(--pe-district-rail); border-radius:2px; pointer-events:none;
+}
+html.pe #city > .pe-district[data-pe-collapsed="true"]::before { display:none; }
 html.pe #city > .pe-district > .pe-district-heading {
-    display:flex; align-items:center; justify-content:space-between; min-height:30px; gap:4px; padding:0 2px;
+    display:flex; align-items:center; justify-content:space-between; height:30px; gap:4px;
+    padding:0 2px; margin:0 0 4px; cursor:pointer;
 }
-html.pe #city .pe-district-heading h3 { margin:0; padding:0; min-width:0; font-size:.83rem; }
-html.pe #city .pe-district-info { padding:4px; margin:0 0 4px; border-top:1px solid #8885; font-size:.75rem; overflow-wrap:break-word; }
+html.pe #city .pe-district-heading h3 { margin:0; padding:0; min-width:0; font-size:.86rem; font-weight:600; }
+html.pe #city .pe-district-info {
+    box-sizing:border-box; padding:3px 4px 5px; margin:0 0 4px var(--pe-district-indent);
+    width:calc(100% - var(--pe-district-indent)); border:0; font-size:.75rem; overflow-wrap:break-word;
+}
 html.pe #city .pe-district-info[hidden] { display:none !important; }
 html.pe #main .content .pe-district > .action.pe-card-action {
-    width:100%; max-width:100%; margin:0 0 4px; background:var(--pe-ready-bg) !important;
+    box-sizing:border-box; width:calc(100% - var(--pe-district-indent)); max-width:100%;
+    margin:0 0 4px var(--pe-district-indent); background:var(--pe-ready-bg) !important;
 }
 html.pe #main .content .pe-district > .action.pe-card-action:last-child { margin-bottom:0; }
 html.pe #main .content .pe-district > .action.pe-card-action:is([data-pe-affordability="waiting"],[data-pe-affordability="storage"]) {
     background:var(--pe-waiting-bg) !important;
 }
+html.pe #city > .pe-district[data-pe-collapsed="true"] > :not(.pe-district-heading) { display:none !important; }
+html.pe #city > .pe-district[data-pe-collapsed="true"] { margin-bottom:6px; }
 /* Old activation geometry no longer applies because the controls live in
    the expanded panel. Native v-show remains authoritative. */
 html.pe #main .content .action.pe-card-action .pe-activation {
