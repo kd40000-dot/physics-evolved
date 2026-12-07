@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+html.pe { overflow-x:hidden; }
+html.pe body { margin:0; padding-bottom:60px; overflow-x:hidden; }
+html.pe #main { margin:0 6px; overflow:visible; }
+html.pe #main > .columns { display:flex; flex-direction:column; margin:0; }
+html.pe #main > .columns > .column { min-width:0; width:100%; max-width:100%; flex:none; padding:0; }
+html.pe #main .leftColumn { height:auto; display:flex; flex-direction:column; }
+html.pe #race { order:0; margin:4px 0; font-size:.84rem; min-height:22px; align-items:center; gap:4px; }
+html.pe #race > * { min-width:0; }
+html.pe #pe-stock-header { order:1; display:flex; align-items:center; justify-content:space-between; border-block:1px solid currentColor; padding:0 5px; font-size:.85rem; }
+html.pe #pe-stock-header button { color:inherit; background:transparent; border:0; padding:0 12px; min-height:36px; font-size:.8rem; }
+html.pe #resources { order:2; height:auto; max-height:30vh; overflow-y:auto; margin:0; padding:2px 3px; border-bottom:1px solid #8886; font-variant-numeric:tabular-nums; }
+html.pe #resources .resource { min-height:28px; align-items:center; border-bottom:1px solid #8883; font-size:.79rem; gap:2px; }
+html.pe #resources .resource > div { min-width:0; width:72%; flex:1 1 auto; gap:4px; align-items:center; }
+html.pe #resources .resource > div .res { min-width:0; overflow-wrap:anywhere; font-size:inherit; margin:0; font-weight:500; }
+html.pe #resources .resource .count, html.pe #resources .resource .diff { white-space:nowrap; }
+html.pe #resources .resource > :nth-child(2) { min-width:20px; }
+html.pe #resources .resource .interact { display:inline-block; min-width:24px; min-height:26px; }
+html.pe #resources .resource .craftable { min-width:76px; }
+html.pe #resources .resource .craftable a { display:inline-block; padding:4px 2px; }
+html.pe #sideQueue { order:3; }
+html.pe #buildQueue { height:auto; max-height:13vh; resize:none; }
+html.pe #msgQueue { display:none; }
+html.pe #mainColumn { min-width:0; }
+html.pe #main .content { margin:0; }
+html.pe #main .content .tabs { overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; margin:4px 0 6px; }
+html.pe #main .content .tabs > ul { margin:0; justify-content:flex-start; width:max-content; min-width:100%; }
+html.pe #main .content .tabs a { min-height:40px; padding:5px 10px; white-space:nowrap; font-size:.86rem; }
+html.pe #main .content .tabs li.is-active a { border-bottom-width:3px; font-weight:700; }
+html.pe #main .content .tab-content, html.pe #main .content .tab-item { padding:0; }
+html.pe #main .sticky, html.pe #main .mtab, html.pe #main .resTabs > section, html.pe #evolution, html.pe #main .settings { position:static; height:auto; min-height:0; max-height:none; overflow:visible; margin-left:0; }
+html.pe #main .content .action { width:calc(50% - 4px); margin:3px 4px 3px 0; vertical-align:top; }
+html.pe #main .content .action > a.button, html.pe #main .content .action > span.oldTech { width:100%; max-width:100%; min-height:52px; height:auto; margin:0; padding:14px 10px; border-radius:3px; }
+html.pe #main .content .action .aTitle { font-size:.86rem; line-height:1.2; }
+html.pe #main .content .action span.on, html.pe #main .content .action span.off, html.pe #main .content .action span.count { right:0; }
+html.pe #main .content .divider { margin:12px 0 5px; border-bottom:1px solid #8885; }
+html.pe #main .content .divider h2 { font-size:1rem; margin-bottom:3px; }
+html.pe .topBar { position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px; height:auto; min-height:24px; padding:3px 6px; font-size:.72rem; }
+html.pe .topBar .planetWrap, html.pe .topBar .version, html.pe .topBar .calendar { margin:0; }
+html.pe .promoBar { position:relative; display:flex; flex-wrap:wrap; height:auto; padding:5px 6px; font-size:.72rem; }
+html.pe .promoBar .right { position:static; text-align:left; margin:0; }
+html.pe .modal .modal-content { width:calc(100vw - 12px); min-width:0; max-width:calc(100vw - 12px); max-height:85vh; overflow:auto; }
+html.pe .modalBox, html.pe .industry, html.pe .arpaProject { max-width:100%; }
+html.pe .modal-card { max-width:calc(100vw - 12px); }
+html.pe .popper { max-width:calc(100vw - 12px) !important; }
+html.pe .popper .touchButton { min-height:38px; }
+html.pe .tile.is-parent { display:block; padding:4px; max-width:100%; }
+html.pe #main .resQueue .buildList, html.pe #main .resQueue h2 { margin-left:0; }
+html.pe #pe-nav { position:fixed; inset:auto 0 0; z-index:20; display:flex; gap:1px; border-top:1px solid #8888; background:#242b28; padding:3px 4px max(3px,env(safe-area-inset-bottom)); }
+html.pe #pe-nav button { flex:1; color:#d5ded8; background:transparent; border:0; border-top:3px solid transparent; min-height:48px; font:600 13px system-ui,sans-serif; cursor:pointer; }
+html.pe #pe-nav button[aria-pressed=true] { color:#b6e2aa; border-top-color:#b6e2aa; background:#34423a; }
+html.pe[data-view=stock] #mainColumn, html.pe[data-view=stock] #sideQueue, html.pe[data-view=stock] #pe-stock-header button { display:none; }
+html.pe[data-view=stock] #resources { max-height:none; overflow:visible; }
+html.pe[data-view=log] #mainColumn, html.pe[data-view=log] #resources, html.pe[data-view=log] #pe-stock-header { display:none; }
+html.pe[data-view=log] #msgQueue { display:block; height:auto; min-height:45vh; max-height:none; resize:none; overflow:visible; font-size:.88rem; }
+html.pe[data-view=log] #buildQueue { max-height:none; }
+html.pe[data-view=game][data-stock-collapsed=true] #resources { display:none; }
+@media (min-width:700px) { html.pe #main .content .action { width:calc(25% - 4px); } }

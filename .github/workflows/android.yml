@@ -1,0 +1,58 @@
+name: Android alpha
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Fetch pinned Evolve source
+        run: |
+          git init upstream
+          git -C upstream remote add origin https://github.com/pmotschmann/Evolve.git
+          git -C upstream fetch --depth=1 origin "$(cat UPSTREAM.lock)"
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "$(cat UPSTREAM.lock)"
+      - name: Bundle offline assets
+        run: python3 scripts/bundle.py upstream
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline browser smoke test
+        run: |
+          npm install --no-save playwright@1.51.1
+          npx playwright install --with-deps chromium
+          mkdir -p /tmp/pe-web
+          ln -s "$PWD/app/src/main/assets" /tmp/pe-web/Evolve
+          ln -s "$PWD/app/src/main/assets/lib" /tmp/pe-web/lib
+          ln -s "$PWD/app/src/main/assets/font" /tmp/pe-web/font
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/pe-web &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node tests/smoke.mjs
+      - name: Build Android
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          gradle --no-daemon assembleDebug assembleRelease
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+      - name: Archive corresponding source
+        run: git -C upstream archive --format=zip --output="$PWD/upstream-source.zip" HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: physics-evolved-alpha2
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/app-release-unsigned.apk
+            upstream-source.zip
+          if-no-files-found: error
