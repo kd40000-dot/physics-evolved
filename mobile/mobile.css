@@ -71,3 +71,55 @@ html.pe #pe-about .promoBar .left { display:block; width:auto; margin:0; }
 html.pe #pe-about .promoBar .left h1 { margin:0; font-size:inherit; font-weight:400; color:inherit; }
 html.pe #pe-about .promoBar .right { display:none !important; }
 html.pe #pe-about .pe-about-link { display:inline-block; padding:6px 0; }
+
+/* Alpha 4: compact, theme-aware game dashboard. Preserve upstream state colors,
+   button event targets, and per-resource crafting/storage controls. */
+html.pe #main { margin:0 6px; }
+html.pe #race { min-height:24px; padding:2px 3px; margin:0; font-weight:600; }
+html.pe #pe-stock-header { min-height:32px; border-block:1px solid #8886; }
+html.pe #pe-stock-header button { min-height:32px; }
+html.pe #pe-resource-columns { order:2; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(22px,6%) minmax(70px,26%); align-items:center; padding:3px; font-size:.68rem; opacity:.82; border-bottom:1px solid #8886; }
+html.pe #pe-resource-columns span:nth-child(2), html.pe #pe-resource-columns span:last-child { text-align:right; }
+html.pe #resources { order:3; padding:0 3px; }
+html.pe #sideQueue { order:4; }
+html.pe #resources .resource { min-height:24px; padding:1px 0; gap:0; font-size:.78rem; }
+html.pe #resources .resource > div { width:68%; flex:1 1 0; min-width:0; gap:3px; }
+html.pe #resources .resource > div .res { flex:1 1 0; min-width:0; text-align:left; }
+html.pe #resources .resource > div .count { flex:0 0 auto; text-align:right; }
+html.pe #resources .resource > :nth-child(2):not(.craftable):not(.diff) { flex:0 0 max(22px,6%); width:max(22px,6%); }
+html.pe #resources .resource > .diff, html.pe #resources .resource > .craftable { flex:0 0 max(70px,26%); width:max(70px,26%); text-align:right; }
+html.pe #resources .resource.crafted > div { flex:1 1 0; }
+html.pe #resources .resource .interact { min-height:24px; min-width:22px; }
+html.pe #resources .resource .craftable a { padding:3px 2px; }
+html.pe[data-view=game][data-stock-collapsed=true] #pe-resource-columns,
+html.pe[data-view=log] #pe-resource-columns { display:none; }
+
+/* Main tabs are text-first and wrap on phones; secondary tabs retain scrolling. */
+html.pe #mainColumn > .content > .b-tabs > .tabs { overflow:visible; margin:6px 0; }
+html.pe #mainColumn > .content > .b-tabs > .tabs > ul { display:flex; flex-wrap:wrap; width:100%; min-width:0; justify-content:flex-start; border-bottom:1px solid #8886; gap:2px; }
+html.pe #main .content .tabs a { min-height:34px; padding:5px 8px; font-size:.79rem; }
+html.pe #main .content .tabs li.is-active a { border-bottom-width:2px; }
+html.pe #main .content .resTabs .tabs > ul { flex-wrap:nowrap; }
+html.pe #main .content .divider { text-align:left; margin:12px 0 4px; padding:0; }
+html.pe #main .content .divider h2 { position:static; display:inline; padding:0 2px; font-size:.88rem; font-weight:600; color:inherit; }
+
+/* Two compact rectangular actions per row, with the original counters and
+   power/management widgets kept attached to their own action. */
+html.pe #main .content .action { width:calc(50% - 5px); margin:2px 4px 2px 0; }
+html.pe #main .content .action > a.button, html.pe #main .content .action > span.oldTech { justify-content:flex-start; text-align:left; min-height:42px; padding:8px 7px; border-radius:2px; }
+html.pe #main .content .action .aTitle { font-size:.80rem; line-height:1.2; text-align:left; min-width:0; }
+html.pe #main .content .action:has(> a.button .count) > a.button { padding-right:34px; }
+html.pe #main .content .action > a.button .count { top:0; right:0; min-width:24px; height:auto; min-height:18px; line-height:18px; padding:0 4px; border-radius:0 2px 0 2px; text-align:center; font-variant-numeric:tabular-nums; }
+html.pe #main .content .action:has(> .special:not([style*="display: none"])) > a.button { padding-left:28px; }
+html.pe #main .content .action > .special { top:0; width:24px; min-height:22px; display:flex; align-items:center; justify-content:center; }
+html.pe #main .content .action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > a.button { min-height:55px; padding-bottom:23px; }
+html.pe #main .content .action > .on, html.pe #main .content .action > .off { min-height:21px; line-height:19px; }
+html.pe #main .content .action > .on { right:0; }
+html.pe #main .content .action > .off { right:auto; left:0; }
+html.pe #main .content .action > a.button:active { filter:brightness(1.12); }
+html.pe #main .content .jobList { max-width:100%; }
+html.pe #main .content .job { min-width:0; margin-left:0; padding:3px 0; gap:4px; border-bottom:1px solid #8883; }
+html.pe #main .content .job .job_label { flex:1; min-width:0; }
+html.pe #main .content .job .job_label > :first-child { width:auto; flex:1; min-width:0; font-size:.82rem; }
+html.pe #main .content .job .controls { flex-shrink:0; }
+@media (min-width:700px) { html.pe #main .content .action { width:calc(25% - 5px); } }

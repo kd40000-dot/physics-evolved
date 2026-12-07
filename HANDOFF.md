@@ -1,8 +1,12 @@
 # Physics Evolved handoff
 
+## Alpha 4
+- First focused Kittens Game-inspired dashboard pass: compact labeled resource rows, left-aligned two-column action cards, visible count badges, wrap-first primary navigation, smaller secondary tabs and compact job rows. All use existing theme colors and original Vue event targets. The resource header follows the existing collapse and screen navigation behavior. No new gameplay or persistence logic.
+- Added layout regression checks for resource headings, collapse/navigation and compact action alignment. Alpha 3 CI and permanent signing passed in run 47841662080. Alpha 4 device validation still required; prioritize advanced civilization screens, construction controls and touch affordances after user feedback.
+
 ## Alpha 3
 - Device screenshot of Alpha 2 confirmed a working early-game screen but showed excessive stockpile height, dark Stockpile heading, and an intrusive credits/footer bar. Alpha 3 overrides upstream inline resource height, inherits heading color, hides the top version and removes the promo bar from gameplay. Original attribution (including any seasonal event control), application/engine versions, offline wiki and bundled notices are in a collapsible About section under Settings. External social/support links are hidden. No changes to game logic or saves.
-- Permanent signing successfully verified on Alpha 2 (workflow 47838850732). Alpha 3 keeps the same certificate and application ID; versionCode is 3. Await Alpha 3 CI and device layout verification.
+- Permanent signing successfully verified on Alpha 2 (workflow 47838850732). Alpha 3 keeps the same certificate and application ID; versionCode is 3. Alpha 3 CI passed; device layout verification pending.
 
 ## Alpha 2
 - Repository is the canonical project. Upstream is locked to the commit in UPSTREAM.lock. Game engine is upstream's prebuilt bundle; only the update-check URL is changed. HTML replaces remote runtime scripts with SRI-verified local versions; analytics is disabled.

@@ -65,6 +65,16 @@
             button.addEventListener('click',()=> { collapsed = !collapsed; update(); });
             header.append(label,button); resources.before(header); update();
         }
+        if (!document.getElementById('pe-resource-columns')) {
+            const columns = document.createElement('div');
+            columns.id = 'pe-resource-columns';
+            columns.setAttribute('aria-hidden','true');
+            for (const text of ['Resource','Stored / capacity','','Rate / craft']) {
+                const span = document.createElement('span');
+                span.textContent = text; columns.append(span);
+            }
+            resources.before(columns);
+        }
         if (!document.getElementById('pe-nav')) {
             const nav = document.createElement('nav'); nav.id='pe-nav'; nav.setAttribute('aria-label','Mobile navigation');
             for (const [key,label] of [['game','Game'],['stock','Stockpile'],['log','Log / Queue']]) {
