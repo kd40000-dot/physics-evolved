@@ -1,8 +1,25 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """Package the pinned upstream distribution; validate CDN assets against upstream SRI."""
-import base64, hashlib, html, json, pathlib, re, shutil, sys, urllib.request
+import base64, hashlib, html, json, pathlib, re, shutil, sys, time, urllib.request
 from urllib.parse import urlparse
+
+def download(url, timeout=60):
+    # Retry only temporary network/CDN failures; never bypass integrity checks.
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if error.code not in (408, 429, 500, 502, 503, 504) or attempt == 4:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 4:
+                raise
+        delay = 2 ** (attempt + 1)
+        print(f'Temporary download failure: {url}; retry in {delay}s', flush=True)
+        time.sleep(delay)
+
 root = pathlib.Path(__file__).resolve().parents[1]
 src = pathlib.Path(sys.argv[1]).resolve()
 out = root / 'app/src/main/assets'
@@ -28,7 +45,7 @@ for path in out.glob('*.html'):
         filename = pathlib.PurePosixPath(urlparse(url).path).name
         expected = integrity.group(1)
         if url not in seen:
-            data = urllib.request.urlopen(url,timeout=60).read()
+            data = download(url)
             if base64.b64encode(hashlib.sha384(data).digest()).decode() != expected: raise ValueError(f'SRI mismatch: {url}')
             (vendor/filename).write_bytes(data)
             # Download license from the same exact npm version, not an unpinned package.
@@ -36,7 +53,7 @@ for path in out.glob('*.html'):
             package = 'https://unpkg.com/' + '/'.join(parts[:2] if parts[0].startswith('@') else parts[:1])
             for license_name in ['LICENSE','LICENSE.md','LICENSE.txt','LICENSE-MIT']:
                 try:
-                    notice = urllib.request.urlopen(package+'/'+license_name,timeout=20).read()
+                    notice = download(package+'/'+license_name,timeout=20)
                     (vendor/(filename+'.LICENSE')).write_bytes(notice)
                     break
                 except urllib.error.HTTPError as e:
