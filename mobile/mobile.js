@@ -774,7 +774,9 @@
                 }
                 schedule();
             };
-            button.addEventListener('click',toggle);
+            // setChevron replaces the clicked SVG; stop bubbling before sync
+            // so the detached event target cannot toggle the heading a second time.
+            button.addEventListener('click',event=>{event.stopPropagation();toggle();});
             heading.addEventListener('click',event=>{if(!button.contains(event.target))toggle();});
             sync();
         }
