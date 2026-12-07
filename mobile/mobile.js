@@ -46,8 +46,10 @@
         const toggle = document.getElementById('pe-section-toggle');
         if (!list || !toggle) return;
         const shown = tabs.filter(t=>t.visible);
-        const items = [...shown.map(t=>({key:'native-'+t.index,label:label(t),active:!physics&&t===active,run:()=>selectNative(t)})),
-            {key:'physics',label:'Research',active:physics,run:()=>{setPhysics(true);schedule();}}];
+        const hasResearch = Boolean(document.querySelector('#pe-physics [data-investigation]:not([hidden])'));
+        if (!hasResearch && physics) setPhysics(false);
+        const items = shown.map(t=>({key:'native-'+t.index,label:label(t),active:!physics&&t===active,run:()=>selectNative(t)}));
+        if (hasResearch) items.push({key:'physics',label:'Research',active:physics,run:()=>{setPhysics(true);schedule();}});
         const signature = JSON.stringify(items.map(({key,label,active})=>[key,label,active]));
         if (list.dataset.signature !== signature) {
             list.dataset.signature = signature;
@@ -140,19 +142,51 @@
             if(node && node.parentNode!==queue) queue.append(node);
         }
         syncTabs();
-        // Reuse the game's live description renderer; never execute an action
-        // from the separate detail button.
         for(const action of right.querySelectorAll('.action[id]')) {
-            if(!action.querySelector(':scope > a.button, :scope > span.oldTech') || action.querySelector(':scope > .pe-details')) continue;
+            if(!action.peAction || action.querySelector(':scope > .pe-details')) continue;
+            const anchor=action.querySelector(':scope > a.button, :scope > span.oldTech');
+            if(!anchor) continue;
             const b=document.createElement('button'); b.type='button'; b.className='pe-details';
-            b.setAttribute('aria-label','Action details'); b.textContent='›';
-            b.addEventListener('click',e=>{
-                e.preventDefault(); e.stopPropagation();
-                action.dispatchEvent(new MouseEvent('mouseover',{bubbles:true,view:window}));
+            b.setAttribute('aria-label','Action details'); b.setAttribute('aria-expanded','false'); b.textContent='›';
+            const panel=document.createElement('div'); panel.className='pe-action-panel'; panel.hidden=true;
+            const content=document.createElement('div'); content.className='pe-action-content';
+            panel.append(content);
+            if(!action.peAction.old) {
+                const build=document.createElement('button'); build.type='button'; build.className='button is-dark pe-build';
+                build.textContent=action.peAction.label;
+                build.addEventListener('click',()=>{action.peAction.run();refreshPanel(action);});
+                panel.append(build);
+                anchor.addEventListener('click',e=>{
+                    e.preventDefault(); e.stopImmediatePropagation();
+                    if(panel.hidden) action.peAction.run();
+                    else closePanel(action);
+                },true);
+            }
+            b.addEventListener('click',()=> {
+                if(!panel.hidden){closePanel(action);return;}
+                panel.hidden=false; b.textContent='⌄'; b.setAttribute('aria-expanded','true');
+                action.classList.add('pe-open');
+                refreshPanel(action);
             });
-            action.append(b);
+            action.append(b,panel);
         }
     }
+    function closePanel(action) {
+        const panel=action.querySelector(':scope > .pe-action-panel');
+        const b=action.querySelector(':scope > .pe-details');
+        if(!panel||!b) return;
+        panel.hidden=true; b.textContent='›'; b.setAttribute('aria-expanded','false');
+        action.classList.remove('pe-open');
+    }
+    function refreshPanel(action) {
+        if(!action.isConnected||!action.peAction) return;
+        const panel=action.querySelector(':scope > .pe-action-panel');
+        if(panel && !panel.hidden && action.getClientRects().length) {
+            action.peAction.render(panel.querySelector('.pe-action-content'));
+        }
+    }
+    // Refresh from authoritative game state, not from formatted resource labels.
+    setInterval(()=>document.querySelectorAll('#mainColumn .action.pe-open').forEach(refreshPanel),1000);
     let pending=false;
     function schedule(){
         if(pending) return;

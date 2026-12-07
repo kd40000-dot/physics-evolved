@@ -164,3 +164,22 @@ html.pe[data-wide=true] #main .leftColumn { display:none; }
 html.pe #mainColumn .settings .theme, html.pe #mainColumn .settings .localization { display:flex; flex-wrap:wrap; gap:4px; }
 html.pe #mainColumn .settings input, html.pe #mainColumn .settings textarea { max-width:100%; }
 html.pe #main .popper { z-index:100000; max-width:calc(100vw - 12px) !important; }
+
+/* Alpha 6: inline expansion and inline count, with no floating description. */
+html.pe #main .content .action > a.button { flex-wrap:wrap; gap:0 4px; }
+html.pe #main .content .action:has(> a.button .count) > a.button { padding-right:8px; }
+html.pe #main .content .action > a.button .count { position:static; display:inline; min-width:0; height:auto; min-height:0; line-height:inherit; font-size:inherit; padding:0; border:0; background:transparent !important; color:inherit; border-radius:0; }
+html.pe #main .content .action > a.button .count::before { content:"("; }
+html.pe #main .content .action > a.button .count::after { content:")"; }
+html.pe #main .content .action > .pe-details { bottom:auto; height:48px; }
+html.pe #main .content .action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > .pe-details { height:58px; }
+html.pe #main .content .action > .pe-action-panel[hidden] { display:none !important; }
+html.pe #main .content .action > .pe-action-panel { display:block; border:1px solid #8885; border-top:0; padding:9px 7px; font-size:.81rem; line-height:1.45; overflow-wrap:anywhere; }
+html.pe #main .content .action.pe-open > a.button { background:transparent; color:inherit; }
+html.pe #main .content .action.pe-open > .on, html.pe #main .content .action.pe-open > .off { top:36px; bottom:auto; }
+html.pe .pe-action-content .pe-description { text-align:center; margin-bottom:8px; }
+html.pe .pe-action-content .costList { border-top:1px solid #8887; border-bottom:1px solid #8887; padding:4px 0; margin:5px 0; }
+html.pe .pe-action-content .pe-cost-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 6px; font-variant-numeric:tabular-nums; }
+html.pe .pe-action-content .pe-effect-heading { text-align:center; margin:8px 0 4px; border-bottom:1px solid #8887; }
+html.pe .pe-action-content .pe-effect { margin:4px 0 8px; }
+html.pe #main .content .action .pe-build { display:block; width:100%; min-height:38px; margin:10px 0 0; white-space:normal; }
