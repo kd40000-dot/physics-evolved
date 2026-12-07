@@ -38,7 +38,8 @@ try {
     await page.locator('#pe-nav [data-view=game]').click();
     assert.equal(await page.locator('#mainColumn').isVisible(),true);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+2));
-    await page.locator('#mainTabs > nav a, #mainTabs > .tabs a').filter({hasText:/^Settings$/}).click();
+    await page.locator('#mainColumn .tabs').getByText('Settings', {exact:true}).click();
+    await page.locator('#settings').waitFor({state:'visible'});
     const about=page.locator('#pe-about');
     await about.locator('summary').click();
     assert.ok(await about.getByText('Physics Evolved 1.0-alpha3',{exact:true}).isVisible());
