@@ -262,8 +262,7 @@
             });
             saves.prepend(button,input,status);
             // Keep the native import function; require confirmation before it can replace the save.
-            const nativeImport=[...saves.querySelectorAll('button')].find(b=>b!==button && b.textContent.trim().toLowerCase()==='import') ||
-                [...saves.querySelectorAll('button')].filter(b=>b!==button)[0];
+            const nativeImport=saves.querySelector('#pe-native-import');
             if(nativeImport) nativeImport.addEventListener('click',e=>{
                 const field=document.getElementById('importExport');
                 if(!field?.value.trim()){e.preventDefault();e.stopImmediatePropagation();status.textContent='Enter or load a save first.';return;}

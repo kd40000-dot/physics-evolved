@@ -103,14 +103,14 @@ try {
     await saveField.waitFor({state:'visible'});
     assert.equal(await page.locator('#settings .theme').isVisible(),false);
     const saveGroup=page.locator('#settings [data-pe-workspace=save]');
-    await saveGroup.getByRole('button',{name:'Export',exact:true}).click();
+    await saveGroup.locator('#pe-native-export').click();
     assert.ok((await saveField.inputValue()).length>100);
     const originalSave=await saveField.inputValue();
     await page.locator('#pe-import-file').setInputFiles({name:'save.txt',mimeType:'text/plain',buffer:Buffer.from(originalSave)});
     await page.waitForFunction(()=>document.querySelector('.pe-save-status')?.textContent.includes('File loaded'));
     assert.equal(await saveField.inputValue(),originalSave);
-    page.once('dialog',d=>d.dismiss());
-    await saveGroup.getByRole('button',{name:'Import',exact:true}).click();
+    const cancelled=page.waitForEvent('dialog').then(async d=>{assert.match(d.message(),/Replace your current game/);await d.dismiss();});
+    await Promise.all([cancelled,saveGroup.locator('#pe-native-import').click()]);
     assert.ok(await saveField.isVisible());
     await page.locator('#pe-menu').click();
     await page.locator('[data-workspace=about]').click();

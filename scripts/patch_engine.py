@@ -124,3 +124,10 @@ path = Path(sys.argv[1]) / 'src/index.js'
 s = path.read_text()
 replace("                $('html').addClass(global.settings.font);", "                $('html').addClass(global.settings.font);\n                $('html').addClass('pe');")
 path.write_text(s)
+
+# Stable, locale-independent identifiers for native save actions.
+s = path.read_text()
+replace('class="button" @click="saveImport"', 'id="pe-native-import" class="button" @click="saveImport"')
+replace('class="button" @click="saveExport"', 'id="pe-native-export" class="button" @click="saveExport"')
+replace('class="button" @click="saveExportFile"', 'id="pe-native-export-file" class="button" @click="saveExportFile"')
+path.write_text(s)
