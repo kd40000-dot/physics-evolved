@@ -46,6 +46,29 @@ try {
     await page.waitForFunction(old=>document.querySelector('#cntRNA')?.textContent.trim()!==old.trim(),beforeBuild);
     await page.locator('#evolution-rna > .pe-details').click();
     assert.equal(await details.isVisible(),false);
+    // Real Chromium touch input: two simultaneous contacts on one gather
+    // button must yield exactly two native actions, no compatibility click.
+    const getRNA=async()=>parseFloat(await page.locator('#cntRNA').innerText());
+    const initial=await getRNA();
+    await action.click();
+    const single=(await getRNA())-initial;
+    assert.ok(single>0,'Expected a single manual gathering increment');
+    const box=await action.boundingBox();
+    const cdp=await page.context().newCDPSession(page);
+    const point=(id,dx)=>({x:box.x+box.width/2+dx,y:box.y+box.height/2,id});
+    const p1=point(1,-8),p2=point(2,8);
+    const beforeTouch=await getRNA();
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p1]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p1,p2]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForTimeout(350);
+    assert.ok(Math.abs((await getRNA())-beforeTouch-2*single)<.001,'Two contacts must gather exactly twice');
+    const beforeCancel=await getRNA();
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p1]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+    await page.waitForTimeout(350);
+    assert.equal(await getRNA(),beforeCancel,'Canceled contact must not gather');
+    await cdp.detach();
     await page.locator('#pe-section-toggle').click();
     assert.equal(await page.locator('#pe-section-list').isVisible(),false);
     assert.equal(await page.locator('#resources').isVisible(),true);
@@ -221,7 +244,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.1',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);

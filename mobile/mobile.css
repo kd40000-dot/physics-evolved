@@ -456,3 +456,55 @@ html.pe #main .content .job.pe-mobile-job > .controls { position:absolute; width
 html.pe #main .content .job.pe-mobile-job > .pe-job-bulk { grid-area:2 / 1 / 3 / 3; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:4px 0; }
 html.pe #main .content .job.pe-mobile-job > .pe-job-bulk[hidden], html.pe #main .content .job.pe-mobile-job > .pe-job-toggle[hidden] { display:none !important; }
 html.pe #main .content .job.pe-mobile-job > .pe-job-bulk button { min-height:36px; border:1px solid #8885; background:#8882; color:inherit; font:inherit; font-size:.78rem; }
+
+/* Alpha 12.1: allow native scroll recognition, but disable double-tap zoom
+   delay on manual gathering targets. Native touchend handles each contact. */
+html.pe #main .content .action.pe-manual > a.button,
+html.pe #main .content .action.pe-manual .pe-build { touch-action:pan-y pinch-zoom; user-select:none; }
+/* Native status fields remain live and retain their original event handlers. */
+html.pe #topBar { height:auto; max-height:none; flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; white-space:normal; overflow:visible; min-width:0; }
+html.pe #topBar .planetWrap { flex:1 1 100%; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+html.pe #topBar .calendar { flex:1 1 100%; min-width:0; width:100%; display:flex; flex-wrap:wrap; white-space:normal; font-size:.69rem; }
+html.pe #topBar .calendar > span:not(.infoTimer) { display:flex; flex-wrap:wrap; align-items:center; gap:2px 5px; width:100%; min-width:0; }
+html.pe #topBar .calendar .year, html.pe #topBar .calendar .day, html.pe #topBar .calendar .season { white-space:nowrap; margin:0; }
+html.pe #topBar .calendar .atime { white-space:nowrap; }
+html.pe #race { display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:minmax(0,auto); gap:0; padding:2px 4px; }
+html.pe #race > .name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:19px; }
+html.pe #race .morale-contain { min-width:0; width:100%; }
+html.pe #race #morale { display:block; white-space:nowrap; font-size:.72rem; line-height:19px; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; }
+html.pe #race #powerStatus { white-space:nowrap; font-size:.72rem; line-height:19px; font-variant-numeric:tabular-nums; }
+html.pe #race .morale-contain:has(> #morale[style*="display: none"]),html.pe #race .power:has(> #powerStatus[style*="display: none"]) { display:none; }
+/* Give resource names the full first line; keep values in two bounded
+   columns on the second line. Crafting rows keep their native controls. */
+html.pe #resources > .resource.pe-resource-row:not(.crafted) { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 24px; }
+html.pe #resources > .resource.pe-resource-row:not(.crafted) > div:first-child { display:contents; }
+html.pe #resources > .resource.pe-resource-row:not(.crafted) > div:first-child .res { grid-area:1 / 1 / 2 / 3; text-align:left; width:100%; }
+html.pe #resources > .resource.pe-resource-row:not(.crafted) > div:first-child .count { grid-area:2 / 1; text-align:left; }
+html.pe #resources > .resource.pe-resource-row:not(.crafted) > .diff { grid-area:2 / 2; font-size:.70rem; }
+html.pe #resources > .resource.pe-resource-row:not(.crafted) > .pe-resource-toggle { grid-area:1 / 3 / 3 / 4; }
+html.pe #resources > .resource.pe-resource-row:not(.crafted) > .pe-resource-panel { grid-area:3 / 1 / 4 / 4; }
+/* Crate-management triggers remain reachable above the numeric line. */
+html.pe #resources > .resource.pe-resource-row:not(.crafted):has(> span > .interact) > div:first-child .res { grid-area:1 / 1 / 2 / 3; padding-right:21px; }
+html.pe #resources > .resource.pe-resource-row:not(.crafted) > span:has(> .interact) { grid-area:1 / 2; justify-self:end; position:relative; z-index:1; height:18px; }
+/* Preserve Vue controls in their existing DOM, but explicitly allocate a
+   second row for power/assignment controls rather than absolute corners. */
+html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) {
+    --pe-header-height:44px;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;
+    grid-template-rows:44px 25px 2px auto;
+}
+html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > a.button {
+    grid-area:1 / 1 / 2 / 3; height:44px; min-height:44px; max-height:44px; padding-block:0 !important;
+}
+html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > .pe-details { grid-area:1 / 3; }
+html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > .pe-affordability { grid-area:3 / 1 / 4 / 4; }
+html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > .pe-action-panel { grid-area:4 / 1 / 5 / 4; }
+html.pe #main .content .action.pe-card-action > .on, html.pe #main .content .action.pe-card-action > .off {
+    position:static; inset:auto; display:flex; align-items:center; justify-content:center;
+    width:auto; min-width:0; height:24px; margin:0 2px; padding:0 3px; white-space:nowrap; overflow:hidden; border:1px solid #8885;
+}
+html.pe #main .content .action.pe-card-action > .on { grid-area:2 / 1; }
+html.pe #main .content .action.pe-card-action > .off { grid-area:2 / 2; }
+html.pe #main .content .action.pe-card-action.pe-has-timer:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > a.button > :is(.aTitle,.count) { transform:translateY(-8px); }
+html.pe #main .content .action.pe-card-action.cna > a.button { opacity:.9; }
+html.pe #main .content .action.pe-card-action.cnam > a.button { opacity:.72; }

@@ -15,6 +15,7 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
     if (peNode && peNode.closest('#mainColumn')) {
         peNode.peAction = {
             old: Boolean(old),
+            manual: !old && ['evolution-rna','evolution-dna','city-food','city-lumber','city-stone','city-chrysotile','city-slaughter'].includes(id),
             label: c_action.touchlabel || (action === 'tech' ? 'Unlock' :
                 action === 'evolution' ? (type === 'rna' ? 'Produce RNA' : type === 'dna' ? 'Form DNA' : 'Evolve') :
                 action === 'genes' || action === 'blood' ? 'Unlock' : 'Build'),
@@ -31,7 +32,8 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
             hasCost: Boolean(c_action.cost) && !old,
             timer: () => {
                 if (old || !c_action.cost || checkAffordable(c_action) || !checkAffordable(c_action,true)) return '';
-                return loc('action_ready',[timeFormat(timeCheck(c_action,false,true).t)]);
+                const estimate = timeCheck(c_action,false,true).t;
+                return Number.isFinite(estimate) && estimate > 0 ? loc('action_ready',[timeFormat(estimate)]) : '';
             },
             progress: () => {
                 if (old || !c_action.cost) return null;

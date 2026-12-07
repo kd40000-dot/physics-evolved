@@ -259,6 +259,7 @@
             timer.hidden=!action.peAction.hasCost;
             action.append(b,timer,progress,panel);
             action.classList.add('pe-card-action');
+            action.classList.toggle('pe-manual',Boolean(action.peAction.manual));
             action.classList.toggle('pe-has-cost',action.peAction.hasCost);
             if(openActions.has(action.id)) openPanel(action);
             refreshProgress(action);
@@ -274,6 +275,45 @@
             }
         }
     }
+    // Each changed touch is independent; compatibility clicks are suppressed by
+    // canceling the corresponding touchend, not by a global click debounce.
+    const manualTouches=new Map();
+    const manualTarget=target=>{
+        const trigger=target?.closest?.('.pe-manual > a.button,.pe-manual .pe-build');
+        const action=trigger?.closest('.pe-manual');
+        if(!action?.peAction?.manual || screen!=='game')return null;
+        if(trigger.matches('a.button') && action.classList.contains('pe-open'))return null;
+        return {action,trigger};
+    };
+    document.addEventListener('touchstart',event=>{
+        for(const touch of event.changedTouches){
+            const hit=manualTarget(touch.target);
+            if(hit)manualTouches.set(touch.identifier,{id:hit.action.id,build:hit.trigger.classList.contains('pe-build'),x:touch.clientX,y:touch.clientY,moved:false});
+        }
+    },{capture:true,passive:true});
+    document.addEventListener('touchmove',event=>{
+        for(const touch of event.changedTouches){
+            const start=manualTouches.get(touch.identifier);
+            if(start&&Math.hypot(touch.clientX-start.x,touch.clientY-start.y)>10)start.moved=true;
+        }
+    },{capture:true,passive:true});
+    document.addEventListener('touchcancel',event=>{
+        for(const touch of event.changedTouches)manualTouches.delete(touch.identifier);
+    },{capture:true,passive:true});
+    document.addEventListener('touchend',event=>{
+        for(const touch of event.changedTouches){
+            const start=manualTouches.get(touch.identifier);
+            if(!start)continue;
+            manualTouches.delete(touch.identifier);
+            // Cancel the browser's synthetic click for handled or rejected taps.
+            if(event.cancelable)event.preventDefault();
+            if(start.moved||Math.hypot(touch.clientX-start.x,touch.clientY-start.y)>10)continue;
+            const hit=manualTarget(document.elementFromPoint(touch.clientX,touch.clientY));
+            if(hit?.action.id===start.id&&hit.trigger.classList.contains('pe-build')===start.build)executeAction(hit.action);
+        }
+    },{capture:true,passive:false});
+    window.addEventListener('blur',()=>manualTouches.clear());
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)manualTouches.clear();});
     function executeAction(action) {
         const pane=rightPane();
         const active=nativeTabs().find(t=>t.li.classList.contains('is-active'));

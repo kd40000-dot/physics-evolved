@@ -71,3 +71,9 @@
 1. Establish offline startup and stable release signing.
 2. Establish permanent split-panel interface; verify civilization/technology/workforce/industry and save lifecycle on device.
 3. Port independently authored Kittens Physics investigations, mathematical input and scientific notebook concepts to empty Research after provenance/license review and UI stability.
+
+## Alpha 12.1 — multitouch and civilization layout
+- Device Alpha 12 recording confirmed ordinary action alignment, civilization purchases, technology unlocking, worker assignment and production. User reported overlapping two-thumb gathering misses taps.
+- Manual action allowlist uses authoritative Evolve runAction once per valid changed touch on release. Movement threshold 10 CSS px, cancellation and visibility cleanup; native scrolling, click/mouse and non-manual actions preserved. Chromium CDP regression covers two concurrent contacts, no extra compatibility click, and cancellation; real Android device test required.
+- Native calendar wraps, morale gets stable single-line numeric geometry, ordinary resource names receive full first line, numeric/rate values share second line. Powered/on/off controls get a separate grid row without reparenting Vue bindings; no "Never" affordability timer when native estimate is negative. 
+- Deferred: dedicated queues, trading/crafting, all-worker bulk assignment and broader civilization fixture tests. No Kittens code/assets reused. Last successful Alpha 12 build 47882155357. Report roadmap bars after successful build.
