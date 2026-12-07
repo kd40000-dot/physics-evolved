@@ -89,3 +89,9 @@
 - Explicit grid placement for military selectors; remove extraneous rating punctuation. Unaffordable actions use readable theme foreground and distinct muted borders. Inline information panels for native species, morale, planet, universe and job descriptions; other native popovers remain as appropriate.
 - Initial native market buy/sell/route layout and manual crafting tap row improvements. Ordinary resource/action/activation/effect layouts unchanged. Native economics, jobs and queue rules retained.
 - Browser tests cover calendar containment, left header alignment and blank navigation. Actual civilization/market/crafting/queue and Android multitouch validation remain outstanding. Alpha 12.2 CI passed 47892970960. 
+
+## Alpha 12.4 — unified information expansion
+- User explicitly requested combining worker allocation and information under one arrow, allocation controls first and description below. Keep Government/Military and main navigation unchanged. Native default jobs and non-allocatable jobs still expand for descriptions.
+- Replace circled i controls at source: native job popover callback retained as peDescribe, rendered inside the same panel; calendar native planet/universe/timer descriptions share its existing arrow. Species and morale use compact separate chevrons. Use centered SVG chevrons rather than font-dependent glyphs. Preserve native worker assignment functions and row expansion state.
+- Browser fixture tests 36px collapsed worker row, center alignment within 2 CSS px, one panel, controls above description, All dispatch and persistence, default/non-allocatable jobs, no circled info controls. Fixture tests UI integration, not real civilization-state allocation. Device verification still required. Alpha 12.3 CI success 47896970140.
+- Next: final advanced gameplay validation (queue, crafting, trade, multitouch), then Alpha 13 MathLive. Maintain roadmap bars after successful builds.

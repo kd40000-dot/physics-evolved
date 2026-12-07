@@ -190,6 +190,25 @@
         const promo = document.querySelector('body > .promoBar');
         if (promo) about.querySelector('.pe-about-body').append(promo);
     }
+    // SVG path is geometrically centered; avoid font-dependent chevrons.
+    function setChevron(button,open){
+        const value=String(open);
+        if(button.dataset.peExpanded===value)return;
+        button.dataset.peExpanded=value;button.setAttribute('aria-expanded',value);
+        button.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+    function refreshCalendarInfo(bar){
+        const panel=bar.querySelector(':scope > .pe-calendar-info');
+        if(!panel||panel.hidden)return;
+        const next=document.createElement('div');
+        for(const [id,entry] of bar.peInfo||[]){
+            if(!entry.target.isConnected||!entry.target.getClientRects().length||(id==='infoTimer'&&!entry.target.textContent.trim()))continue;
+            const section=document.createElement('div');section.className='pe-calendar-detail';
+            entry.render(section);
+            if(section.textContent.trim()||section.children.length)next.append(section);
+        }
+        if(panel.innerHTML!==next.innerHTML)panel.replaceChildren(...next.childNodes);
+    }
     function installCalendar(right){
         const bar=document.getElementById('topBar');
         if(!bar)return;
@@ -198,12 +217,14 @@
         if(bar.parentElement!==right)right.prepend(bar);
         if(!bar.querySelector('.pe-calendar-toggle')){
             const button=document.createElement('button');button.type='button';button.className='pe-calendar-toggle';
-            button.textContent='›';button.setAttribute('aria-label','Calendar details');button.setAttribute('aria-expanded','false');
+            button.setAttribute('aria-label','Calendar details');setChevron(button,false);
+            const panel=document.createElement('div');panel.className='pe-inline-info pe-calendar-info';panel.hidden=true;
             button.addEventListener('click',()=>{
                 const open=bar.classList.toggle('pe-calendar-open');
-                button.textContent=open?'⌄':'›';button.setAttribute('aria-expanded',String(open));
+                setChevron(button,open);panel.hidden=!open;
+                if(open)refreshCalendarInfo(bar);
             });
-            bar.append(button);
+            bar.append(button,panel);
         }
     }
     function install() {
@@ -547,29 +568,38 @@
             tabs.classList.add('pe-tech-native-tabs');
         }
         for(const job of document.querySelectorAll('#jobs > .job[id],#servants > .job[id]')){
+            const label=job.querySelector(':scope > .job_label');
             const controls=job.querySelector(':scope > .controls');
             const add=controls?.querySelector('.add'), sub=controls?.querySelector('.sub');
-            if(!add||!sub||job.querySelector('.pe-job-toggle'))continue;
+            if(!label||(!job.peDescribe&&(!add||!sub))||job.querySelector('.pe-job-toggle'))continue;
             const button=document.createElement('button');button.type='button';button.className='pe-job-toggle';
-            button.setAttribute('aria-label','Worker allocation');
-            const panel=document.createElement('div');panel.className='pe-job-bulk';
+            button.setAttribute('aria-label','Job details');
+            const panel=document.createElement('div');panel.className='pe-job-panel';panel.hidden=true;
+            const allocation=document.createElement('div');allocation.className='pe-job-bulk';
+            const description=document.createElement('div');description.className='pe-job-description';
+            panel.append(allocation,description);
             const sync=()=>{
-                const enabled=getComputedStyle(controls).display!=='none';
-                const opened=enabled&&openJobs.has(job.id);
-                button.hidden=!enabled;
-                const glyph=opened?'⌄':'›';if(button.textContent!==glyph)button.textContent=glyph;
-                button.setAttribute('aria-expanded',String(opened));
+                const enabled=Boolean(add&&sub&&controls&&getComputedStyle(controls).display!=='none');
+                const opened=openJobs.has(job.id);
+                setChevron(button,opened);
                 panel.hidden=!opened;
+                allocation.hidden=!enabled;
+                description.hidden=!job.peDescribe;
+                if(opened&&job.peDescribe){
+                    const next=document.createElement('div');job.peDescribe(next);
+                    if(description.innerHTML!==next.innerHTML)description.replaceChildren(...next.childNodes);
+                }
             };
-            for(const [sign,native] of [['+',add],['−',sub]]){
+            if(add&&sub)for(const [sign,native] of [['+',add],['−',sub]]){
                 for(const n of [1,5,25,Number.MAX_SAFE_INTEGER]){
                     const b=document.createElement('button');b.type='button';b.textContent=sign+(n===Number.MAX_SAFE_INTEGER?'All':n);
                     b.addEventListener('click',()=>{
                         if(!job.isConnected||getComputedStyle(controls).display==='none')return;
                         if(job.peAllocate)job.peAllocate(sign==='+'?'add':'sub',n);
                         else if(n!==Number.MAX_SAFE_INTEGER)for(let i=0;i<n;i++)native.click();
+                        sync();
                     });
-                    panel.append(b);
+                    allocation.append(b);
                 }
             }
             button.addEventListener('click',()=>{if(openJobs.has(job.id))openJobs.delete(job.id);else openJobs.add(job.id);sync();});
@@ -628,6 +658,14 @@
     }
     function refreshVisible() {
         if(screen==='game')installAdvanced();
+        const bar=document.getElementById('topBar');if(bar?.classList.contains('pe-calendar-open'))refreshCalendarInfo(bar);
+        const status=document.getElementById('race');
+        for(const entry of status?.peInfo?.values()||[]){
+            if(!entry.panel.hidden&&entry.target.getClientRects().length){
+                const next=document.createElement('div');entry.render(next);
+                if(entry.panel.innerHTML!==next.innerHTML)entry.panel.replaceChildren(...next.childNodes);
+            }
+        }
         if(screen==='queue'){installQueue(rightPane());syncTabs();}
         else if(screen==='game'&&window.peQueues)syncTabs();
         for(const wrapper of document.querySelectorAll('#evolution .evolving')){

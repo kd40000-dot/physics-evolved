@@ -267,7 +267,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.3',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.4',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);
@@ -286,6 +286,42 @@ try {
     assert.equal(await page.evaluate(()=>window.peHandleBack()),true);
     await action.waitFor({state:'visible'});
     assert.ok(await page.locator('.leftColumn').isVisible());
+    // Exercise the mobile decorator using native-shaped workforce rows without
+    // modifying the player's real save or bypassing the actual engine rules.
+    await page.evaluate(()=>{
+        const fixture=document.createElement('section');fixture.id='pe-worker-fixture';fixture.className='content';
+        fixture.innerHTML='<div id="jobs"><div class="job" id="civ-pe-test"><div class="job_label"><h3>Lumberjack</h3><span class="count">2 / 5</span></div><div class="controls"><span class="sub">-</span><span class="add">+</span></div></div><div class="job" id="civ-pe-default"><div class="job_label"><h3>Unemployed*</h3><span class="count">3</span></div><div class="controls" style="display:none"><span class="sub">-</span><span class="add">+</span></div></div><div class="job" id="civ-pe-fixed"><div class="job_label"><h3>Crew</h3><span class="count">1</span></div></div></div>';
+        document.querySelector('#mainColumn').append(fixture);
+        for(const job of fixture.querySelectorAll('.job'))job.peDescribe=target=>{target.textContent='Native job description';};
+        const job=fixture.querySelector('#civ-pe-test');job.peAllocate=(direction,n)=>{job.dataset.allocation=direction+':'+n;};
+    });
+    const worker=page.locator('#civ-pe-test');
+    const toggle=worker.locator('.pe-job-toggle');
+    await toggle.waitFor({state:'visible'});
+    const geometry=await worker.evaluate(el=>{
+        const mid=n=>{const r=n.getBoundingClientRect();return (r.top+r.bottom)/2;};
+        return {height:el.getBoundingClientRect().height,arrow:mid(el.querySelector('.pe-job-toggle svg')),name:mid(el.querySelector('h3')),count:mid(el.querySelector('.count'))};
+    });
+    assert.ok(geometry.height<=40,JSON.stringify(geometry));
+    assert.ok(Math.abs(geometry.arrow-geometry.name)<=2&&Math.abs(geometry.arrow-geometry.count)<=2,JSON.stringify(geometry));
+    await toggle.click();
+    assert.ok(await worker.locator('.pe-job-description').isVisible());
+    assert.equal(await worker.locator('.pe-job-bulk button').count(),8);
+    const placement=await worker.evaluate(el=>({controls:el.querySelector('.pe-job-bulk').getBoundingClientRect().bottom,description:el.querySelector('.pe-job-description').getBoundingClientRect().top}));
+    assert.ok(placement.description>=placement.controls-1);
+    await worker.getByRole('button',{name:'+All',exact:true}).click();
+    assert.equal(await worker.getAttribute('data-allocation'),'add:'+Number.MAX_SAFE_INTEGER);
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    await toggle.click();
+    assert.equal(await worker.locator('.pe-job-panel').isVisible(),false);
+    for(const id of ['civ-pe-default','civ-pe-fixed']){
+        const row=page.locator('#'+id);await row.locator('.pe-job-toggle').click();
+        assert.ok(await row.locator('.pe-job-description').isVisible());
+        assert.equal(await row.locator('.pe-job-bulk').isVisible(),false);
+    }
+    assert.equal(await page.locator('.pe-info-toggle').count(),0);
+    assert.equal(await page.locator('#topBar .pe-calendar-toggle').count(),1);
+    await page.locator('#pe-worker-fixture').evaluate(el=>el.remove());
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
     await page.close();

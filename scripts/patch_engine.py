@@ -262,22 +262,40 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
         if(target){
             const host=target.closest('.job') || target.closest('#race') || target.closest('#topBar');
             if(host){
+                const render=panel=>{
+                    const box=$(panel);box.empty();
+                    if(content)box.append(typeof content==='function'?content({this:target,popper:box}):content);
+                    if(typeof opts.in==='function')opts.in({this:target,popper:box,id:'pe-inline-info'});
+                };
+                if(host.matches('.job')){
+                    host.peDescribe=render;
+                    return;
+                }
+                if(host.id==='topBar'){
+                    if(!host.peInfo)host.peInfo=new Map();
+                    host.peInfo.set(id,{target,render});
+                    return;
+                }
+                if(!host.peInfo)host.peInfo=new Map();
+                const existing=host.peInfo.get(id);
+                if(existing&&existing.target===target){existing.render=render;return;}
+                if(existing){existing.button.remove();existing.panel.remove();}
                 const button=document.createElement('button');
-                button.type='button';button.className='pe-info-toggle';button.textContent='ⓘ';
-                button.setAttribute('aria-label',target.textContent.trim()+' information');
+                button.type='button';button.className='pe-status-toggle';
+                button.setAttribute('aria-label',id==='race'?'Species details':'Morale details');
                 button.setAttribute('aria-expanded','false');
-                const panel=document.createElement('div');panel.className='pe-inline-info';panel.hidden=true;
+                button.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+                const panel=document.createElement('div');panel.className='pe-inline-info pe-status-info';
+                panel.dataset.info=id;panel.hidden=true;
+                const entry={target,button,panel,render};
                 button.addEventListener('click',()=>{
                     panel.hidden=!panel.hidden;
                     button.setAttribute('aria-expanded',String(!panel.hidden));
-                    if(!panel.hidden){
-                        const box=$(panel);box.empty();
-                        if(content)box.append(typeof content==='function'?content({this:target,popper:box}):content);
-                        if(typeof opts.in==='function')opts.in({this:target,popper:box,id:'pe-inline-info'});
-                    }
+                    if(!panel.hidden)entry.render(panel);
                 });
-                if(host.matches('.job'))target.append(button); else target.after(button);
-                host.append(panel);
+                target.after(button);
+                if(id==='race')button.after(panel);else target.closest('.morale-contain').after(panel);
+                host.peInfo.set(id,entry);
                 return;
             }
         }
