@@ -413,7 +413,8 @@ html.pe #main .content .action.pe-card-action > .pe-details {
     max-height:var(--pe-header-height); margin:0; padding:0; align-self:start;
 }
 html.pe #main .content .action.pe-card-action > .pe-ready-time {
-    position:absolute; top:calc(var(--pe-header-height) - 16px); left:0; right:36px;
+    /* Absolute offsets must be relative to the card, not the former grid row. */
+    position:absolute; grid-area:auto; top:calc(var(--pe-header-height) - 16px); left:0; right:36px;
     height:14px; line-height:14px; padding:0 7px; pointer-events:none; text-align:left;
     font-size:.65rem; visibility:hidden;
 }

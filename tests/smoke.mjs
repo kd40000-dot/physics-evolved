@@ -140,7 +140,23 @@ try {
         return {headerBottom:header.bottom,arrowTop:arrow.top,headerTop:header.top,timerTop:timer.top,meterBottom:meter.bottom,panelTop:panel.top};
     });
     assert.ok(Math.abs(geometry.arrowTop-geometry.headerTop)<2);
-    assert.ok(geometry.timerTop>=geometry.headerTop && geometry.timerTop<=geometry.headerBottom);
+    assert.ok(geometry.timerTop>=geometry.headerTop && geometry.timerTop<=geometry.headerBottom,JSON.stringify(geometry));
+    // Exercise the populated timer layout independently of random starting resources.
+    const timerGeometry=await membrane.evaluate(el=>{
+        const timer=el.querySelector('.pe-ready-time');
+        const original=timer.textContent, hadTimer=el.classList.contains('pe-has-timer');
+        const before=el.getBoundingClientRect().height;
+        try {
+            timer.textContent='Affordable in 7s';
+            el.classList.add('pe-has-timer');
+            const r=timer.getBoundingClientRect(), h=el.querySelector('a.button').getBoundingClientRect();
+            const title=el.querySelector('.aTitle').getBoundingClientRect();
+            return {before,after:el.getBoundingClientRect().height,top:r.top,bottom:r.bottom,headerBottom:h.bottom,titleBottom:title.bottom,visibility:getComputedStyle(timer).visibility};
+        } finally {timer.textContent=original;el.classList.toggle('pe-has-timer',hadTimer);}
+    });
+    assert.equal(timerGeometry.visibility,'visible');
+    assert.equal(timerGeometry.after,timerGeometry.before,'Timer must not change card height');
+    assert.ok(timerGeometry.top>=timerGeometry.titleBottom-1 && timerGeometry.bottom<=timerGeometry.headerBottom+1,JSON.stringify(timerGeometry));
     assert.ok(geometry.meterBottom<=geometry.panelTop+1);
     const passiveStart=await page.locator('#cntRNA').innerText();
     await page.waitForFunction(old=>parseFloat(document.querySelector('#cntRNA').textContent)>parseFloat(old),passiveStart,{timeout:15000});
