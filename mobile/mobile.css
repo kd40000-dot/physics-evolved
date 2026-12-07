@@ -558,3 +558,93 @@ html.pe .pe-queue-controls { display:grid; grid-template-columns:32px 32px minma
 html.pe #pe-queue-pane button,html.pe .pe-enqueue { color:inherit; font:inherit; font-size:.72rem; border:1px solid #8886; background:#8882; min-height:34px; padding:4px; }
 html.pe #pe-queue-pane button:disabled { opacity:.4; }
 html.pe .pe-enqueue { display:block; width:100%; margin-top:5px; }
+
+/* Alpha 12.3: calendar is a sticky child of the independently scrolling
+   right column. Left navigation starts directly below the common header. */
+html.pe #mainColumn { padding:0 !important; }
+html.pe #mainColumn > .content,html.pe #mainColumn > #pe-menu-pane,html.pe #mainColumn > #pe-physics,html.pe #mainColumn > #pe-queue-pane { padding:4px 6px; }
+html.pe #mainColumn > #topBar {
+    position:sticky; top:0; z-index:12; margin:0; width:100%; min-width:0;
+    height:auto; min-height:24px; max-height:none; box-sizing:border-box;
+    display:grid; grid-template-columns:minmax(0,1fr) 26px; gap:0 3px;
+    padding:3px 4px; overflow:visible;
+}
+html.pe #topBar .planetWrap { grid-column:1; grid-row:1; width:100%; min-width:0; padding:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px; font-size:.72rem; }
+html.pe #topBar .calendar { grid-column:1 / 3; grid-row:2; width:100%; min-width:0; display:block; padding:0; font-size:.69rem; }
+html.pe #topBar .calendar > span:not(.infoTimer) {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start;
+    gap:2px 4px; width:100%; min-width:0; max-width:100%;
+}
+html.pe #topBar .calendar > span:not(.infoTimer) > :is(.year,.day,.season) { flex:0 0 auto; margin:0; line-height:18px; width:auto; min-width:0; }
+html.pe #topBar .calendar > span:not(.infoTimer) > [role=button] {
+    position:static; flex:0 0 25px; width:25px; min-width:25px; height:23px; margin:0 0 0 auto !important;
+    padding:0 !important; display:inline-flex; align-items:center; justify-content:center;
+}
+html.pe #topBar .calendar > span:not(.infoTimer) > :is(.astro,.b-tooltip) { display:none; }
+html.pe #topBar.pe-calendar-open .calendar > span:not(.infoTimer) > :is(.astro,.b-tooltip) { display:inline-flex; align-items:center; }
+html.pe #topBar .pe-calendar-toggle { grid-column:2; grid-row:1; width:26px; height:24px; padding:0; border:0; background:transparent; color:inherit; font:inherit; }
+html.pe #topBar .infoTimer:empty { display:none; }
+html.pe #topBar .pe-inline-info { grid-column:1 / 3; }
+html.pe #topBar .tooltip-content { white-space:normal; max-width:140px; overflow-wrap:break-word; }
+html.pe #pe-sections { flex:0 1 auto; margin:0; padding:0; }
+html.pe #pe-section-list { margin:0; padding:0; }
+html.pe #race { margin:0; }
+html.pe .pe-info-toggle { display:inline-flex; align-items:center; justify-content:center; width:22px; min-width:22px; height:22px; border:0; background:transparent; color:inherit; font:inherit; padding:0; }
+html.pe .pe-inline-info { display:block; width:100%; max-width:100%; min-width:0; font-size:.72rem; white-space:normal; overflow-wrap:anywhere; padding:4px; border-top:1px solid #8886; }
+html.pe .pe-inline-info[hidden] { display:none !important; }
+html.pe #race > .name { padding-right:0; }
+html.pe #race > .pe-info-toggle { justify-self:end; }
+html.pe #race .morale-contain { display:flex; align-items:center; justify-content:space-between; }
+html.pe #race .morale-contain #morale { width:auto; min-width:0; }
+html.pe #main .content .job.pe-mobile-job > .pe-inline-info { grid-column:1 / 3; }
+html.pe #main .content .job.pe-mobile-job > .job_label { min-width:0; }
+html.pe :is(#garrison,#c_garrison) .tactics {
+    position:static; display:grid !important; grid-template-columns:30px minmax(0,1fr) 30px;
+    grid-template-rows:auto minmax(34px,auto); height:auto !important; min-height:0;
+    gap:3px; padding:2px 0; overflow:visible;
+}
+html.pe :is(#garrison,#c_garrison) .tactics[style*="display: none"] { display:none !important; }
+html.pe :is(#garrison,#c_garrison) .tactics > :first-child { grid-area:1 / 1 / 2 / 4; position:static; margin:0; line-height:1.35; }
+html.pe :is(#garrison,#c_garrison) .tactics > .sub { grid-area:2 / 1; }
+html.pe :is(#garrison,#c_garrison) .tactics > .current { grid-area:2 / 2; }
+html.pe :is(#garrison,#c_garrison) .tactics > .add { grid-area:2 / 3; }
+html.pe :is(#garrison,#c_garrison) .tactics > :is(.sub,.current,.add) {
+    position:static !important; inset:auto !important; width:auto !important;
+    min-width:0; height:auto; min-height:34px; margin:0 !important; padding:3px;
+    line-height:1.2; display:flex; align-items:center; justify-content:center;
+    transform:none !important; box-sizing:border-box; white-space:normal;
+}
+html.pe :is(#garrison,#c_garrison) .tactics > :is(.sub,.add) { border:1px solid #8886; }
+html.pe :is(#garrison,#c_garrison) .header > span { display:block; }
+html.pe :is(#garrison,#c_garrison) .header .defenseRating { display:inline; }
+html.pe :is(#garrison,#c_garrison) .header .offenseRating { display:inline; }
+html.pe :is(#garrison,#c_garrison) .header .soldierRating { display:block; }
+html.pe #main .content .action.pe-card-action.cna > a.button .aTitle,
+html.pe #main .content .action.pe-card-action.cnam > a.button .aTitle { opacity:1; color:inherit; }
+html.pe #main .content .action.pe-card-action.cna > a.button { color:inherit; }
+html.pe #main .content .action.pe-card-action.cnam > a.button { color:inherit; }
+html.pe #main .content .action.pe-card-action.cna { border-color:#a66a6a; }
+html.pe #main .content .action.pe-card-action.cnam { border-color:#b47b60; }
+/* Native market prices remain the buy/sell buttons, with touch-friendly
+   labels and an independent route allocation row. */
+html.pe #market .market-item.pe-market-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px; width:100%; max-width:100%; min-width:0; height:auto; margin:0 0 6px; padding:6px; border:1px solid #8885; }
+html.pe #market .market-item.pe-market-row[style*="display: none"] { display:none !important; }
+html.pe #market .pe-market-row > h3 { grid-area:1 / 1 / 2 / 3; width:auto; margin:0; white-space:normal; }
+html.pe #market .pe-market-row > .buy { grid-area:2 / 1; }
+html.pe #market .pe-market-row > .sell { grid-area:2 / 2; }
+html.pe #market .pe-market-row > .order:nth-of-type(2) { grid-area:3 / 1; }
+html.pe #market .pe-market-row > .order:nth-of-type(4) { grid-area:3 / 2; }
+html.pe #market .pe-market-row > :is(.buy,.sell,.order) { width:auto; min-width:0; position:static; margin:0; text-align:center; }
+html.pe #market .pe-market-row > .order { min-height:36px; display:flex; align-items:center; justify-content:center; border:1px solid #8886; background:#8882; cursor:pointer; }
+html.pe #market .pe-market-row > .trade { grid-column:1 / 3; width:100%; min-width:0; display:flex; flex-wrap:wrap; gap:5px; align-items:center; white-space:normal; }
+html.pe #market .pe-market-row > .trade > :first-child { flex:1 1 100%; }
+html.pe #market .pe-market-row .trade .zero { flex:1 1 100%; }
+html.pe #resources > .resource.pe-craft-row { grid-template-columns:minmax(0,1fr) 24px; grid-template-rows:18px 22px 30px auto; min-height:72px; --pe-row-height:72px; }
+html.pe #resources > .resource.pe-craft-row > div:first-child { display:contents; }
+html.pe #resources > .resource.pe-craft-row > div:first-child .res { grid-area:1 / 1; width:100%; }
+html.pe #resources > .resource.pe-craft-row > div:first-child .count { grid-area:2 / 1; text-align:left; max-width:100%; }
+html.pe #resources > .resource.pe-craft-row > .pe-resource-toggle { grid-area:1 / 2 / 3 / 3; }
+html.pe #resources > .resource.pe-craft-row > .craftable { grid-area:3 / 1 / 4 / 3; display:flex; width:100%; min-width:0; height:30px; gap:3px; justify-content:stretch; }
+html.pe #resources > .resource.pe-craft-row > .craftable > span { flex:1; min-width:0; }
+html.pe #resources > .resource.pe-craft-row > .craftable a { display:flex; align-items:center; justify-content:center; min-height:28px; padding:0; border:1px solid #8885; }
+html.pe #resources > .resource.pe-craft-row > .pe-resource-panel { grid-area:4 / 1 / 5 / 3; }

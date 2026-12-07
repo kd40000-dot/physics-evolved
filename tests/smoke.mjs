@@ -22,6 +22,12 @@ try {
     const right=await page.locator('#mainColumn').boundingBox();
     const log=await page.locator('#msgQueue').boundingBox();
     assert.ok(left.x+left.width<=right.x+1 && Math.abs(left.y-right.y)<=2);
+    const calendar=await page.locator('#topBar').boundingBox();
+    assert.ok(await page.locator('#mainColumn > #topBar').count()===1,'Calendar belongs inside right panel');
+    assert.ok(calendar.x>=right.x-1 && calendar.x+calendar.width<=right.x+right.width+1);
+    const headerBottom=(await page.locator('#pe-title').boundingBox()).y+(await page.locator('#pe-title').boundingBox()).height;
+    assert.ok(Math.abs(left.y-headerBottom)<=2,'Left navigation begins below header');
+    assert.equal(await page.locator('#pe-section-list button').evaluateAll(nodes=>nodes.some(n=>!n.textContent.trim())),false,'No empty navigation entries');
     assert.ok(left.width/right.width > .60 && left.width/right.width < .74);
     assert.ok(log.y>=right.y+right.height-2);
     const action=page.locator('#evolution-rna > a.button');
@@ -261,7 +267,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.2',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.3',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);

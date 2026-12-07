@@ -251,3 +251,55 @@ path = Path(sys.argv[1]) / 'src/civics.js'
 s = path.read_text()
 replace('<div class="training"><span>', '<div class="training" v-show="g.workers < g.max"><span>')
 path.write_text(s)
+
+# Preserve native informational content, but render selected desktop hover
+# popovers inline on explicit taps in the mobile interface.
+path = Path(sys.argv[1]) / 'src/functions.js'
+s = path.read_text()
+replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom'; }\n    if (opts['bind']){", '''    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom'; }
+    if (['race','morale','topBarPlanet','topBarUniverse','infoTimer'].includes(id) || /^(civ-|servant-)/.test(id)){
+        const target=document.querySelector(opts.elm);
+        if(target){
+            const host=target.closest('.job') || target.closest('#race') || target.closest('#topBar');
+            if(host){
+                const button=document.createElement('button');
+                button.type='button';button.className='pe-info-toggle';button.textContent='ⓘ';
+                button.setAttribute('aria-label',target.textContent.trim()+' information');
+                button.setAttribute('aria-expanded','false');
+                const panel=document.createElement('div');panel.className='pe-inline-info';panel.hidden=true;
+                button.addEventListener('click',()=>{
+                    panel.hidden=!panel.hidden;
+                    button.setAttribute('aria-expanded',String(!panel.hidden));
+                    if(!panel.hidden){
+                        const box=$(panel);box.empty();
+                        if(content)box.append(typeof content==='function'?content({this:target,popper:box}):content);
+                        if(typeof opts.in==='function')opts.in({this:target,popper:box,id:'pe-inline-info'});
+                    }
+                });
+                if(host.matches('.job'))target.append(button); else target.after(button);
+                host.append(panel);
+                return;
+            }
+        }
+    }
+    if (opts['bind']){''')
+path.write_text(s)
+
+# Use compact date labels while preserving the original locale labels
+# as accessible titles. Keep pause and weather controls inside Vue.
+path=Path(sys.argv[1]) / 'src/index.js'
+s=path.read_text()
+replace('<span class="year">${loc(\'year\')} <span class="has-text-warning">{{ city.calendar.year }}</span></span>', '<span class="year" title="${loc(\'year\')}">Y<span class="has-text-warning">{{ city.calendar.year }}</span></span>')
+replace('<span class="day">${loc(\'day\')} <span class="has-text-warning">{{ city.calendar.day }}</span></span>', '<span class="day" title="${loc(\'day\')}">D<span class="has-text-warning">{{ city.calendar.day }}</span></span>')
+path.write_text(s)
+
+# Replace the original punctuation-heavy garrison rating header with
+# semantic rows, retaining each native Vue expression and locale string.
+path=Path(sys.argv[1]) / 'src/civics.js'
+s=path.read_text()
+old='<h2 class="has-text-warning">${loc(\'civics_garrison\')}</h2> - <span class="has-text-success"><span class="defenseRating">'
+new=old.replace('</h2> - ','</h2>')
+assert s.count(old)==2
+s=s.replace(old,new)
+s=s.replace('</span> - <span class="soldierRating">','</span><span class="soldierRating">')
+path.write_text(s)

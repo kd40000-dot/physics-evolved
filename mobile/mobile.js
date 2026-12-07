@@ -20,7 +20,7 @@
         const nav = document.querySelector('#mainColumn > .content > .b-tabs > .tabs') ||
                     document.querySelector('#mainTabs > .tabs');
         return nav ? [...nav.querySelectorAll('ul > li')].map((li,index)=>({
-            li, index, anchor: li.querySelector('a'), visible: getComputedStyle(li).display !== 'none'
+            li, index, anchor: li.querySelector('a'), visible: getComputedStyle(li).display !== 'none' && !li.classList.contains('is-disabled') && li.getAttribute('aria-disabled')!=='true' && Boolean(li.querySelector('a')?.textContent.trim())
         })).filter(t=>t.anchor) : [];
     }
     function label(t) {
@@ -190,6 +190,22 @@
         const promo = document.querySelector('body > .promoBar');
         if (promo) about.querySelector('.pe-about-body').append(promo);
     }
+    function installCalendar(right){
+        const bar=document.getElementById('topBar');
+        if(!bar)return;
+        // Move the existing Vue-bound element, not a clone. Its handlers,
+        // values and unlock-dependent children remain authoritative.
+        if(bar.parentElement!==right)right.prepend(bar);
+        if(!bar.querySelector('.pe-calendar-toggle')){
+            const button=document.createElement('button');button.type='button';button.className='pe-calendar-toggle';
+            button.textContent='›';button.setAttribute('aria-label','Calendar details');button.setAttribute('aria-expanded','false');
+            button.addEventListener('click',()=>{
+                const open=bar.classList.toggle('pe-calendar-open');
+                button.textContent=open?'⌄':'›';button.setAttribute('aria-expanded',String(open));
+            });
+            bar.append(button);
+        }
+    }
     function install() {
         root.classList.add('pe');
         installAbout();
@@ -220,6 +236,7 @@
             const pane=document.createElement('section'); pane.id='pe-physics'; pane.setAttribute('aria-label','Physics research'); pane.hidden=!physics;
             right.append(pane);
         }
+        installCalendar(right);
         installMenu(right);
         installQueue(right);
         const queue=document.querySelector('#sideQueue');
@@ -491,7 +508,24 @@
         });
         pane.replaceChildren(...sections);
     }
+    function installTradeCraft(){
+        for(const row of document.querySelectorAll('#market .market-item')){
+            if(row.classList.contains('pe-market-row'))continue;
+            row.classList.add('pe-market-row');
+            const orders=[...row.querySelectorAll(':scope > .order')];
+            if(orders.length===2){
+                orders[0].setAttribute('aria-label','Buy at displayed price');
+                orders[1].setAttribute('aria-label','Sell at displayed price');
+            }
+        }
+        // Keep the original manual crafting links and handlers. Their labels
+        // and costs come from the engine; only give them a dedicated tap row.
+        for(const row of document.querySelectorAll('#resources > .resource.crafted')){
+            if(row.querySelector(':scope > .craftable'))row.classList.add('pe-craft-row');
+        }
+    }
     function installAdvanced() {
+        installTradeCraft();
         const tech=document.querySelector('#mTabResearch');
         const tabs=tech?.querySelector('.resTabs > .tabs');
         const links=tabs?[...tabs.querySelectorAll('ul > li > a')]:[];

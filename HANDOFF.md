@@ -83,3 +83,9 @@
 - Military responsive stack, native campaign controls, training visible only when the simulation trains (workers < max). Calendar grid and contrast adjustments. Workforce explicit +/-1,5,25,All uses native job methods bounded by actual default workers/caps; preserve default-job selection.
 - Dedicated combined queue section only when unlocked; explicit queue action invokes original runAction force-queue branch, native data/reorder/removal/pause retained. Queue view uses accessible move buttons rather than drag in first pass. Archived patches include jobs and civics. Alpha 12.1 CI success 47888862790; two-thumb device verification still outstanding. 
 - Fresh-game regression tests include locked queue visibility. Later-stage device/fixture validation of queue and military/worker controls remains required. Crafting/trading remain next work; MathLive after advanced gameplay. 
+
+## Alpha 12.3 — calendar and mobile interface follow-up
+- Move original Vue-bound topBar into right scroll panel, sticky at top, compact date and collapsible extra calendar information. Left navigation starts directly below common header; preserve independent scrolling. Exclude disabled and unnamed native navigation entries (hidden observation tab).
+- Explicit grid placement for military selectors; remove extraneous rating punctuation. Unaffordable actions use readable theme foreground and distinct muted borders. Inline information panels for native species, morale, planet, universe and job descriptions; other native popovers remain as appropriate.
+- Initial native market buy/sell/route layout and manual crafting tap row improvements. Ordinary resource/action/activation/effect layouts unchanged. Native economics, jobs and queue rules retained.
+- Browser tests cover calendar containment, left header alignment and blank navigation. Actual civilization/market/crafting/queue and Android multitouch validation remain outstanding. Alpha 12.2 CI passed 47892970960. 
