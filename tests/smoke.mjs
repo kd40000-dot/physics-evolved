@@ -53,7 +53,19 @@ try {
     await action.click();
     const single=(await getRNA())-initial;
     assert.ok(single>0,'Expected a single manual gathering increment');
+    // Crossing 2 RNA unlocks DNA and redraws the entire evolution panel.
+    // Wait for that real unlock before measuring physical input coordinates.
+    await page.locator('#evolution-dna').waitFor({state:'visible'});
+    await page.locator('#evolution-rna.pe-manual > a.button').waitFor({state:'visible'});
     const box=await action.boundingBox();
+    await page.evaluate(()=>{
+        window.peTouchTrace=[];
+        for(const type of ['touchstart','touchend','touchcancel','click','pe-action-complete']){
+            document.addEventListener(type,e=>{
+                window.peTouchTrace.push({type,ids:Array.from(e.changedTouches||[],t=>t.identifier),target:e.target.id||e.target.closest?.('.action')?.id||'',rna:document.querySelector('#cntRNA')?.textContent});
+            },true);
+        }
+    });
     const cdp=await page.context().newCDPSession(page);
     const point=(id,dx)=>({x:box.x+box.width/2+dx,y:box.y+box.height/2,id});
     const p1=point(1,-8),p2=point(2,8);
@@ -62,7 +74,11 @@ try {
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p1,p2]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await page.waitForTimeout(350);
-    assert.ok(Math.abs((await getRNA())-beforeTouch-2*single)<.001,'Two contacts must gather exactly twice');
+    const afterTouch=await getRNA();
+    const trace=await page.evaluate(()=>window.peTouchTrace);
+    assert.ok(Math.abs(afterTouch-beforeTouch-2*single)<.001,JSON.stringify({message:'Two contacts must gather exactly twice',width,beforeTouch,afterTouch,single,box,trace}));
+    assert.equal(trace.filter(x=>x.type==='pe-action-complete').length,2,'Exactly two authoritative actions');
+    assert.equal(trace.filter(x=>x.type==='click').length,0,'No compatibility click after handled touches');
     const beforeCancel=await getRNA();
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p1]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});

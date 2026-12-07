@@ -279,10 +279,12 @@
     // canceling the corresponding touchend, not by a global click debounce.
     const manualTouches=new Map();
     const manualTarget=target=>{
-        const trigger=target?.closest?.('.pe-manual > a.button,.pe-manual .pe-build');
-        const action=trigger?.closest('.pe-manual');
+        // The engine redraws actions on unlock; its action bridge is attached
+        // synchronously, before our mobile decoration runs on the next frame.
+        const trigger=target?.closest?.('#mainColumn .action > a.button,#mainColumn .action .pe-build');
+        const action=trigger?.closest('.action');
         if(!action?.peAction?.manual || screen!=='game')return null;
-        if(trigger.matches('a.button') && action.classList.contains('pe-open'))return null;
+        if(trigger.matches('a.button') && openActions.has(action.id))return null;
         return {action,trigger};
     };
     document.addEventListener('touchstart',event=>{

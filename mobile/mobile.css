@@ -460,7 +460,7 @@ html.pe #main .content .job.pe-mobile-job > .pe-job-bulk button { min-height:36p
 /* Alpha 12.1: allow native scroll recognition, but disable double-tap zoom
    delay on manual gathering targets. Native touchend handles each contact. */
 html.pe #main .content .action.pe-manual > a.button,
-html.pe #main .content .action.pe-manual .pe-build { touch-action:pan-y pinch-zoom; user-select:none; }
+html.pe #main .content .action.pe-manual .pe-build { touch-action:pan-y; user-select:none; }
 /* Native status fields remain live and retain their original event handlers. */
 html.pe #topBar { height:auto; max-height:none; flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; white-space:normal; overflow:visible; min-width:0; }
 html.pe #topBar .planetWrap { flex:1 1 100%; min-width:0; white-space:normal; overflow-wrap:anywhere; }
