@@ -49,6 +49,38 @@ jobs:
         run: |
           gradle --no-daemon assembleDebug assembleRelease
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+      - name: Permanently sign release
+        id: signing
+        env:
+          SIGNING_KEY: ${{ secrets.PHYSICS_EVOLVED_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::notice::Release signing secret is not configured; no signed release will be published."
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then exit 1; fi
+            exit 0
+          fi
+          umask 077
+          keydir="$(mktemp -d)"
+          trap 'rm -rf "$keydir"' EXIT
+          printf '%s\n' "$SIGNING_KEY" | openssl pkcs8 -topk8 -nocrypt -outform DER -out "$keydir/key.pk8"
+          unset SIGNING_KEY
+          expected=fef70bc3f5af9649bdac3fe10a0ecfe9ec4cf398f1acbf385b2363d3980db470
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$keydir/aligned.apk"
+          mkdir -p release
+          "$tools/apksigner" sign --key "$keydir/key.pk8" --cert signing/release.crt --v2-signing-enabled true --out release/Physics-Evolved-alpha2.apk "$keydir/aligned.apk"
+          "$tools/zipalign" -c -p 4 release/Physics-Evolved-alpha2.apk
+          "$tools/apksigner" verify --verbose --print-certs release/Physics-Evolved-alpha2.apk | tee "$keydir/verification.txt"
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$keydir/verification.txt")"
+          test "$actual" = "$expected"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Upload permanently signed APK
+        if: steps.signing.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Physics-Evolved-alpha2-signed
+          path: release/Physics-Evolved-alpha2.apk
+          if-no-files-found: error
       - name: Archive corresponding source
         run: git -C upstream archive --format=zip --output="$PWD/upstream-source.zip" HEAD
       - uses: actions/upload-artifact@v4
