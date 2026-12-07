@@ -7,8 +7,6 @@ html.pe #main > .columns > .column { min-width:0; width:100%; max-width:100%; fl
 html.pe #main .leftColumn { height:auto; display:flex; flex-direction:column; }
 html.pe #race { order:0; margin:4px 0; font-size:.84rem; min-height:22px; align-items:center; gap:4px; }
 html.pe #race > * { min-width:0; }
-html.pe #pe-stock-header { order:1; display:flex; align-items:center; justify-content:space-between; border-block:1px solid currentColor; padding:0 5px; font-size:.85rem; }
-html.pe #pe-stock-header button { color:inherit; background:transparent; border:0; padding:0 12px; min-height:36px; font-size:.8rem; }
 html.pe #resources { order:2; height:auto; max-height:30vh; overflow-y:auto; margin:0; padding:2px 3px; border-bottom:1px solid #8886; font-variant-numeric:tabular-nums; }
 html.pe #resources .resource { min-height:28px; align-items:center; border-bottom:1px solid #8883; font-size:.79rem; gap:2px; }
 html.pe #resources .resource > div { min-width:0; width:72%; flex:1 1 auto; gap:4px; align-items:center; }
@@ -46,21 +44,10 @@ html.pe .popper { max-width:calc(100vw - 12px) !important; }
 html.pe .popper .touchButton { min-height:38px; }
 html.pe .tile.is-parent { display:block; padding:4px; max-width:100%; }
 html.pe #main .resQueue .buildList, html.pe #main .resQueue h2 { margin-left:0; }
-html.pe #pe-nav { position:fixed; inset:auto 0 0; z-index:20; display:flex; gap:1px; border-top:1px solid #8888; background:#242b28; padding:3px 4px max(3px,env(safe-area-inset-bottom)); }
-html.pe #pe-nav button { flex:1; color:#d5ded8; background:transparent; border:0; border-top:3px solid transparent; min-height:48px; font:600 13px system-ui,sans-serif; cursor:pointer; }
-html.pe #pe-nav button[aria-pressed=true] { color:#b6e2aa; border-top-color:#b6e2aa; background:#34423a; }
-html.pe[data-view=stock] #mainColumn, html.pe[data-view=stock] #sideQueue, html.pe[data-view=stock] #pe-stock-header button { display:none; }
-html.pe[data-view=stock] #resources { max-height:none; overflow:visible; }
-html.pe[data-view=log] #mainColumn, html.pe[data-view=log] #resources, html.pe[data-view=log] #pe-stock-header { display:none; }
-html.pe[data-view=log] #msgQueue { display:block; height:auto; min-height:45vh; max-height:none; resize:none; overflow:visible; font-size:.88rem; }
-html.pe[data-view=log] #buildQueue { max-height:none; }
-html.pe[data-view=game][data-stock-collapsed=true] #resources { display:none; }
-@media (min-width:700px) { html.pe #main .content .action { width:calc(25% - 4px); } }
 
 /* Alpha 3: upstream periodically sets a desktop height inline. Keep the
    stockpile sized to its actual visible rows, even after a resize. */
 html.pe #resources { height:auto !important; min-height:0 !important; flex:0 1 auto; }
-html.pe #pe-stock-header strong { color:inherit; }
 html.pe .topBar .version, html.pe .promoBar { display:none !important; }
 html.pe #pe-about { margin:6px 0 14px; padding:0 8px; border:1px solid #8886; border-radius:3px; }
 html.pe #pe-about summary { cursor:pointer; padding:12px 0; font-weight:600; color:inherit; }
@@ -76,10 +63,6 @@ html.pe #pe-about .pe-about-link { display:inline-block; padding:6px 0; }
    button event targets, and per-resource crafting/storage controls. */
 html.pe #main { margin:0 6px; }
 html.pe #race { min-height:24px; padding:2px 3px; margin:0; font-weight:600; }
-html.pe #pe-stock-header { min-height:32px; border-block:1px solid #8886; }
-html.pe #pe-stock-header button { min-height:32px; }
-html.pe #pe-resource-columns { order:2; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(22px,6%) minmax(70px,26%); align-items:center; padding:3px; font-size:.68rem; opacity:.82; border-bottom:1px solid #8886; }
-html.pe #pe-resource-columns span:nth-child(2), html.pe #pe-resource-columns span:last-child { text-align:right; }
 html.pe #resources { order:3; padding:0 3px; }
 html.pe #sideQueue { order:4; }
 html.pe #resources .resource { min-height:24px; padding:1px 0; gap:0; font-size:.78rem; }
@@ -91,8 +74,6 @@ html.pe #resources .resource > .diff, html.pe #resources .resource > .craftable 
 html.pe #resources .resource.crafted > div { flex:1 1 0; }
 html.pe #resources .resource .interact { min-height:24px; min-width:22px; }
 html.pe #resources .resource .craftable a { padding:3px 2px; }
-html.pe[data-view=game][data-stock-collapsed=true] #pe-resource-columns,
-html.pe[data-view=log] #pe-resource-columns { display:none; }
 
 /* Main tabs are text-first and wrap on phones; secondary tabs retain scrolling. */
 html.pe #mainColumn > .content > .b-tabs > .tabs { overflow:visible; margin:6px 0; }
@@ -122,4 +103,64 @@ html.pe #main .content .job { min-width:0; margin-left:0; padding:3px 0; gap:4px
 html.pe #main .content .job .job_label { flex:1; min-width:0; }
 html.pe #main .content .job .job_label > :first-child { width:auto; flex:1; min-width:0; font-size:.82rem; }
 html.pe #main .content .job .controls { flex-shrink:0; }
-@media (min-width:700px) { html.pe #main .content .action { width:calc(25% - 5px); } }
+
+/* Alpha 5: independent left navigation/resources, right game pane, bottom log.
+   All game controls and Vue ownership remain upstream. */
+html.pe { height:100%; overflow:hidden; }
+html.pe body { height:100dvh; display:flex; flex-direction:column; padding:0; overflow:hidden; }
+html.pe #pe-title { flex:none; display:flex; align-items:center; justify-content:space-between; min-height:40px; padding:0 6px; border-bottom:1px solid #8888; gap:4px; }
+html.pe #pe-title strong { color:inherit; font-size:.94rem; }
+html.pe #pe-title button, html.pe #pe-section-toggle, html.pe #pe-sections button, html.pe .pe-details { font:inherit; color:inherit; background:transparent; border:0; cursor:pointer; }
+html.pe #pe-title button { min-height:40px; padding:0 8px; font-size:.78rem; }
+html.pe .topBar { flex:none; justify-content:space-between; }
+html.pe #main { flex:1 1 0; min-height:0; min-width:0; margin:0; display:flex; flex-direction:column; overflow:visible; }
+html.pe #main > .columns { flex:1 1 0; min-height:0; display:grid; grid-template-columns:minmax(0,40fr) minmax(0,60fr); }
+html.pe #main > .columns > .column { height:100%; min-height:0; min-width:0; width:auto; max-width:none; }
+html.pe #main .leftColumn { min-height:0; overflow:hidden; border-right:1px solid #8888; }
+html.pe #mainColumn { overflow:auto; overscroll-behavior:contain; padding:5px 6px !important; }
+html.pe #queueColumn { display:none !important; }
+html.pe #race { order:1; flex-wrap:wrap; flex:none; border-bottom:1px solid #8885; padding:4px; }
+html.pe #pe-sections { order:0; flex:0 1 auto; min-height:0; max-height:50%; overflow:auto; border-bottom:1px solid #8888; }
+html.pe #pe-section-toggle { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:38px; padding:5px 6px; border-bottom:1px solid #8888; font-size:.82rem; font-weight:600; text-align:left; }
+html.pe #pe-section-list { display:flex; flex-direction:column; }
+html.pe #pe-section-list[hidden] { display:none; }
+html.pe #pe-section-list button { width:100%; min-height:34px; padding:5px 3px; border-bottom:1px solid #8885; font-size:.79rem; white-space:normal; overflow-wrap:anywhere; }
+html.pe #pe-section-list button[aria-current="page"] { background:#8884; font-weight:700; }
+html.pe #mainTabs > nav.tabs { display:none; }
+html.pe #mainColumn .content > .b-tabs > .tabs { display:none; }
+html.pe #resources { order:2; flex:1 1 0 !important; height:auto !important; min-height:0 !important; max-height:none; overflow:auto; padding:0 3px; }
+html.pe #resources .resource { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; min-height:36px; padding:3px 1px; gap:0; }
+html.pe #resources .resource > div { width:100%; flex:1 1 100%; gap:3px; }
+html.pe #resources .resource > div .res { font-size:.75rem; min-width:0; }
+html.pe #resources .resource > div .count { font-size:.73rem; white-space:normal; text-align:right; max-width:60%; overflow-wrap:anywhere; }
+html.pe #resources .resource > :nth-child(2):not(.craftable):not(.diff) { flex:0 0 auto; width:auto; min-width:0; }
+html.pe #resources .resource > .diff, html.pe #resources .resource > .craftable { flex:1 1 auto; width:auto; text-align:right; font-size:.70rem; }
+html.pe #sideQueue { flex:0 0 auto; display:flex; flex-direction:column; max-height:25dvh; border-top:1px solid #8888; overflow:hidden; }
+html.pe #sideQueue #buildQueue { height:auto !important; max-height:7dvh; overflow:auto; flex:none; resize:none; }
+html.pe #sideQueue #msgQueue { display:block; height:16dvh !important; min-height:0; max-height:16dvh; padding:3px 5px; font-size:.76rem; overflow:auto; resize:none; position:static; flex:1 1 auto; }
+html.pe #msgQueueHeader { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+html.pe #msgQueueHeader h2 { font-size:.76rem; border:0; margin:0; }
+html.pe #msgQueueHeader span { font-size:.7rem; margin:0; }
+html.pe #msgQueueFilters { font-size:.7rem; }
+html.pe #msgQueueFilters span:not(:last-child) { margin-right:8px; }
+html.pe #main .content .action { width:100%; margin:0 0 7px; display:block; }
+html.pe #main .content .action > a.button, html.pe #main .content .action > span.oldTech { min-height:48px; border-radius:2px; padding:7px 8px; }
+html.pe #main .content .action:has(> .pe-details) > a.button { width:calc(100% - 35px); max-width:calc(100% - 35px); }
+html.pe #main .content .action > .pe-details { position:absolute; top:0; right:0; bottom:0; width:35px; display:flex; align-items:center; justify-content:center; border:1px solid #8885; border-left:0; font-size:1.35rem; }
+html.pe #main .content .action:has(> .pe-details) > .on { right:35px; }
+html.pe #main .content .action > a.button .count { min-width:20px; font-size:.70rem; }
+html.pe #main .content .action .aTitle { font-size:.81rem; }
+html.pe #main .content .action:has(> a.button .count) > a.button { padding-right:29px; }
+html.pe #main .content .action:has(> .special:not([style*="display: none"])) > a.button { padding-left:26px; }
+html.pe #main .content .action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > a.button { min-height:58px; padding-bottom:23px; }
+html.pe #main .content .tab-content { min-width:0; }
+html.pe #main .content .tab-item { min-width:0; overflow-wrap:anywhere; }
+html.pe #mainColumn .content > .b-tabs > .tab-content { padding:0; }
+html.pe #pe-physics { min-height:100%; }
+html.pe #pe-physics[hidden] { display:none; }
+html.pe[data-physics=true] #mainColumn > .content { display:none; }
+html.pe[data-wide=true] #main > .columns { grid-template-columns:minmax(0,1fr); }
+html.pe[data-wide=true] #main .leftColumn { display:none; }
+html.pe #mainColumn .settings .theme, html.pe #mainColumn .settings .localization { display:flex; flex-wrap:wrap; gap:4px; }
+html.pe #mainColumn .settings input, html.pe #mainColumn .settings textarea { max-width:100%; }
+html.pe #main .popper { z-index:100000; max-width:calc(100vw - 12px) !important; }

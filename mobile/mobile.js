@@ -3,12 +3,63 @@
     'use strict';
     const root = document.documentElement;
     root.classList.add('pe');
-    let view = 'game', collapsed = false;
-    function select(next) {
-        view = next;
-        root.dataset.view = next;
-        document.querySelectorAll('#pe-nav button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === next)));
-        window.scrollTo(0,0);
+    let physics = false, expanded = true, wide = false;
+    let lastNative = null;
+    const setWide = next => {
+        wide = next;
+        root.dataset.wide = String(next);
+        const b = document.querySelector('#pe-wide');
+        if (b) { b.textContent = next ? 'Panels' : 'Full width'; b.setAttribute('aria-pressed',String(next)); }
+    };
+    function nativeTabs() {
+        const nav = document.querySelector('#mainColumn > .content > .b-tabs > .tabs') ||
+                    document.querySelector('#mainTabs > .tabs');
+        return nav ? [...nav.querySelectorAll('ul > li')].map((li,index)=>({
+            li, index, anchor: li.querySelector('a'), visible: getComputedStyle(li).display !== 'none'
+        })).filter(t=>t.anchor) : [];
+    }
+    function label(t) {
+        const name = t.anchor.textContent.trim();
+        return /^(research)$/i.test(name) || t.index === 3 && /research/i.test(name) ? 'Technology' : name;
+    }
+    function setPhysics(next) {
+        physics = next;
+        root.dataset.physics = String(next);
+        const pane = document.querySelector('#pe-physics');
+        if (pane) pane.hidden = !next;
+    }
+    function selectNative(t, useWide=false) {
+        setPhysics(false);
+        t.anchor.click();
+        if (useWide) setWide(true);
+        const right = document.getElementById('mainColumn');
+        if (right) right.scrollTop = 0;
+        schedule();
+    }
+    function syncTabs() {
+        const tabs = nativeTabs();
+        const active = tabs.find(t=>t.li.classList.contains('is-active'));
+        // An upstream unlock, keyboard shortcut or tab change still controls progression.
+        if (active && lastNative !== null && active.index !== lastNative && physics) setPhysics(false);
+        if (active) lastNative = active.index;
+        const list = document.getElementById('pe-section-list');
+        const toggle = document.getElementById('pe-section-toggle');
+        if (!list || !toggle) return;
+        const shown = tabs.filter(t=>t.visible);
+        const items = [...shown.map(t=>({key:'native-'+t.index,label:label(t),active:!physics&&t===active,run:()=>selectNative(t)})),
+            {key:'physics',label:'Research',active:physics,run:()=>{setPhysics(true);schedule();}}];
+        const signature = JSON.stringify(items.map(({key,label,active})=>[key,label,active]));
+        if (list.dataset.signature !== signature) {
+            list.dataset.signature = signature;
+            list.replaceChildren(...items.map(item=>{
+                const b=document.createElement('button'); b.type='button'; b.dataset.section=item.key;
+                b.textContent=item.label;
+                if(item.active) b.setAttribute('aria-current','page');
+                b.addEventListener('click',item.run); return b;
+            }));
+        }
+        const title=(physics?'Research':active?label(active):'Sections')+(expanded?' ▾':' ▸');
+        if (toggle.textContent!==title) toggle.textContent=title;
     }
     function installAbout() {
         const settings = document.querySelector('#settings');
@@ -49,43 +100,67 @@
     }
     function install() {
         installAbout();
-        const resources = document.querySelector('#resources');
-        if (!resources || !document.querySelector('#mainColumn')) return;
-        if (!document.getElementById('pe-stock-header')) {
-            const header = document.createElement('div');
-            header.id = 'pe-stock-header';
-            const label = document.createElement('strong'); label.textContent = 'Stockpile';
-            const button = document.createElement('button'); button.type = 'button';
-            button.setAttribute('aria-controls','resources');
-            function update() {
-                root.dataset.stockCollapsed = String(collapsed);
-                button.setAttribute('aria-expanded',String(!collapsed));
-                button.textContent = collapsed ? 'Show ▾' : 'Hide ▴';
-            }
-            button.addEventListener('click',()=> { collapsed = !collapsed; update(); });
-            header.append(label,button); resources.before(header); update();
+        const main = document.querySelector('#main');
+        const right = document.querySelector('#mainColumn');
+        const left = document.querySelector('.leftColumn');
+        if (!main || !right || !left || !nativeTabs().length) return;
+        if (!document.getElementById('pe-title')) {
+            const bar = document.createElement('header'); bar.id='pe-title';
+            const title = document.createElement('strong'); title.textContent='Physics Evolved';
+            const full = document.createElement('button'); full.id='pe-wide'; full.type='button';
+            full.textContent='Full width'; full.setAttribute('aria-pressed','false');
+            full.addEventListener('click',()=>setWide(!wide));
+            const menu = document.createElement('button'); menu.type='button'; menu.id='pe-menu'; menu.textContent='Menu';
+            menu.addEventListener('click',()=>{
+                const t=nativeTabs().find(t=>t.anchor.textContent.trim()==='Settings') || nativeTabs().find(t=>t.index===7);
+                if(t) selectNative(t,true);
+            });
+            bar.append(title,full,menu);
+            document.body.prepend(bar);
         }
-        if (!document.getElementById('pe-resource-columns')) {
-            const columns = document.createElement('div');
-            columns.id = 'pe-resource-columns';
-            columns.setAttribute('aria-hidden','true');
-            for (const text of ['Resource','Stored / capacity','','Rate / craft']) {
-                const span = document.createElement('span');
-                span.textContent = text; columns.append(span);
-            }
-            resources.before(columns);
+        if (!document.getElementById('pe-sections')) {
+            const nav=document.createElement('nav'); nav.id='pe-sections'; nav.setAttribute('aria-label','Game sections');
+            const toggle=document.createElement('button'); toggle.type='button'; toggle.id='pe-section-toggle';
+            toggle.setAttribute('aria-controls','pe-section-list'); toggle.setAttribute('aria-expanded',String(expanded));
+            const list=document.createElement('div'); list.id='pe-section-list'; list.hidden=!expanded;
+            toggle.addEventListener('click',()=>{
+                expanded=!expanded; list.hidden=!expanded;
+                toggle.setAttribute('aria-expanded',String(expanded)); syncTabs();
+            });
+            nav.append(toggle,list); left.prepend(nav);
         }
-        if (!document.getElementById('pe-nav')) {
-            const nav = document.createElement('nav'); nav.id='pe-nav'; nav.setAttribute('aria-label','Mobile navigation');
-            for (const [key,label] of [['game','Game'],['stock','Stockpile'],['log','Log / Queue']]) {
-                const b=document.createElement('button'); b.type='button'; b.dataset.view=key; b.textContent=label;
-                b.setAttribute('aria-pressed',String(key===view)); b.addEventListener('click',()=>select(key)); nav.append(b);
-            }
-            document.body.append(nav); root.dataset.view=view;
+        if (!document.getElementById('pe-physics')) {
+            const pane=document.createElement('section'); pane.id='pe-physics'; pane.setAttribute('aria-label','Physics research'); pane.hidden=!physics;
+            right.append(pane);
+        }
+        const queue=document.querySelector('#sideQueue');
+        if(queue && queue.parentNode!==main) main.append(queue);
+        if(queue) for(const id of ['buildQueue','msgQueue']) {
+            const node=document.getElementById(id);
+            if(node && node.parentNode!==queue) queue.append(node);
+        }
+        syncTabs();
+        // Reuse the game's live description renderer; never execute an action
+        // from the separate detail button.
+        for(const action of right.querySelectorAll('.action[id]')) {
+            if(!action.querySelector(':scope > a.button, :scope > span.oldTech') || action.querySelector(':scope > .pe-details')) continue;
+            const b=document.createElement('button'); b.type='button'; b.className='pe-details';
+            b.setAttribute('aria-label','Action details'); b.textContent='›';
+            b.addEventListener('click',e=>{
+                e.preventDefault(); e.stopPropagation();
+                action.dispatchEvent(new MouseEvent('mouseover',{bubbles:true,view:window}));
+            });
+            action.append(b);
         }
     }
-    new MutationObserver(install).observe(document.documentElement,{childList:true,subtree:true});
-    install();
+    let pending=false;
+    function schedule(){
+        if(pending) return;
+        pending=true;
+        requestAnimationFrame(()=>{pending=false;install();});
+    }
+    new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']});
+    schedule();
     // Upstream uses a synthetic click on a short-lived Blob URL for save export.
     // Send only that exact class of download to Android's document picker.
     if (window.PhysicsEvolvedAndroid) {

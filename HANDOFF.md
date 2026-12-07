@@ -1,5 +1,10 @@
 # Physics Evolved handoff
 
+## Alpha 5 — permanent layout direction
+- User supplied Kittens Game mobile screenshot as structural reference only, not theme. Replaces dashboard with 40/60 split, independently scrolling navigation/resources and action pane, persistent bottom message/build queue, top title and Menu, optional full-width mode. Single-column actions include separate details arrows using upstream description popovers. Original Buefy tabs remain authoritative for unlocks and progression; sidebar mirrors visible tabs, without replacing event handlers.
+- **Research is reserved exclusively for future physics investigations and must remain empty until explicitly implemented.** Original Evolve Research is presented as Technology, preserving normal progression. Long-term intent: migrate the independently authored physics work from Kittens Physics to Physics Evolved under Evolve's MPL-2.0 framework. Do not copy Kittens proprietary/restricted game code, assets, text or license-incompatible dependencies; audit provenance and reimplement physics integration against Evolve's mechanics. Keep original game saves and technology logic intact. No physics problems added in Alpha 5.
+- Alpha 4 signed CI passed (47843591846). Alpha 5 adds split layout, empty Research, navigation, details and full-width regression checks. Device testing and advanced-stage validation still needed. Accurate cost progress bars and richer detail presentation are separate follow-up work.
+
 ## Alpha 4
 - First focused Kittens Game-inspired dashboard pass: compact labeled resource rows, left-aligned two-column action cards, visible count badges, wrap-first primary navigation, smaller secondary tabs and compact job rows. All use existing theme colors and original Vue event targets. The resource header follows the existing collapse and screen navigation behavior. No new gameplay or persistence logic.
 - Added layout regression checks for resource headings, collapse/navigation and compact action alignment. Alpha 3 CI and permanent signing passed in run 47841662080. Alpha 4 device validation still required; prioritize advanced civilization screens, construction controls and touch affordances after user feedback.
@@ -18,5 +23,5 @@
 
 ## Roadmap
 1. Establish offline startup and stable release signing.
-2. Refine city/research/jobs/industry layouts using device feedback, then save/lifecycle regression tests.
-3. Only after UI and persistence are stable, plan optional physics mechanics separately.
+2. Establish permanent split-panel interface; verify civilization/technology/workforce/industry and save lifecycle on device.
+3. Port independently authored Kittens Physics investigations, mathematical input and scientific notebook concepts to empty Research after provenance/license review and UI stability.
