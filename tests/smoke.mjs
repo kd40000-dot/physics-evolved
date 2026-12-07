@@ -151,7 +151,7 @@ try {
             const themeRed=getComputedStyle(probe).color;
             const headerRed=getComputedStyle(title).color===themeRed;
             probe.remove();
-            return {state:value.dataset.peCostState,warning:value.classList.contains('has-text-warning'),danger:value.classList.contains('has-text-danger'),storage:el.peAction.storageBlocked(),text:value.textContent,headerRed,headerState:el.dataset.peAffordability,hasTimer:el.classList.contains('pe-has-timer'),timer:el.peAction.timer(),progress:el.peAction.progress()};
+            return {state:value.dataset.peCostState,warning:value.classList.contains('has-text-warning'),danger:value.classList.contains('has-text-danger'),storage:el.peAction.storageBlocked(),text:value.textContent,headerRed,headerState:el.dataset.peAffordability,hasTimer:!el.querySelector('.pe-ready-time').hidden,timer:el.peAction.timer(),progress:el.peAction.progress()};
 
         };
         try {
@@ -224,35 +224,48 @@ try {
     for(const measurement of stable.measurements) assert.deepEqual(measurement,stable.before,'Resource quantity changes must not shift layout');
     assert.ok(!(await page.locator('#cntRNA').innerText()).includes('/'),'Capacity belongs in resource details');
     const membraneHeader=membrane.locator('a.button').first();
-    const geometry=await membrane.evaluate(el=>{
-        const header=el.querySelector('a.button').getBoundingClientRect();
-        const arrow=el.querySelector('.pe-details').getBoundingClientRect();
-        const timer=el.querySelector('.pe-ready-time').getBoundingClientRect();
-        const meter=el.querySelector('.pe-affordability').getBoundingClientRect();
-        const panel=el.querySelector('.pe-action-panel').getBoundingClientRect();
-        return {headerBottom:header.bottom,arrowTop:arrow.top,headerTop:header.top,timerTop:timer.top,meterBottom:meter.bottom,panelTop:panel.top};
-    });
-    assert.ok(Math.abs(geometry.arrowTop-geometry.headerTop)<2);
-    assert.ok(geometry.timerTop>=geometry.headerTop && geometry.timerTop<=geometry.headerBottom,JSON.stringify(geometry));
-    // Exercise the populated timer layout independently of random starting resources.
+    // Test the placement using a deterministic estimate while retaining
+    // the real native resource classification tests above.
     const timerGeometry=await membrane.evaluate(el=>{
-        const timer=el.querySelector('.pe-ready-time');
-        const original=timer.textContent, hadTimer=el.classList.contains('pe-has-timer');
-        const before=el.getBoundingClientRect().height;
+        const api=el.peAction;
+        const original={timer:api.timer,affordable:api.affordable,storageBlocked:api.storageBlocked};
+        const panel=el.querySelector('.pe-action-panel'), timer=panel.querySelector('.pe-ready-time');
+        const arrow=el.querySelector('.pe-details'), header=el.querySelector('a.button');
+        const mid=n=>{const r=n.getBoundingClientRect();return (r.top+r.bottom)/2;};
+        const dispatch=()=>document.dispatchEvent(new Event('pe-action-complete'));
+        const wasOpen=!panel.hidden;
         try {
-            timer.textContent='Affordable in 7s';
-            el.classList.add('pe-has-timer');
-            const r=timer.getBoundingClientRect(), h=el.querySelector('a.button').getBoundingClientRect();
-            const title=el.querySelector('.aTitle').getBoundingClientRect();
-            const count=el.querySelector('a.button .count');
-            const countBottom=count&&count.getClientRects().length?count.getBoundingClientRect().bottom:title.bottom;
-            return {before,after:el.getBoundingClientRect().height,top:r.top,bottom:r.bottom,headerBottom:h.bottom,titleBottom:Math.max(title.bottom,countBottom),visibility:getComputedStyle(timer).visibility,titleTransform:getComputedStyle(el.querySelector('.aTitle')).transform,buttonPadding:getComputedStyle(el.querySelector('a.button')).padding};
-        } finally {timer.textContent=original;el.classList.toggle('pe-has-timer',hadTimer);}
+            api.timer=()=> 'Affordable in 7s';
+            api.affordable=()=>false;
+            api.storageBlocked=()=>false;
+            if(wasOpen)arrow.click();
+            dispatch();
+            const collapsedHeight=el.getBoundingClientRect().height;
+            const collapsedTimerHidden=!timer.getClientRects().length;
+            const centered=Math.abs(mid(header)-mid(el.querySelector('.aTitle')))<=2;
+            arrow.click();dispatch();
+            const r=timer.getBoundingClientRect(), p=panel.getBoundingClientRect();
+            const expandedTimerVisible=!timer.hidden&&r.height>0;
+            const inside=r.top>=p.top&&r.bottom<=p.bottom+1;
+            const beforeBuild=r.bottom<=panel.querySelector('.pe-build').getBoundingClientRect().top+1;
+            const text=timer.textContent;
+            arrow.click();dispatch();
+            const collapsedAgain=el.getBoundingClientRect().height;
+            return {collapsedHeight,collapsedAgain,collapsedTimerHidden,centered,expandedTimerVisible,inside,beforeBuild,text,headerTimerCount:el.querySelectorAll(':scope > .pe-ready-time').length};
+        } finally {
+            Object.assign(api,original);
+            if(wasOpen===panel.hidden)arrow.click();
+            dispatch();
+        }
     });
-    assert.equal(timerGeometry.visibility,'visible');
-    assert.equal(timerGeometry.after,timerGeometry.before,'Timer must not change card height');
-    assert.ok(timerGeometry.top>=timerGeometry.titleBottom-1 && timerGeometry.bottom<=timerGeometry.headerBottom+1,JSON.stringify(timerGeometry));
-    assert.ok(geometry.meterBottom<=geometry.panelTop+1);
+    assert.equal(timerGeometry.collapsedTimerHidden,true,JSON.stringify(timerGeometry));
+    assert.equal(timerGeometry.headerTimerCount,0);
+    assert.equal(timerGeometry.centered,true,JSON.stringify(timerGeometry));
+    assert.equal(timerGeometry.expandedTimerVisible,true);
+    assert.equal(timerGeometry.inside,true);
+    assert.equal(timerGeometry.beforeBuild,true);
+    assert.equal(timerGeometry.text,'Affordable in 7s');
+    assert.equal(timerGeometry.collapsedAgain,timerGeometry.collapsedHeight);
     const passiveStart=await page.locator('#cntRNA').innerText();
     await page.waitForFunction(old=>parseFloat(document.querySelector('#cntRNA').textContent)>parseFloat(old),passiveStart,{timeout:15000});
     // Menu must not pause the native simulation. Spend RNA before opening it.
@@ -314,7 +327,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.5',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.6',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);

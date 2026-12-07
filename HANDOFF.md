@@ -108,3 +108,7 @@
 
 ### Alpha 12.5 correction
 - CI 47910134213 failed at smoke.mjs:173: computed storage-blocked title color did not match theme danger. Existing mobile and upstream affordability selectors override inherited button color. Resolve theme danger from a native semantic span on theme change and apply explicitly to storage-blocked title/count via CSS variable. Retain the actual computed-color assertion, timer and progress assertions and restoration tests. Same version since prior build failed.
+
+## Alpha 12.6 — affordability estimates inside details
+- User requested moving "Affordable in [x]" into the dropdown. Timer is now a child of the expanded action panel, after costs/effects and before Build/Unlock; no timer text or title offset in collapsed headers. Existing 44px title geometry, progress bar, storage-blocked red titles, theme-aware costs, queue access and native calculations retained. Hide estimate when affordable, storage-blocked, unavailable or collapsed.
+- Replace obsolete header timer placement tests with regression checks for timer containment, visibility only on expansion, vertical title centering, position above Build and stable collapsed height. Preserve real cost classification tests. Alpha 12.5 CI succeeded 47910852631. VersionCode 18.

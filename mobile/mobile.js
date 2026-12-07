@@ -279,6 +279,8 @@
             const panel=document.createElement('div'); panel.className='pe-action-panel'; panel.hidden=true;
             const content=document.createElement('div'); content.className='pe-action-content';
             panel.append(content);
+            const timer=document.createElement('div');timer.className='pe-ready-time has-text-advanced';timer.hidden=true;
+            panel.append(timer);
             if(!action.peAction.old) {
                 const build=document.createElement('button'); build.type='button'; build.className='button is-dark pe-build';
                 build.textContent=action.peAction.label;
@@ -298,10 +300,8 @@
             });
             const progress=document.createElement('div'); progress.className='pe-affordability'; progress.hidden=true; progress.setAttribute('aria-hidden','true');
             const fill=document.createElement('span'); progress.append(fill);
-            // Keep a permanent header geometry: title/count, timer slot and meter.
-            const timer=document.createElement('div'); timer.className='pe-ready-time has-text-advanced';
-            timer.hidden=!action.peAction.hasCost;
-            action.append(b,timer,progress,panel);
+            // Keep the compact title/count and progress meter independent of details.
+            action.append(b,progress,panel);
             action.classList.add('pe-card-action');
             action.classList.toggle('pe-manual',Boolean(action.peAction.manual));
             action.classList.toggle('pe-has-cost',action.peAction.hasCost);
@@ -377,7 +377,7 @@
         if(!panel||!b)return;
         openActions.add(action.id);
         panel.hidden=false; b.textContent='⌄'; b.setAttribute('aria-expanded','true');
-        action.classList.add('pe-open'); refreshPanel(action);
+        action.classList.add('pe-open'); refreshPanel(action); refreshProgress(action);
     }
     function installMenu(right) {
         if(!document.getElementById('pe-menu-pane')) {
@@ -512,13 +512,12 @@
         const width=ratio===null?'0%':(Math.round(ratio*1000)/10)+'%';
         if(meter.firstElementChild.style.width!==width) meter.firstElementChild.style.width=width;
         meter.classList.toggle('pe-meter-inactive',ratio===null || ratio>=1);
-        const timer=action.querySelector(':scope > .pe-ready-time');
-        if(timer && !timer.hidden){
-            const value=action.peAction.timer();
-            if(timer.textContent!==value) timer.textContent=value;
-            timer.classList.remove('has-text-danger');
-            timer.classList.add('has-text-advanced');
-            action.classList.toggle('pe-has-timer',Boolean(value));
+        const panel=action.querySelector(':scope > .pe-action-panel');
+        const timer=panel?.querySelector(':scope > .pe-ready-time');
+        if(timer){
+            const value=!panel.hidden&&action.peAction.hasCost&&!affordable&&!storage?action.peAction.timer():'';
+            if(timer.textContent!==value)timer.textContent=value;
+            timer.hidden=!value;
         }
     }
     function openQueue(){
