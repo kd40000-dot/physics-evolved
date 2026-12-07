@@ -10,6 +10,11 @@
 ## Build reporting
 - After every successful build, provide the signed APK link, test results, user verification actions, next step and updated roadmap progress bars. Percentages are estimates, not measured coverage; distinguish CI and device validation.
 
+## Alpha 12 — compact layout and first advanced controls
+- Alpha 11 device screenshot shows wasted action height and top-aligned labels; title missing due to incorrect 40fr/1fr header grid. Compact action header is 44 CSS px, 2 px meter; no extra timer row. When present timer occupies space within fixed header and title/count remain centered otherwise. Powered controls retain extra height. Resource rows reduced to 38 px without wrapping; header uses 40% plus remaining width.
+- Initial advanced controls: Technology toggles available/completed via existing native tabs; workforce rows expand to reveal +/-1,5,25 using native allocation click handlers, respecting default job and native caps. No changes to engine rules. No advanced-stage fixture verified yet; dedicated queues, trading/crafting, and actual civilization validation remain Alpha 12 follow-up. 
+- Browser checks assert maximum action/resource height, center alignment and title width alongside previous regressions. Alpha 11 CI succeeded (47870424016). No Kittens code/assets reused.
+
 ## Alpha 11
 - User video comparison: Alpha 9 functional reliability verified on device, Alpha 10 fixed resource jitter and improved purchase/expansion behavior. Remaining desktop popovers/highlights, log management, header, settings overflow and scroll restoration targeted here. Kittens recording is behavioral reference only.
 - Navigation header now includes section toggle on left, title and Menu on right; full-width toggle in menu. Status bar aligned with gameplay pane. Native message queue retains its own filters/settings/clear controls, compact messages in gameplay and dedicated full-width log viewer with controls collapsed by default. Hide status and log in settings/save/about/reset. Back restores previous section/width and viewport-relative action anchor.

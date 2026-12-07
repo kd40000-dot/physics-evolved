@@ -384,3 +384,66 @@ html.pe #main .content .evolving .progress { height:8px; }
     html.pe #main .content .action.pe-card-action > a.button.hl-ca .aTitle,
     html.pe #main .content .action.pe-card-action > a.button.hl-cna .aTitle { color:inherit; }
 }
+
+/* Alpha 12: compact, vertically centered action rows. Timer fits within the
+   header instead of reserving an empty row; resource values never wrap. */
+html.pe #pe-title { grid-template-columns:40% minmax(0,1fr) auto; }
+html.pe[data-wide=true] #pe-title { grid-template-columns:minmax(0,1fr) auto; }
+html.pe #pe-title #pe-section-toggle { width:100%; min-width:0; }
+html.pe #pe-title > strong { min-width:0; font-size:clamp(.65rem,2.9vw,.86rem); padding:0 3px; }
+html.pe #pe-title #pe-menu { padding:0 6px; white-space:nowrap; }
+html.pe #main .content .action.pe-card-action {
+    --pe-header-height:44px;
+    grid-template-rows:var(--pe-header-height) 0px 2px auto;
+    margin:0 0 4px; border-radius:2px; align-items:start;
+}
+html.pe #main .content .action.pe-card-action > a.button,
+html.pe #main .content .action.pe-card-action > span.oldTech {
+    box-sizing:border-box; height:var(--pe-header-height); min-height:var(--pe-header-height);
+    max-height:var(--pe-header-height); margin:0; padding:0 7px;
+    align-items:center; justify-content:flex-start; line-height:1;
+}
+html.pe #main .content .action.pe-card-action > a.button .aTitle,
+html.pe #main .content .action.pe-card-action > span.oldTech .aTitle,
+html.pe #main .content .action.pe-card-action > a.button .count {
+    line-height:1.15; align-self:center; margin:0; padding-top:0; padding-bottom:0;
+}
+html.pe #main .content .action.pe-card-action > .pe-details {
+    box-sizing:border-box; height:var(--pe-header-height); min-height:var(--pe-header-height);
+    max-height:var(--pe-header-height); margin:0; padding:0; align-self:start;
+}
+html.pe #main .content .action.pe-card-action > .pe-ready-time {
+    position:absolute; top:calc(var(--pe-header-height) - 16px); left:0; right:36px;
+    height:14px; line-height:14px; padding:0 7px; pointer-events:none; text-align:left;
+    font-size:.65rem; visibility:hidden;
+}
+html.pe #main .content .action.pe-card-action.pe-has-timer > .pe-ready-time { visibility:visible; }
+html.pe #main .content .action.pe-card-action.pe-has-timer > a.button { padding-bottom:14px; }
+html.pe #main .content .action.pe-card-action:has(> .special:not([style*="display: none"])) > a.button { padding-left:26px; }
+html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) {
+    --pe-header-height:78px;
+}
+html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > a.button { height:var(--pe-header-height);min-height:var(--pe-header-height);padding-bottom:35px; }
+html.pe #main .content .action.pe-card-action > .pe-affordability { height:2px; }
+html.pe #main .content .action.pe-card-action > .pe-action-panel { align-self:stretch; }
+html.pe #resources > .resource.pe-resource-row {
+    --pe-row-height:38px; grid-template-rows:18px 16px auto;
+    padding:1px 0 2px 3px; align-items:center;
+}
+html.pe #resources > .resource.pe-resource-row > div:first-child { height:18px; }
+html.pe #resources > .resource.pe-resource-row > div:first-child .res,
+html.pe #resources > .resource.pe-resource-row > div:first-child .count { height:18px; line-height:18px; }
+html.pe #resources > .resource.pe-resource-row > .diff { height:16px; line-height:16px; }
+html.pe #resources > .resource.pe-resource-row > .pe-resource-toggle { height:34px; min-height:34px; padding:0; }
+html.pe #resources > .resource.pe-resource-row > .craftable { height:16px; }
+html.pe #resources > .resource.pe-resource-row > :nth-child(2):not(.diff):not(.craftable):not(.pe-resource-toggle):not(.pe-resource-panel) { height:16px; }
+html.pe #mTabResearch .pe-tech-native-tabs { display:none !important; }
+html.pe #pe-tech-toggle { display:block; width:100%; padding:8px; margin:0 0 6px; font:inherit; font-size:.77rem; color:inherit; background:#8882; border:1px solid #8886; border-radius:2px; cursor:pointer; }
+html.pe #main .content .job.pe-mobile-job { display:grid; grid-template-columns:minmax(0,1fr) 30px; gap:0 3px; padding:3px 0; align-items:center; }
+html.pe #main .content .job.pe-mobile-job > .job_label { grid-area:1 / 1; width:100%; display:flex; align-items:center; gap:4px; }
+html.pe #main .content .job.pe-mobile-job > .job_label h3 { flex:1; min-width:0; overflow-wrap:anywhere; }
+html.pe #main .content .job.pe-mobile-job > .pe-job-toggle { grid-area:1 / 2; height:34px; width:30px; border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+html.pe #main .content .job.pe-mobile-job > .controls { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); pointer-events:none; }
+html.pe #main .content .job.pe-mobile-job > .pe-job-bulk { grid-area:2 / 1 / 3 / 3; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:4px 0; }
+html.pe #main .content .job.pe-mobile-job > .pe-job-bulk[hidden], html.pe #main .content .job.pe-mobile-job > .pe-job-toggle[hidden] { display:none !important; }
+html.pe #main .content .job.pe-mobile-job > .pe-job-bulk button { min-height:36px; border:1px solid #8885; background:#8882; color:inherit; font:inherit; font-size:.78rem; }

@@ -6,7 +6,7 @@
     let physics = false, expanded = true, wide = false;
     let lastNative = null;
     let screen = 'game', returnTab = null, returnWide = false, returnPhysics = false, returnScroll = 0, returnAnchor = null, logOrigin = 'game', filtersOpen = false;
-    const openActions = new Set(), openResources = new Set();
+    const openActions = new Set(), openResources = new Set(), openJobs = new Set();
     let pendingScroll = null;
     const workspaceScreens = new Set(['options','save','about','reset']);
     const rightPane = () => document.getElementById('mainColumn');
@@ -227,6 +227,7 @@
         installLog(queue);
         syncTabs();
         installResources();
+        installAdvanced();
         for(const action of right.querySelectorAll('.action[id]')) {
             if(!action.peAction || action.querySelector(':scope > .pe-details')) continue;
             const anchor=action.querySelector(':scope > a.button, :scope > span.oldTech');
@@ -397,7 +398,59 @@
         if(timer && !timer.hidden){
             const value=action.peAction.timer();
             if(timer.textContent!==value) timer.textContent=value;
+            action.classList.toggle('pe-has-timer',Boolean(value));
         }
+    }
+    function installAdvanced() {
+        const tech=document.querySelector('#mTabResearch');
+        const tabs=tech?.querySelector('.resTabs > .tabs');
+        const links=tabs?[...tabs.querySelectorAll('ul > li > a')]:[];
+        if(links.length===2){
+            let toggle=tech.querySelector('#pe-tech-toggle');
+            if(!toggle){
+                toggle=document.createElement('button');toggle.type='button';toggle.id='pe-tech-toggle';
+                toggle.addEventListener('click',()=>{
+                    const current=[...tech.querySelectorAll('.resTabs > .tabs > ul > li')];
+                    if(current.length===2)current[current[1].classList.contains('is-active')?0:1].querySelector('a')?.click();
+                    schedule();
+                });
+                tabs.parentElement.before(toggle);
+            }
+            const completed=links[1].parentElement.classList.contains('is-active');
+            const title=completed?'Show available technologies':'Show completed technologies';
+            if(toggle.textContent!==title)toggle.textContent=title;
+            toggle.setAttribute('aria-pressed',String(completed));
+            tabs.classList.add('pe-tech-native-tabs');
+        }
+        for(const job of document.querySelectorAll('#jobs > .job[id],#servants > .job[id]')){
+            const controls=job.querySelector(':scope > .controls');
+            const add=controls?.querySelector('.add'), sub=controls?.querySelector('.sub');
+            if(!add||!sub||job.querySelector('.pe-job-toggle'))continue;
+            const button=document.createElement('button');button.type='button';button.className='pe-job-toggle';
+            button.setAttribute('aria-label','Worker allocation');
+            const panel=document.createElement('div');panel.className='pe-job-bulk';
+            const sync=()=>{
+                const enabled=getComputedStyle(controls).display!=='none';
+                const opened=enabled&&openJobs.has(job.id);
+                button.hidden=!enabled;
+                const glyph=opened?'⌄':'›';if(button.textContent!==glyph)button.textContent=glyph;
+                button.setAttribute('aria-expanded',String(opened));
+                panel.hidden=!opened;
+            };
+            for(const [sign,native] of [['+',add],['−',sub]]){
+                for(const n of [1,5,25]){
+                    const b=document.createElement('button');b.type='button';b.textContent=sign+n;
+                    b.addEventListener('click',()=>{
+                        if(!job.isConnected||getComputedStyle(controls).display==='none')return;
+                        for(let i=0;i<n;i++)native.click();
+                    });
+                    panel.append(b);
+                }
+            }
+            button.addEventListener('click',()=>{if(openJobs.has(job.id))openJobs.delete(job.id);else openJobs.add(job.id);sync();});
+            job.classList.add('pe-mobile-job');job.append(button,panel);job.peSync=sync;sync();
+        }
+        for(const job of document.querySelectorAll('.pe-mobile-job'))job.peSync?.();
     }
     function timeLabel(seconds) {
         const s=Math.ceil(seconds);
@@ -449,6 +502,7 @@
         }
     }
     function refreshVisible() {
+        if(screen==='game')installAdvanced();
         for(const wrapper of document.querySelectorAll('#evolution .evolving')){
             const progress=wrapper.querySelector('progress');
             if(!progress)continue;

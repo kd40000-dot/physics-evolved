@@ -26,7 +26,16 @@ try {
     assert.ok(log.y>=right.y+right.height-2);
     const action=page.locator('#evolution-rna > a.button');
     assert.ok(await action.evaluate(el=>getComputedStyle(el).justifyContent==='flex-start'));
-    assert.ok(await action.evaluate(el=>el.getBoundingClientRect().height>=48));
+    assert.ok(await action.evaluate(el=>{const h=el.getBoundingClientRect().height;return h>=44&&h<=46;}));
+    const compact=await action.evaluate(el=>{
+        const row=el.parentElement.getBoundingClientRect(), title=el.querySelector('.aTitle').getBoundingClientRect();
+        const arrow=el.parentElement.querySelector('.pe-details').getBoundingClientRect();
+        return {height:row.height,center:Math.abs((title.top+title.bottom)/2-(arrow.top+arrow.bottom)/2)};
+    });
+    assert.ok(compact.height<=50,'Collapsed action should not reserve an empty timer row');
+    assert.ok(compact.center<=2,'Action title must be centered against its arrow');
+    const header=await page.locator('#pe-title strong').boundingBox();
+    assert.ok(header.width>=45,'Game title must receive usable space');
     await page.locator('#evolution-rna > .pe-details').click();
     const details=page.locator('#evolution-rna > .pe-action-panel');
     await details.waitFor({state:'visible'});
@@ -118,6 +127,7 @@ try {
         return {before,measurements,whiteSpace:getComputedStyle(count).whiteSpace};
     });
     assert.equal(stable.whiteSpace,'nowrap');
+    assert.ok(stable.before[0]<=40,'Compact resource row must stay at most 40 CSS pixels');
     for(const measurement of stable.measurements) assert.deepEqual(measurement,stable.before,'Resource quantity changes must not shift layout');
     assert.ok(!(await page.locator('#cntRNA').innerText()).includes('/'),'Capacity belongs in resource details');
     const membraneHeader=membrane.locator('a.button').first();
@@ -130,7 +140,7 @@ try {
         return {headerBottom:header.bottom,arrowTop:arrow.top,headerTop:header.top,timerTop:timer.top,meterBottom:meter.bottom,panelTop:panel.top};
     });
     assert.ok(Math.abs(geometry.arrowTop-geometry.headerTop)<2);
-    assert.ok(geometry.timerTop>=geometry.headerBottom-1);
+    assert.ok(geometry.timerTop>=geometry.headerTop && geometry.timerTop<=geometry.headerBottom);
     assert.ok(geometry.meterBottom<=geometry.panelTop+1);
     const passiveStart=await page.locator('#cntRNA').innerText();
     await page.waitForFunction(old=>parseFloat(document.querySelector('#cntRNA').textContent)>parseFloat(old),passiveStart,{timeout:15000});
@@ -193,7 +203,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha11',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);
