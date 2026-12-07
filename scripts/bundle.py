@@ -30,7 +30,8 @@ for path in out.glob('*.html'):
             if base64.b64encode(hashlib.sha384(data).digest()).decode() != expected: raise ValueError(f'SRI mismatch: {url}')
             (vendor/filename).write_bytes(data)
             # Download license from the same exact npm version, not an unpinned package.
-            package = url.split('/dist/')[0]
+            parts = urlparse(url).path.strip('/').split('/')
+            package = 'https://unpkg.com/' + '/'.join(parts[:2] if parts[0].startswith('@') else parts[:1])
             for license_name in ['LICENSE','LICENSE.md','LICENSE.txt','LICENSE-MIT']:
                 try:
                     notice = urllib.request.urlopen(package+'/'+license_name,timeout=20).read()
