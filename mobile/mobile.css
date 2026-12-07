@@ -697,3 +697,25 @@ html.pe #main .content .action .pe-action-panel > .pe-ready-time {
     padding:4px 0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
 }
 html.pe #main .content .action .pe-action-panel > .pe-ready-time[hidden] { display:none !important; }
+
+/* Alpha 12.7: no floating informational tooltips; disclosures participate in
+   document flow. Interactive modals, selectors and native controls remain. */
+html.pe .b-tooltip > .tooltip-content,html.pe .b-tooltip .tooltip-content { display:none !important; }
+html.pe .pe-native-disclosure,html.pe .pe-tooltip-disclosure {
+    display:block; min-width:0; max-width:100%; width:100%; box-sizing:border-box;
+    grid-column:1 / -1; flex:1 1 100%; font-size:.72rem; white-space:normal;
+}
+html.pe :is(.pe-native-disclosure,.pe-tooltip-disclosure)[hidden] { display:none !important; }
+html.pe :is(.pe-native-disclosure,.pe-tooltip-disclosure) > summary {
+    cursor:pointer; padding:4px; color:inherit; min-height:24px;
+}
+html.pe .pe-native-info,html.pe #popper.pe-inline-native {
+    position:static !important; inset:auto !important; transform:none !important;
+    width:100%; max-width:100%; min-width:0; height:auto; box-sizing:border-box;
+    color:inherit; background:transparent; padding:4px; white-space:normal; overflow-wrap:anywhere;
+}
+html.pe #popper.pe-inline-native .parent { display:block; width:100%; }
+html.pe #popper.pe-inline-native .col { width:100%; margin:0; padding:0; border:0; }
+html.pe #resources .pe-craft-preview { border-top:1px solid #8885; margin-top:4px; padding-top:3px; }
+html.pe #resources .pe-craft-preview .pe-resource-line { white-space:normal; overflow-wrap:anywhere; }
+html.pe #race .power { display:flex; align-items:center; justify-content:space-between; }

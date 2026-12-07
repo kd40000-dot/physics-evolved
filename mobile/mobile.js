@@ -207,6 +207,13 @@
             entry.render(section);
             if(section.textContent.trim()||section.children.length)next.append(section);
         }
+        const vm=bar.__vue__;
+        for(const [id,method] of [['moon','moon'],['weather','weather'],['temp','temp'],['atime','atRemain']]){
+            const trigger=id==='atime'?bar.querySelector('.b-tooltip .atime'):bar.querySelector('#'+id);
+            if(!trigger?.getClientRects().length||typeof vm?.[method]!=='function')continue;
+            const value=vm[method]();
+            if(value){const section=document.createElement('div');section.className='pe-calendar-detail';section.textContent=value;next.append(section);}
+        }
         if(panel.innerHTML!==next.innerHTML)panel.replaceChildren(...next.childNodes);
     }
     function installCalendar(right){
@@ -644,7 +651,7 @@
         const data=row.peResource.snapshot();
         if(!data) return;
         const sig=JSON.stringify(data);
-        if(panel.dataset.signature===sig) return;
+        if(panel.dataset.signature===sig&&!row.peResource.describe) return;
         panel.dataset.signature=sig;
         const line=(name,value)=>{
             const item=document.createElement('div'); item.className='pe-resource-line';
@@ -653,15 +660,29 @@
         };
         const items=[];
         if(data.capacity!==null) items.push(line('Capacity',data.capacity));
-        items.push(line('Net rate',data.rate+'/s'));
+        if(data.rate!==null&&data.rate!==undefined)items.push(line('Net rate',data.rate+'/s'));
         if(data.seconds!==null && Number.isFinite(data.seconds)) items.push(line(data.direction,timeLabel(data.seconds)));
-        for(const type of ['Storage','Production']) {
+        for(const type of ['Storage','Production','Crafting']) {
             const entries=data.sources.filter(x=>x.type===type);
             if(!entries.length) continue;
             const heading=document.createElement('strong'); heading.textContent=type; items.push(heading);
             items.push(...entries.map(x=>line(x.label,x.value)));
         }
-        panel.replaceChildren(...items);
+        for(const batch of data.crafting||[]){
+            const group=document.createElement('div');group.className='pe-craft-preview';
+            const title=document.createElement('strong');title.textContent=batch.label+' craft';group.append(title);
+            group.append(line('Craft',batch.output+' '+data.name));
+            for(const cost of batch.inputs){
+                const item=line('Use',cost.required+' '+cost.name);
+                if(!cost.enough)item.lastElementChild.classList.add('has-text-warning');
+                group.append(item);
+            }
+            if(batch.actual<batch.requested)group.append(line('Available now',batch.actualOutput+' '+data.name));
+            items.push(group);
+        }
+        if(row.peResource.describe){const description=document.createElement('div');row.peResource.describe(description);items.push(description);}
+        const next=document.createElement('div');next.append(...items);
+        if(panel.innerHTML!==next.innerHTML)panel.replaceChildren(...next.childNodes);
     }
     function installResources() {
         for(const row of document.querySelectorAll('#resources > .resource')) {
@@ -681,7 +702,36 @@
             if(openResources.has(row.id)){panel.hidden=false;b.textContent='⌄';b.setAttribute('aria-expanded','true');renderResource(row);}
         }
     }
+    function syncInlineTooltips(){
+        for(const details of document.querySelectorAll('.pe-native-disclosure')){
+            if(!details.peTarget?.isConnected){details.remove();continue;}
+            details.hidden=!details.peTarget.getClientRects().length;
+        }
+        for(const tip of document.querySelectorAll('.b-tooltip')){
+            if(tip.closest('#topBar,#resources,.pe-native-info,.pe-inline-native'))continue;
+            const vm=tip.__vue__;
+            const label=typeof vm?.label==='string'?vm.label:tip.getAttribute('aria-label')||tip.querySelector('.tooltip-content')?.textContent;
+            if(!label||!label.trim())continue;
+            const host=tip.closest('.market-item,.job,.action,.barracks,.tactics,.launch,.modal_bd')||tip.parentElement;
+            if(!host||host===tip||host.matches('body,html'))continue;
+            const existing=tip.peTooltip;
+            if(existing&&!existing.isConnected)delete tip.peTooltip;
+            if(!tip.peTooltip){
+                const details=document.createElement('details');details.className='pe-tooltip-disclosure';
+                const summary=document.createElement('summary');summary.textContent='Details';
+                const value=document.createElement('div');value.className='pe-inline-info';
+                details.append(summary,value);host.append(details);tip.peTooltip=details;
+            }
+            const details=tip.peTooltip;
+            details.hidden=!tip.getClientRects().length;
+            const value=details.lastElementChild;
+            if(value.textContent!==label)value.textContent=label;
+        }
+        // The native tooltip component may leave its content mounted; CSS
+        // suppresses only that floating content, not the underlying controls.
+    }
     function refreshVisible() {
+        syncInlineTooltips();
         if(screen==='game')installAdvanced();
         const bar=document.getElementById('topBar');if(bar?.classList.contains('pe-calendar-open'))refreshCalendarInfo(bar);
         const status=document.getElementById('race');

@@ -148,7 +148,52 @@ replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = d
                     sources.push({type:title,label:label.replace(/\\+.+$/,''),value:(val>0?'+':'')+format(val,3)+(raw.endsWith('%')?'%':'')});
                 }
             }
-            return { name:res.name.replace('_',' '), amount:format(res.amount), capacity:capped?format(res.max):null,
+            // Use the same recipe, bonus and whole-batch limit as native craft().
+            const crafting = [];
+            const recipe = crafted && !global.race.no_craft && peRow.querySelector('.craftable') ? craftCost(true)[name] : null;
+            if(recipe && recipe.length){
+                const ratio=craftingRatio(name,'manual');
+                const max=Math.max(0,Math.min(...recipe.map(cost=>Math.floor(global.resource[cost.r].amount/cost.a))));
+                const multiplier=ratio.multiplier;
+                const bonuses=[];
+                for(const [kind,entries] of [['Multiplier',ratio.multi_bd],['Tools multiplier',ratio.add_bd]]){
+                    for(const [label,raw] of Object.entries(entries||{})){
+                        const val=parseFloat(raw);
+                        if(Number.isFinite(val)&&val!==0)bonuses.push({kind,label:label.replace(/\\+.+$/,''),value:(val>0?'+':'')+format(val,3)+(String(raw).endsWith('%')?'%':'')});
+                    }
+                }
+                for(const n of [1,5,'A']){
+                    const requested=n==='A'?max:n*keyMultiplier();
+                    const actual=Math.min(requested,max);
+                    crafting.push({label:'+'+n,requested,actual,output:format(requested*multiplier),actualOutput:format(actual*multiplier),inputs:recipe.map(cost=>({name:global.resource[cost.r].name,required:format(requested*cost.a),enough:global.resource[cost.r].amount>=requested*cost.a}))});
+                }
+                sources.push(...bonuses.map(b=>({type:'Crafting',label:b.label,value:b.value})));
+                sources.push({type:'Crafting',label:'Crafted output',value:format(multiplier*100,3)+'%'});
+            }
+            if(crafted && !recipe && craftCost(true)[name]){
+                const ratio=craftingRatio(name,'auto');
+                for(const entries of [ratio.multi_bd,ratio.add_bd]){
+                    for(const [label,raw] of Object.entries(entries||{})){
+                        const val=parseFloat(raw);
+                        if(Number.isFinite(val)&&val!==0)sources.push({type:'Crafting',label:label.replace(/\\+.+$/,''),value:(val>0?'+':'')+format(val,3)+(String(raw).endsWith('%')?'%':'')});
+                    }
+                }
+            }
+            if(peRow.querySelector('.interact')){
+                sources.push({type:'Storage',label:loc('resource_Crates_plural'),value:format(res.crates||0)});
+                if(global.tech.steel_container)sources.push({type:'Storage',label:loc('resource_Containers_plural'),value:format(res.containers||0)});
+            }
+            for(const [label,val] of Object.entries(breakdown.p?.consume?.[name]||{})){
+                if(Number.isFinite(Number(val))&&Number(val)!==0)sources.push({type:'Production',label:label.replace(/\\+.+$/,''),value:(Number(val)>0?'+':'')+format(Number(val),3)});
+            }
+            for(const [type,title] of [['c','Storage'],['p','Production']]){
+                for(const [label,raw] of Object.entries(breakdown[type]?.Global||{})){
+                    if(typeof raw!=='string')continue;
+                    const val=parseFloat(raw);
+                    if(Number.isFinite(val)&&val!==0)sources.push({type:title,label:label.replace(/\\+.+$/,''),value:(val>0?'+':'')+format(val,3)+(raw.endsWith('%')?'%':'')});
+                }
+            }
+            return { crafting, name:res.name.replace('_',' '), amount:format(res.amount), capacity:capped?format(res.max):null,
                 count:crafted?format(res.amount):(format(res.amount)+' / '+format(res.max)),
                 rate:format(rate), seconds, direction:rate<0?'To empty':'To capacity', sources };
         };
@@ -306,8 +351,23 @@ path.write_text(s)
 path = Path(sys.argv[1]) / 'src/functions.js'
 s = path.read_text()
 replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom'; }\n    if (opts['bind']){", '''    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom'; }
-    if (['race','morale','topBarPlanet','topBarUniverse','infoTimer'].includes(id) || /^(civ-|servant-)/.test(id)){
-        const target=document.querySelector(opts.elm);
+    if(id==='versionLog')return; // version is already shown in About
+    const peTarget=$(opts.elm)[0];
+    const peResource=peTarget?.closest('#resources > .resource');
+    if(peResource){
+        if(peResource.peResource)return; // ordinary and crafting details already supplied by snapshot
+        // Prestige descriptions have no resource snapshot. Preserve the native text.
+        if(!opts.in&&!opts.out){
+            peResource.peResource={
+                snapshot:()=>({name:peResource.querySelector('.res')?.textContent||'',capacity:null,rate:null,seconds:null,sources:[],crafting:[]}),
+                sync:()=>{},
+                describe:panel=>{const box=$(panel);box.empty();if(content)box.append(typeof content==='function'?content({this:peTarget,popper:box}):content);}
+            };
+            return;
+        }
+    }
+    if (['race','morale','powerStatus','topBarPlanet','topBarUniverse','topBarSimulation','astroSign','infoTimer'].includes(id) || /^(civ-|servant-)/.test(id)){
+        const target=peTarget;
         if(target){
             const host=target.closest('.job') || target.closest('#race') || target.closest('#topBar');
             if(host){
@@ -331,7 +391,7 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
                 if(existing){existing.button.remove();existing.panel.remove();}
                 const button=document.createElement('button');
                 button.type='button';button.className='pe-status-toggle';
-                button.setAttribute('aria-label',id==='race'?'Species details':'Morale details');
+                button.setAttribute('aria-label',id==='race'?'Species details':id==='powerStatus'?'Power details':'Morale details');
                 button.setAttribute('aria-expanded','false');
                 button.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
                 const panel=document.createElement('div');panel.className='pe-inline-info pe-status-info';
@@ -343,13 +403,54 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
                     if(!panel.hidden)entry.render(panel);
                 });
                 target.after(button);
-                if(id==='race')button.after(panel);else target.closest('.morale-contain').after(panel);
+                if(id==='race')button.after(panel);else (target.closest('.morale-contain,.power')||button).after(panel);
                 host.peInfo.set(id,entry);
                 return;
             }
         }
     }
+    if (opts.bind){
+        // Remaining native informational popovers: explicit inline disclosure,
+        // preserve the native #popper binding contract for live Vue callbacks.
+        // No positioning library or hover listener is used on mobile.
+        $(opts.elm).each(function(){
+            const target=this;
+            if(!target.isConnected)return;
+            if(!target.peNativeInfo)target.peNativeInfo=new Map();
+            const previous=target.peNativeInfo.get(id);
+            if(previous){previous.remove();target.peNativeInfo.delete(id);}
+            const anchor=target.closest('.market-item,.job,.action,.barracks,.tactics,.launch,.modal_bd,li,tr')||target.closest('div')||target;
+            const details=document.createElement('details');details.className='pe-native-disclosure';
+            const summary=document.createElement('summary');
+            const title=(target.getAttribute('aria-label')||target.textContent||'').trim();
+            summary.textContent=title&&title.length<=55?title+' — Details':'Details';
+            const panel=document.createElement('div');panel.className='pe-native-info';
+            details.append(summary,panel);
+            if(anchor.matches('tr')){
+                const td=anchor.lastElementChild;if(td)td.append(details);else return;
+            }else if(anchor.matches('li'))anchor.append(details);
+            else anchor.after(details);
+            details.peTarget=target;target.peNativeInfo.set(id,details);
+            summary.addEventListener('click',event=>{
+                event.preventDefault();
+                if(details.open){if(document.getElementById('popper')?.parentElement===panel)clearPopper();details.open=false;return;}
+                clearPopper();
+                details.open=true;
+                const box=$('<div id="popper" class="pe-inline-native"></div>').attr('data-id',id);
+                $(panel).append(box);
+                if(content)box.append(typeof content==='function'?content({this:target,popper:box}):$(content).clone());
+                if(typeof opts.in==='function')opts.in({this:target,popper:box,id:'popper'});
+                // Keep native cleanup callbacks paired with the inline instance.
+                box[0].peClose=()=>{if(typeof opts.out==='function')opts.out({this:target,popper:box,id:'popper'});details.open=false;};
+            });
+        });
+        return;
+    }
     if (opts['bind']){''')
+# Inline disclosures use native singleton cleanup.
+replace('    $(`#popper`).hide();', '''    const peInline=document.getElementById('popper');
+    if(peInline?.peClose){const close=peInline.peClose;delete peInline.peClose;close();}
+    $(`#popper`).hide();''')
 path.write_text(s)
 
 # Use compact date labels while preserving the original locale labels

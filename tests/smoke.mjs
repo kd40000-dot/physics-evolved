@@ -327,7 +327,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.6',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.7',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);
@@ -383,6 +383,26 @@ try {
     assert.equal(await page.locator('.pe-info-toggle').count(),0);
     assert.equal(await page.locator('#topBar .pe-calendar-toggle').count(),1);
     await page.locator('#pe-worker-fixture').evaluate(el=>el.remove());
+    }
+    // Exercise crafting details in an existing resource expansion without
+    // changing the save. Actual crafting recipe math is shared with native code.
+    {
+        const craftFixture=await page.evaluate(()=>{
+            const row=document.querySelector('#resRNA');
+            const api=row.peResource, original=api.snapshot;
+            const toggle=row.querySelector('.pe-resource-toggle'), panel=row.querySelector('.pe-resource-panel');
+            const wasOpen=!panel.hidden;
+            try{
+                if(wasOpen)toggle.click();
+                api.snapshot=()=>({name:'Brick',capacity:null,rate:'0',seconds:null,sources:[{type:'Crafting',label:'Foundry',value:'+6%'}],crafting:[{label:'+5',requested:5,actual:0,output:'5.3',actualOutput:'0',inputs:[{name:'Cement',required:'200',enough:false}]}]});
+                toggle.click();
+                const expanded=panel.textContent.includes('Foundry')&&panel.textContent.includes('200 Cement')&&panel.textContent.includes('5.3 Brick');
+                const inside=Boolean(panel.querySelector('.pe-craft-preview'));
+                toggle.click();
+                return {expanded,inside,collapsed:panel.hidden,popup:document.querySelectorAll('.popper').length};
+            }finally{api.snapshot=original;if(wasOpen===panel.hidden)toggle.click();document.dispatchEvent(new Event('pe-action-complete'));}
+        });
+        assert.deepEqual(craftFixture,{expanded:true,inside:true,collapsed:true,popup:0});
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
