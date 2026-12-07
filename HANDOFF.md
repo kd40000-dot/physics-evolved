@@ -7,6 +7,9 @@
 
 ## Roadmap after Alpha 8 device review
 - Alpha 9 functional reliability; Alpha 10 resource/building layout; Alpha 11 navigation/header/log polish; Alpha 12 advanced technology/civilization/crafting/queue and persistence testing. Proceed to MathLive and independently authored physics investigations only after reliability acceptance.
+## Build reporting
+- After every successful build, provide the signed APK link, test results, user verification actions, next step and updated roadmap progress bars. Percentages are estimates, not measured coverage; distinguish CI and device validation.
+
 ## Alpha 9
 - Root cause candidate for frozen resource numbers: Alpha 7 assigned count.textContent, removing the original Vue-managed text node. Immediate repaint now edits that text node in place; periodic visible-resource reconciliation reads authoritative amounts. Native simulation speed unchanged. Passive production and menu-production regression tests added, along with text-node identity check.
 - Disable upstream main tab animation (secondary tabs unchanged); workspace CSS excludes outgoing gameplay tab, restores normal settings positioning. Preserve open action/resource IDs through engine redraws and restore viewport anchor after purchases. Avoid identical inline detail DOM replacements; neutralize sticky tap highlight while keeping keyboard focus.

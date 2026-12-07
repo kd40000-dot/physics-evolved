@@ -62,6 +62,7 @@
         if(!tab) return;
         // Mask outgoing tabs before changing native selection or width.
         setPhysics(false); setScreen(next); setWide(true); tab.anchor.click();
+        if(next==='about'){const about=document.getElementById('pe-about');if(about){about.open=true;about.dataset.peOpened='true';}}
         schedule();
     }
     function back() {
