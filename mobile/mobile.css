@@ -508,3 +508,53 @@ html.pe #main .content .action.pe-card-action > .off { grid-area:2 / 2; }
 html.pe #main .content .action.pe-card-action.pe-has-timer:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) > a.button > :is(.aTitle,.count) { transform:translateY(-8px); }
 html.pe #main .content .action.pe-card-action.cna > a.button { opacity:.9; }
 html.pe #main .content .action.pe-card-action.cnam > a.button { opacity:.72; }
+
+/* Alpha 12.2 — keep the agreed compact action/resource/activation layout. */
+html.pe #topBar .calendar > span:not(.infoTimer) { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:2px 3px; align-items:center; }
+html.pe #topBar .calendar > span:not(.infoTimer) > .year { grid-column:1 / 4; grid-row:1; }
+html.pe #topBar .calendar > span:not(.infoTimer) > .day { grid-column:4 / 7; grid-row:1; }
+html.pe #topBar .calendar > span:not(.infoTimer) > .season { grid-column:1 / 3; grid-row:2; }
+html.pe #topBar .calendar .atime { padding:0 2px !important; margin:0 !important; max-width:100%; }
+html.pe #topBar .calendar > span:not(.infoTimer) > * { min-width:0; max-width:100%; }
+html.pe #topBar .calendar > span:not(.infoTimer) > [role=button] { grid-column:6; grid-row:3; justify-self:end; }
+html.pe #topBar .calendar > span:not(.infoTimer) > .b-tooltip { margin:0; }
+html.pe #topBar .calendar > span:not(.infoTimer) > .astro { grid-column:3; grid-row:2; }
+html.pe #main .content .action .pe-effect .aTable,
+html.pe #main .content .action .pe-effect .pe-effect-list { display:flex !important; flex-direction:column; gap:2px; width:100%; max-width:100%; }
+html.pe #main .content .action .pe-effect .aTable > * { display:block; width:auto; min-width:0; margin:0; white-space:normal; overflow-wrap:break-word; }
+html.pe #main .content .action .pe-effect > div { margin:0 0 2px; }
+html.pe #main .content .action.pe-card-action.cna > a.button,
+html.pe #main .content .action.pe-card-action.cnam > a.button { opacity:1; }
+html.pe #main .content .action.pe-card-action.cna > a.button .aTitle { opacity:.9; }
+html.pe #main .content .action.pe-card-action.cnam > a.button .aTitle { opacity:.85; }
+html.pe #main .content .job.pe-mobile-job > .job_label { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+html.pe #main .content .job.pe-mobile-job > .job_label .count { position:static; white-space:nowrap; text-align:right; min-width:0; font-variant-numeric:tabular-nums; }
+html.pe #main .content .job.pe-mobile-job > .pe-job-bulk { grid-template-columns:repeat(4,minmax(0,1fr)); }
+html.pe #main .content .job.pe-mobile-job > .pe-job-bulk button { padding:0 1px; font-size:.72rem; }
+html.pe #garrison,html.pe #c_garrison { width:100%; max-width:100%; min-width:0; padding:4px; }
+html.pe :is(#garrison,#c_garrison) .header { display:block; white-space:normal; overflow-wrap:normal; line-height:1.45; }
+html.pe :is(#garrison,#c_garrison) .header h2,html.pe :is(#garrison,#c_garrison) .header .defenseRating,html.pe :is(#garrison,#c_garrison) .header .soldierRating { display:block; width:auto; white-space:normal; }
+html.pe :is(#garrison,#c_garrison) .bunk,html.pe :is(#garrison,#c_garrison) .battle { display:flex; flex-direction:column; width:100%; min-width:0; margin:0; gap:6px; }
+html.pe :is(#garrison,#c_garrison) :is(.bunks,.war,.launch,.hire,.training) { width:100%; max-width:100%; min-width:0; margin:0; padding:3px 0; }
+html.pe :is(#garrison,#c_garrison) .barracks { display:flex; flex-wrap:wrap; align-items:center; gap:3px; width:100%; min-width:0; white-space:normal; }
+html.pe :is(#garrison,#c_garrison) .barracks > :first-child { flex:1 1 50%; min-width:0; width:auto; }
+html.pe :is(#garrison,#c_garrison) .tactics { display:grid; grid-template-columns:32px minmax(0,1fr) 32px; width:100%; min-width:0; gap:3px; align-items:center; margin:4px 0; }
+html.pe :is(#garrison,#c_garrison) .tactics > :first-child { grid-column:1 / 4; width:auto; text-align:left; }
+html.pe :is(#garrison,#c_garrison) .tactics > :is(.sub,.add,.current) { position:static; width:auto; min-width:0; min-height:32px; text-align:center; white-space:normal; line-height:32px; }
+html.pe :is(#garrison,#c_garrison) .launch { border:1px solid #8885; padding:6px; }
+html.pe :is(#garrison,#c_garrison) :is(.campaign,.hmerc) { width:100%; min-width:0; max-width:100%; height:auto; min-height:38px; white-space:normal; padding:5px; margin:4px 0 0; }
+html.pe :is(#garrison,#c_garrison) .campaign > span { white-space:normal; }
+html.pe :is(#garrison,#c_garrison) .training .progress { width:100%; height:8px; }
+html.pe #pe-queue-pane[hidden],html.pe .pe-enqueue[hidden] { display:none !important; }
+html.pe[data-pe-screen=queue] #mainColumn > .content,html.pe[data-pe-screen=queue] #pe-physics { display:none !important; }
+html.pe #sideQueue #buildQueue,html.pe #mTabResearch #resQueue { display:none !important; }
+html.pe #pe-queue-pane { padding:2px; }
+html.pe .pe-queue-group { margin:0 0 12px; }
+html.pe .pe-queue-heading { display:flex; gap:4px; align-items:center; justify-content:space-between; margin:0 0 5px; }
+html.pe .pe-queue-heading strong { min-width:0; font-size:.83rem; }
+html.pe .pe-queue-row { display:flex; flex-direction:column; gap:4px; padding:6px; margin:4px 0; border:1px solid #8885; }
+html.pe .pe-queue-row strong { overflow-wrap:anywhere; font-size:.85rem; }
+html.pe .pe-queue-controls { display:grid; grid-template-columns:32px 32px minmax(0,1fr); gap:4px; }
+html.pe #pe-queue-pane button,html.pe .pe-enqueue { color:inherit; font:inherit; font-size:.72rem; border:1px solid #8886; background:#8882; min-height:34px; padding:4px; }
+html.pe #pe-queue-pane button:disabled { opacity:.4; }
+html.pe .pe-enqueue { display:block; width:100%; margin-top:5px; }

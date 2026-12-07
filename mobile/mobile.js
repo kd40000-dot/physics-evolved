@@ -42,12 +42,13 @@
         screen=next; root.dataset.peScreen=next;
         const pane=document.getElementById('pe-menu-pane');
         if(pane) pane.hidden=next!=='menu';
+        const queues=document.getElementById('pe-queue-pane');if(queues)queues.hidden=next!=='queue';
         const menu=document.getElementById('pe-menu');
         if(menu) menu.textContent=next==='game'?'Menu':'Back';
         if(next==='log') filtersOpen=false;
         syncLog();
         const title=document.querySelector('#pe-title strong');
-        if(title) title.textContent=({options:'Settings',save:'Save management',about:'About',reset:'Reset game',log:'Message log'})[next]||'Physics Evolved';
+        if(title) title.textContent=({options:'Settings',save:'Save management',about:'About',reset:'Reset game',log:'Message log',queue:'Queues'})[next]||'Physics Evolved';
         scrollRight(); schedule();
     }
     function rememberGame() {
@@ -100,7 +101,7 @@
     }
     function back() {
         if(screen==='game') return false;
-        if(screen==='log'&&logOrigin==='game') return restoreGame();
+        if(screen==='queue'||(screen==='log'&&logOrigin==='game')) return restoreGame();
         if(screen!=='menu'){openMenu();return true;}
         return restoreGame();
     }
@@ -137,6 +138,8 @@
         if (!hasResearch && physics) setPhysics(false);
         const items = shown.map(t=>({key:'native-'+t.index,label:label(t),active:screen==='game'&&!physics&&t===active,run:()=>{const current=nativeTabs().find(x=>x.index===t.index&&x.visible);if(current)selectNative(current);}}));
         if (hasResearch) items.push({key:'physics',label:'Research',active:physics,run:()=>{if(screen!=='game'){setWide(false);setScreen('game');}setPhysics(true);schedule();}});
+        const queues=window.peQueues?.snapshot().filter(q=>q.enabled)||[];
+        if(queues.length)items.push({key:'queue',label:'Queue ('+queues.reduce((sum,q)=>sum+q.used,0)+')',active:screen==='queue',run:openQueue});
         const signature = JSON.stringify(items.map(({key,label,active})=>[key,label,active]));
         if (list.dataset.signature !== signature) {
             list.dataset.signature = signature;
@@ -147,7 +150,7 @@
                 b.addEventListener('click',item.run); return b;
             }));
         }
-        const title=(screen!=='game'?'Menu':physics?'Research':active?label(active):'Sections')+(expanded?' ▾':' ▸');
+        const title=(screen==='queue'?'Queue':screen!=='game'?'Menu':physics?'Research':active?label(active):'Sections')+(expanded?' ▾':' ▸');
         if (toggle.textContent!==title) toggle.textContent=title;
     }
     function installAbout() {
@@ -218,6 +221,7 @@
             right.append(pane);
         }
         installMenu(right);
+        installQueue(right);
         const queue=document.querySelector('#sideQueue');
         if(queue && queue.parentNode!==main) main.append(queue);
         if(queue) for(const id of ['buildQueue','msgQueue']) {
@@ -242,6 +246,8 @@
                 build.textContent=action.peAction.label;
                 build.addEventListener('click',()=>executeAction(action));
                 panel.append(build);
+                const enqueue=document.createElement('button');enqueue.type='button';enqueue.className='pe-enqueue';enqueue.textContent='Add to queue';enqueue.hidden=true;
+                enqueue.addEventListener('click',()=>{action.peAction.queue?.();schedule();});panel.append(enqueue);
                 anchor.addEventListener('click',e=>{
                     e.preventDefault(); e.stopImmediatePropagation();
                     if(panel.hidden) executeAction(action);
@@ -425,12 +431,20 @@
             // Render off-DOM first; avoid replacing identical live detail content.
             const next=document.createElement('div');
             action.peAction.render(next);
+            const desc=next.querySelector('.pe-description');
+            const title=action.querySelector('.aTitle')?.textContent.trim();
+            if(desc&&title&&desc.textContent.trim()===title)desc.remove();
+            // The upstream effect markup uses both block rows and aTable span
+            // grids. Normalize the semantic row containers, never split words,
+            // punctuation or numeric units heuristically.
+            next.querySelectorAll('.pe-effect .aTable').forEach(table=>table.classList.add('pe-effect-list'));
             if(content.innerHTML!==next.innerHTML) content.replaceChildren(...next.childNodes);
         }
     }
     function refreshProgress(action) {
         const meter=action.querySelector(':scope > .pe-affordability');
         if(!meter || !action.peAction || !action.getClientRects().length) return;
+        const enqueue=action.querySelector('.pe-enqueue');if(enqueue)enqueue.hidden=!action.peAction.canQueue?.();
         const ratio=action.peAction.progress();
         meter.hidden=!action.peAction.hasCost;
         const width=ratio===null?'0%':(Math.round(ratio*1000)/10)+'%';
@@ -442,6 +456,40 @@
             if(timer.textContent!==value) timer.textContent=value;
             action.classList.toggle('pe-has-timer',Boolean(value));
         }
+    }
+    function openQueue(){
+        if(screen==='game')rememberGame();
+        setPhysics(false);setScreen('queue');schedule();
+    }
+    function installQueue(right){
+        let pane=document.getElementById('pe-queue-pane');
+        if(!pane){pane=document.createElement('section');pane.id='pe-queue-pane';pane.hidden=screen!=='queue';right.append(pane);}
+        if(screen!=='queue')return;
+        const data=window.peQueues?.snapshot().filter(q=>q.enabled)||[];
+        const signature=JSON.stringify(data);
+        if(pane.dataset.signature===signature)return;
+        pane.dataset.signature=signature;
+        const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',fn);return b;};
+        const sections=data.map(q=>{
+            const section=document.createElement('section');section.className='pe-queue-group';
+            const header=document.createElement('div');header.className='pe-queue-heading';
+            const title=document.createElement('strong');title.textContent=(q.kind==='build'?'Construction':'Technology')+' ('+q.used+'/'+q.max+')';
+            const change=(operation,index,id)=>{window.peQueues.change(q.kind,operation,index,id);installQueue(right);syncTabs();};
+            header.append(title,button(q.paused?'Resume':'Pause',()=>change('pause')));section.append(header);
+            if(!q.items.length){const empty=document.createElement('p');empty.textContent='Queue empty';section.append(empty);}
+            q.items.forEach((item,index)=>{
+                const row=document.createElement('div');row.className='pe-queue-row';
+                const name=document.createElement('strong');name.textContent=item.label+(item.q>1?' ('+item.q+')':'');
+                const time=document.createElement('span');time.textContent=item.time;time.className=item.blocked?'has-text-danger':'has-text-success';
+                const controls=document.createElement('div');controls.className='pe-queue-controls';
+                const up=button('↑',()=>change('up',index,item.id));up.disabled=index===0;up.setAttribute('aria-label','Move up');
+                const down=button('↓',()=>change('down',index,item.id));down.disabled=index===q.items.length-1;down.setAttribute('aria-label','Move down');
+                const remove=button('Remove',()=>change('remove',index,item.id));controls.append(up,down,remove);
+                row.append(name,time,controls);section.append(row);
+            });
+            return section;
+        });
+        pane.replaceChildren(...sections);
     }
     function installAdvanced() {
         const tech=document.querySelector('#mTabResearch');
@@ -480,11 +528,12 @@
                 panel.hidden=!opened;
             };
             for(const [sign,native] of [['+',add],['−',sub]]){
-                for(const n of [1,5,25]){
-                    const b=document.createElement('button');b.type='button';b.textContent=sign+n;
+                for(const n of [1,5,25,Number.MAX_SAFE_INTEGER]){
+                    const b=document.createElement('button');b.type='button';b.textContent=sign+(n===Number.MAX_SAFE_INTEGER?'All':n);
                     b.addEventListener('click',()=>{
                         if(!job.isConnected||getComputedStyle(controls).display==='none')return;
-                        for(let i=0;i<n;i++)native.click();
+                        if(job.peAllocate)job.peAllocate(sign==='+'?'add':'sub',n);
+                        else if(n!==Number.MAX_SAFE_INTEGER)for(let i=0;i<n;i++)native.click();
                     });
                     panel.append(b);
                 }
@@ -545,6 +594,8 @@
     }
     function refreshVisible() {
         if(screen==='game')installAdvanced();
+        if(screen==='queue'){installQueue(rightPane());syncTabs();}
+        else if(screen==='game'&&window.peQueues)syncTabs();
         for(const wrapper of document.querySelectorAll('#evolution .evolving')){
             const progress=wrapper.querySelector('progress');
             if(!progress)continue;

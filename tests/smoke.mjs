@@ -90,6 +90,7 @@ try {
     assert.equal(await page.locator('#resources').isVisible(),true);
     await page.locator('#pe-section-toggle').click();
     assert.equal(await page.locator('#pe-section-list [data-section=physics]').count(),0);
+    assert.equal(await page.locator('#pe-section-list [data-section=queue]').count(),0,'Queues must remain hidden before unlock');
     assert.equal(await page.locator('#pe-physics').isVisible(),false);
     assert.equal(await page.locator('#pe-physics').innerText(),'');
     // Simulate an investigation appearing; remove it again to verify empty menu rule.
@@ -260,7 +261,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.1',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.2',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);

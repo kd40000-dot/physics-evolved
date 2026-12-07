@@ -30,6 +30,14 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
                 document.dispatchEvent(new Event('pe-action-complete'));
             },
             hasCost: Boolean(c_action.cost) && !old,
+            canQueue: () => !old && (action === 'tech' ? Boolean(global.tech.r_queue) && !(c_action.no_queue && c_action.no_queue()) && global.r_queue.queue.length < global.r_queue.max && !global.r_queue.queue.some(item=>item.id===id) :
+                !['genes','blood'].includes(action) && !['spcdock-launch_ship'].includes(id) && Boolean(global.tech.queue) && global.queue.queue.reduce((sum,item)=>sum+Math.ceil(item.q/item.qs),0)<global.queue.max &&
+                (c_action.queue_complete ? c_action.queue_complete() : Number.MAX_SAFE_INTEGER)>global.queue.queue.filter(item=>item.id===id).reduce((sum,item)=>sum+item.q,0)),
+            queue: () => {
+                if (!peNode.peAction.canQueue()) return;
+                runAction(c_action,action,type,true);
+                document.dispatchEvent(new Event('pe-action-complete'));
+            },
             timer: () => {
                 if (old || !c_action.cost || checkAffordable(c_action) || !checkAffordable(c_action,true)) return '';
                 const estimate = timeCheck(c_action,false,true).t;
@@ -163,4 +171,83 @@ replace('function breakdownPopover(id,name,type){', '''function breakdownPopover
     const target = document.getElementById(id);
     if (target && target.closest('#resources')) return;''')
 replace("    $(`#res${name}`).on('mouseover',function(){", "    $(`#res${name}`).on('mouseover',function(){\n        if (document.documentElement.classList.contains('pe')) return;")
+path.write_text(s)
+
+# Force queueing through the existing engine branch, without changing user key settings.
+path = Path(sys.argv[1]) / 'src/actions.js'
+s = path.read_text()
+start = s.index('function runAction(c_action,action,type){')
+end = s.index('\nexport function postBuild', start)
+part = s[start:end]
+part = part.replace('function runAction(c_action,action,type){','function runAction(c_action,action,type,peForceQueue=false){')
+part = part.replace('global.settings.qKey && keyMap.q','(peForceQueue || (global.settings.qKey && keyMap.q))')
+part = part.replace("let keyMult = c_action['no_multi'] ? 1 : keyMultiplier();","let keyMult = peForceQueue || c_action['no_multi'] ? 1 : keyMultiplier();")
+s = s[:start]+part+s[end:]
+# The dedicated queue view uses the same queue arrays, capacity and removal
+# semantics as native controls. No simulation or progression rules are changed.
+s += '''
+window.peQueues = {
+    snapshot(){
+        return [
+            {kind:'build',enabled:Boolean(global.tech.queue),max:global.queue.max,paused:global.queue.pause,
+             used:global.queue.queue.reduce((sum,item)=>sum+Math.ceil(item.q/item.qs),0),
+             items:global.queue.queue.map(item=>({id:item.id,label:item.label,q:item.q,time:timeFormat(item.time),blocked:item.cna}))},
+            {kind:'tech',enabled:Boolean(global.tech.r_queue),max:global.r_queue.max,paused:global.r_queue.pause,
+             used:global.r_queue.queue.length,
+             items:global.r_queue.queue.map(item=>({id:item.id,label:item.label,q:1,time:timeFormat(item.time),blocked:item.cna}))}
+        ];
+    },
+    change(kind,operation,index,id){
+        if(!['build','tech'].includes(kind))return;
+        const build=kind==='build';
+        if(!(build?global.tech.queue:global.tech.r_queue))return;
+        const state=build?global.queue:global.r_queue;
+        if(operation==='pause')state.pause=!state.pause;
+        else {
+            if(!Number.isInteger(index)||state.queue[index]?.id!==id)return;
+            if(operation==='remove'){
+                if(build&&state.queue[index].q>state.queue[index].qs)state.queue[index].q-=state.queue[index].qs;
+                else state.queue.splice(index,1);
+            } else if(operation==='up'||operation==='down'){
+                const next=index+(operation==='up'?-1:1);
+                if(next<0||next>=state.queue.length)return;
+                state.queue.splice(next,0,state.queue.splice(index,1)[0]);
+            } else return;
+        }
+        if(build)buildQueue(); else {resQueue();drawTech();}
+    }
+};
+'''
+path.write_text(s)
+
+# Make the existing native worker allocation methods accept an explicit
+# integer count; ordinary event arguments still use the upstream multiplier.
+path = Path(sys.argv[1]) / 'src/jobs.js'
+s = path.read_text()
+start=s.index('    var id = servant ?')
+end=s.index('\nexport function loadServants',start)
+part=s[start:end]
+assert part.count('let keyMult = keyMultiplier();') == 4
+part=part.replace('add(){','add(amount){').replace('sub(){','sub(amount){')
+part=part.replace('let keyMult = keyMultiplier();','let keyMult = Number.isSafeInteger(amount) && amount > 0 ? amount : keyMultiplier();')
+anchor='    popover(id, function(){'
+assert part.count(anchor)==1
+part=part.replace(anchor, '''    const peJob=document.getElementById(id);
+    if(peJob && peJob.__vue__){
+        peJob.peAllocate=(direction,amount)=>{
+            if (!servant && global.civic.d_job===job) return;
+            let limit=servant ? (direction==='add'?global.race.servants.max-global.race.servants.used:global.race.servants.jobs[job]) :
+                (direction==='add'?Math.min(global.civic[global.civic.d_job]?.workers||0,global.civic[job].max===-1?Number.MAX_SAFE_INTEGER:global.civic[job].max-global.civic[job].workers):global.civic[job].workers);
+            const count=Math.max(0,Math.floor(Math.min(limit,amount)));
+            if(count>0)peJob.__vue__[direction](count);
+        };
+    }
+    popover(id, function(){''')
+s=s[:start]+part+s[end:]
+path.write_text(s)
+
+# Training is actually advanced only while workers < max in the simulation.
+path = Path(sys.argv[1]) / 'src/civics.js'
+s = path.read_text()
+replace('<div class="training"><span>', '<div class="training" v-show="g.workers < g.max"><span>')
 path.write_text(s)
