@@ -77,13 +77,10 @@ replace('    parent.append($(`<div>${desc}</div>`));','    parent.append($(`<div
 replace('                        cost.append($(`<div class="${color} res-${res}" data-${f_res}="${res_cost}">${label}${display_cost}${aria}</div>`));', '''                        if (inline){
                             const have = global.resource[f_res].amount;
                             const row = $('<div class="pe-cost-row"></div>');
-                            row.append($('<span></span>').text(label.replace(/: $/,'')));
-                            const value = $('<span></span>').text(sizeApproximation(have,1)+' / '+display_cost);
+                            row.append($('<span class="pe-cost-label"></span>').text(label.replace(/: $/,'')));
                             const state = peCostState(global.resource[f_res],res_cost);
                             row.attr('data-pe-resource',f_res).attr('data-pe-required',res_cost);
-                            value.attr('data-pe-cost-state',state);
-                            if (state==='storage')value.addClass('has-text-danger').attr('aria-label',value.text()+'; insufficient storage capacity');
-                            else if (state==='waiting')value.addClass('has-text-warning').attr('aria-label',value.text()+'; insufficient resources');
+                            const value=peCostValue(have,res_cost,state);
                             row.append(value);
                             cost.append(row);
                         } else {
@@ -110,10 +107,8 @@ supply=supply.replace(old,'''                    if(inline){
                         const p=global.portal.purifier;
                         const state=peCostState({amount:p.supply,max:p.sup_max},res_cost);
                         const row=$('<div class="pe-cost-row"></div>').attr('data-pe-resource','Supply').attr('data-pe-required',res_cost);
-                        row.append($('<span></span>').text(label));
-                        const value=$('<span></span>').text(sizeApproximation(p.supply,1)+' / '+sizeApproximation(res_cost,1)).attr('data-pe-cost-state',state);
-                        if(state==='storage')value.addClass('has-text-danger').attr('aria-label',value.text()+'; insufficient storage capacity');
-                        else if(state==='waiting')value.addClass('has-text-warning').attr('aria-label',value.text()+'; insufficient resources');
+                        row.append($('<span class="pe-cost-label"></span>').text(label));
+                        const value=peCostValue(p.supply,res_cost,state);
                         row.append(value);cost.append(row);
                     } else {
 '''+old+'''
@@ -262,6 +257,35 @@ s = s[:start]+part+s[end:]
 # The dedicated queue view uses the same queue arrays, capacity and removal
 # semantics as native controls. No simulation or progression rules are changed.
 s += '''
+// Presentation-only formatter for expanded action costs. Keep native
+// quantities and capacity checks unrounded, independent of display notation.
+const peCostNumberFormat = new Intl.NumberFormat(undefined,{maximumFractionDigits:2,useGrouping:false});
+function peCompactCost(value){
+    const n=Number(value);
+    if(!Number.isFinite(n)||Math.abs(n)<1000)return sizeApproximation(n,1);
+    const suffixes=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc'];
+    let tier=Math.floor(Math.log10(Math.abs(n))/3);
+    if(tier>=suffixes.length)return n.toExponential(2).replace(/(\\.\\d*?[1-9])0+e|\\.0+e/,'$1e').replace('e+','e');
+    let scaled=n/10**(tier*3);
+    // Promote rounded 1000K to 1M rather than displaying a wider number.
+    if(Math.round(Math.abs(scaled)*100)/100>=1000){
+        tier++;
+        if(tier>=suffixes.length)return n.toExponential(2).replace(/(\\.\\d*?[1-9])0+e|\\.0+e/,'$1e').replace('e+','e');
+        scaled=n/10**(tier*3);
+    }
+    return peCostNumberFormat.format(scaled)+suffixes[tier];
+}
+function peCostValue(have,required,state){
+    const exact=String(have)+' / '+String(required);
+    const status=state==='storage'?'; insufficient storage capacity':state==='waiting'?'; insufficient resources':'';
+    const value=$('<span class="pe-cost-value"></span>').attr('data-pe-cost-state',state).attr('aria-label',exact+status);
+    if(state==='storage')value.addClass('has-text-danger');
+    else if(state==='waiting')value.addClass('has-text-warning');
+    value.append($('<span class="pe-cost-number"></span>').text(peCompactCost(have)));
+    value.append(document.createTextNode(' / '));
+    value.append($('<span class="pe-cost-number"></span>').text(peCompactCost(required)));
+    return value;
+}
 function peCostState(resource,required){
     if (!resource || Number(resource.amount)>=Number(required)) return 'met';
     // Negative capacity values represent uncapped/special crafted resources.

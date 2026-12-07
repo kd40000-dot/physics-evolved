@@ -719,3 +719,27 @@ html.pe #popper.pe-inline-native .col { width:100%; margin:0; padding:0; border:
 html.pe #resources .pe-craft-preview { border-top:1px solid #8885; margin-top:4px; padding-top:3px; }
 html.pe #resources .pe-craft-preview .pe-resource-line { white-space:normal; overflow-wrap:anywhere; }
 html.pe #race .power { display:flex; align-items:center; justify-content:space-between; }
+
+/* Alpha 12.8: keep resource names intact, compact only expanded cost
+   numbers. Flex wrapping moves the complete amount pair below the label
+   when even compact notation does not fit. No mid-word wrapping. */
+html.pe #main .content .action.pe-card-action .pe-cost-row {
+    display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
+    column-gap:6px; row-gap:1px; min-width:0;
+}
+html.pe #main .content .action.pe-card-action .pe-cost-row > .pe-cost-label {
+    flex:0 0 auto; max-width:100%; min-width:0;
+    white-space:normal; overflow-wrap:normal; word-break:normal;
+}
+html.pe #main .content .action.pe-card-action .pe-cost-row > .pe-cost-value {
+    flex:0 0 auto; margin-left:auto; max-width:100%; min-width:0;
+    text-align:right; white-space:nowrap; overflow-wrap:normal; word-break:normal;
+}
+html.pe #main .content .action.pe-card-action .pe-cost-number {
+    white-space:nowrap; overflow-wrap:normal; word-break:normal;
+}
+/* At exceptionally narrow widths, allow a break at the slash, not within
+   either number. Normal phone widths keep the full pair together. */
+@media(max-width:320px){
+    html.pe #main .content .action.pe-card-action .pe-cost-row > .pe-cost-value { white-space:normal; }
+}

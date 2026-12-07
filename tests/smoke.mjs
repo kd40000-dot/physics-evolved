@@ -180,6 +180,46 @@ try {
     assert.equal(costStates.uncapped.state,'waiting');
     assert.equal(costStates.uncapped.storage,false);
     assert.ok(!costStates.storage.text.includes('*'));
+    // Verify compact formatting on real native cost rows and confirm that
+    // raw engine amounts are retained in the accessible value.
+    const compactCosts=await membrane.evaluate(el=>{
+        const res=document.querySelector('#resRNA').__vue__.$data;
+        const original=res.amount;
+        const amounts=[617.5,1058,1381.7,12450,125000,1250000,1250000000,999999];
+        try{
+            return amounts.map(amount=>{
+                res.amount=amount;
+                const temp=document.createElement('div');el.peAction.render(temp);
+                const value=temp.querySelector('.pe-cost-row[data-pe-resource="RNA"] > .pe-cost-value');
+                return {display:value.querySelector('.pe-cost-number').textContent,exact:value.getAttribute('aria-label').split(' / ')[0]};
+            });
+        }finally{res.amount=original;}
+    });
+    assert.deepEqual(compactCosts.map(x=>x.display),['617.5','1.06K','1.38K','12.45K','125K','1.25M','1.25B','1M']);
+    assert.deepEqual(compactCosts.map(x=>x.exact),['617.5','1058','1381.7','12450','125000','1250000','1250000000','999999']);
+    // Native-shaped long-label fixture, rendered inside the real mobile panel.
+    // Test both one-line and fallback cases independently of the device width.
+    const costLayout=await membrane.evaluate(el=>{
+        const host=el.querySelector('.pe-action-content');
+        const fixture=document.createElement('div');fixture.className='pe-cost-row';
+        fixture.innerHTML='<span class="pe-cost-label">Knowledge</span><span class="pe-cost-value"><span class="pe-cost-number">1.38K</span> / <span class="pe-cost-number">1.8K</span></span>';
+        host.append(fixture);
+        const label=fixture.firstElementChild,value=fixture.lastElementChild;
+        const measure=()=>({labelTop:label.getBoundingClientRect().top,labelBottom:label.getBoundingClientRect().bottom,labelHeight:label.getBoundingClientRect().height,valueTop:value.getBoundingClientRect().top,valueBottom:value.getBoundingClientRect().bottom,rowRight:fixture.getBoundingClientRect().right,valueRight:value.getBoundingClientRect().right});
+        try{
+            fixture.style.width='max-content';const wide=measure();
+            const oneLineWidth=fixture.getBoundingClientRect().width;
+            fixture.style.width=Math.max(label.getBoundingClientRect().width,value.getBoundingClientRect().width)+2+'px';
+            const narrow=measure();
+            return {wide,narrow,oneLineWidth,wordBreak:getComputedStyle(label).wordBreak,overflowWrap:getComputedStyle(label).overflowWrap};
+        }finally{fixture.remove();}
+    });
+    assert.ok(Math.abs(costLayout.wide.labelTop-costLayout.wide.valueTop)<=2,JSON.stringify(costLayout));
+    assert.ok(costLayout.narrow.valueTop>=costLayout.narrow.labelBottom-1,JSON.stringify(costLayout));
+    assert.equal(costLayout.narrow.labelHeight,costLayout.wide.labelHeight);
+    assert.ok(costLayout.narrow.valueRight<=costLayout.narrow.rowRight+1);
+    assert.equal(costLayout.wordBreak,'normal');
+    assert.equal(costLayout.overflowWrap,'normal');
     const purchase=await page.evaluate(()=>{
         const before=document.querySelector('#cntRNA').textContent;
         document.querySelector('#evolution-membrane .pe-build').click();
@@ -327,7 +367,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.7',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.8',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);
