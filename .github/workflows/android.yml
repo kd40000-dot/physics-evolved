@@ -73,9 +73,9 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$keydir/aligned.apk"
           mkdir -p release
-          "$tools/apksigner" sign --key "$keydir/key.pk8" --cert signing/release.crt --v2-signing-enabled true --out release/Physics-Evolved-alpha6.apk "$keydir/aligned.apk"
-          "$tools/zipalign" -c -p 4 release/Physics-Evolved-alpha6.apk
-          "$tools/apksigner" verify --verbose --print-certs release/Physics-Evolved-alpha6.apk | tee "$keydir/verification.txt"
+          "$tools/apksigner" sign --key "$keydir/key.pk8" --cert signing/release.crt --v2-signing-enabled true --out release/Physics-Evolved-alpha7.apk "$keydir/aligned.apk"
+          "$tools/zipalign" -c -p 4 release/Physics-Evolved-alpha7.apk
+          "$tools/apksigner" verify --verbose --print-certs release/Physics-Evolved-alpha7.apk | tee "$keydir/verification.txt"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$keydir/verification.txt")"
           test "$actual" = "$expected"
           echo "signed=true" >> "$GITHUB_OUTPUT"
@@ -83,16 +83,16 @@ jobs:
         if: steps.signing.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Physics-Evolved-alpha6-signed
-          path: release/Physics-Evolved-alpha6.apk
+          name: Physics-Evolved-alpha7-signed
+          path: release/Physics-Evolved-alpha7.apk
           if-no-files-found: error
       - name: Archive corresponding source
         run: |
           git -C upstream archive --format=zip --output="$PWD/upstream-source.zip" HEAD
-          git -C upstream diff -- src/actions.js > upstream-mobile.patch
+          git -C upstream diff -- src/actions.js src/resources.js > upstream-mobile.patch
       - uses: actions/upload-artifact@v4
         with:
-          name: physics-evolved-alpha6
+          name: physics-evolved-alpha7
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/release/app-release-unsigned.apk

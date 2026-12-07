@@ -17,7 +17,32 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
             old: Boolean(old),
             label: c_action.touchlabel || (action === 'tech' ? 'Unlock' :
                 (action === 'evolution' && !c_action.cost ? 'Produce' : loc('construct'))),
-            run: () => { if (!old) runAction(c_action,action,type); },
+            run: () => {
+                if (old) return;
+                runAction(c_action,action,type);
+                // Resource amounts are committed synchronously by the engine.
+                // Repaint only changed resource labels before returning to the UI.
+                for (const row of document.querySelectorAll('#resources > .resource')) {
+                    if (row.peResource) row.peResource.sync();
+                }
+                document.dispatchEvent(new Event('pe-action-complete'));
+            },
+            progress: () => {
+                if (old || !c_action.cost) return null;
+                if (checkAffordable(c_action,false,['genes','blood'].includes(action))) return 1;
+                const costs = ['genes','blood'].includes(action) ? c_action.cost : adjustCosts(c_action);
+                let ratio = 1, any = false;
+                for (const key of Object.keys(costs)){
+                    const name = key === 'Species' ? global.race.species : key;
+                    if (!global.resource[name]) return null;
+                    const required = Number(costs[key]());
+                    if (required > 0) {
+                        any = true;
+                        ratio = Math.min(ratio, Math.max(0,global.resource[name].amount / required));
+                    }
+                }
+                return any && ratio < 1 ? ratio : null;
+            },
             render: target => actionDesc($(target),c_action,global[action][type],old,action,type,false,true)
         };
         return;
@@ -46,4 +71,50 @@ end=s.index('\n}',start)+2
 part=s[start:end]
 part=part.replace("if (obj && obj['time']){","if (obj && obj['time'] && !inline){")
 s=s[:start]+part+s[end:]
+path.write_text(s)
+
+# Resource presentation uses the same formatter and source state as the Vue row.
+path = Path(sys.argv[1]) / 'src/resources.js'
+s = path.read_text()
+replace('return value ? sizeApproximation(value,0) : value;', 'return value ? sizeApproximation(value,2) : value;')
+replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = document.getElementById(`res${name}`);
+    if (peRow && peRow.closest('#resources')) {
+        const format = (v, precision=2) => v ? sizeApproximation(v,precision) : '0';
+        const snapshot = () => {
+            const res = global.resource[name];
+            if (!res) return null;
+            const capped = res.max >= 0;
+            const crafted = peRow.classList.contains('crafted');
+            const rate = res.diff;
+            const seconds = rate > 0 && capped ? Math.max(0,(res.max-res.amount)/rate) :
+                rate < 0 ? Math.max(0,res.amount/-rate) : null;
+            const sources = [];
+            for (const [type,title] of [['c','Storage'],['p','Production']]) {
+                const entries = breakdown[type] && breakdown[type][name];
+                for (const [label,raw] of Object.entries(entries || {})) {
+                    if (typeof raw !== 'string') continue;
+                    const val = parseFloat(raw.slice(0,-1));
+                    if (!Number.isFinite(val) || val === 0) continue;
+                    sources.push({type:title,label:label.replace(/\\+.+$/,''),value:(val>0?'+':'')+format(val,3)+(raw.endsWith('%')?'%':'')});
+                }
+            }
+            return { name:res.name.replace('_',' '), amount:format(res.amount), capacity:capped?format(res.max):null,
+                count:crafted?format(res.amount):(format(res.amount)+' / '+format(res.max)),
+                rate:format(rate), seconds, direction:rate<0?'To empty':'To capacity', sources };
+        };
+        peRow.peResource = {
+            snapshot,
+            sync(){
+                const res = global.resource[name];
+                const count = document.getElementById(`cnt${name}`);
+                if (!res || !count) return;
+                const expected = peRow.classList.contains('crafted') ? format(res.amount) : format(res.amount)+' / '+format(res.max);
+                if (count.textContent !== expected) {
+                    count.textContent = expected;
+                    if (peRow.__vue__) peRow.__vue__.$forceUpdate();
+                }
+            }
+        };
+    }
+    breakdownPopover(`cnt${name}`,name,'c');''')
 path.write_text(s)

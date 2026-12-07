@@ -58,6 +58,29 @@ try {
     const confirm=page.locator('#touchButton');
     if(await confirm.isVisible()) await confirm.tap();
     await page.waitForFunction(old=>document.querySelector('#cntRNA')?.textContent.trim()!==old.trim(),before);
+    // Resource arrow opens inline without navigating away.
+    const resource=page.locator('#resRNA');
+    await resource.locator('.pe-resource-toggle').click();
+    assert.ok(await resource.locator('.pe-resource-panel').isVisible());
+    assert.match(await resource.locator('.pe-resource-panel').innerText(),/Capacity/);
+    await resource.locator('.pe-resource-toggle').click();
+    assert.equal(await resource.locator('.pe-resource-panel').isVisible(),false);
+    // Unlock a real paid action via ordinary play and check the resource label
+    // immediately after dispatch, before another simulation tick can run.
+    await page.evaluate(()=>{
+        for(let i=0;i<12;i++) document.querySelector('#evolution-rna > a.button').click();
+    });
+    const membrane=page.locator('#evolution-membrane');
+    await membrane.waitFor({state:'visible'});
+    await membrane.locator('.pe-details').click();
+    assert.ok(await membrane.locator('.pe-cost-row').first().isVisible());
+    const purchase=await page.evaluate(()=>{
+        const before=document.querySelector('#cntRNA').textContent;
+        document.querySelector('#evolution-membrane .pe-build').click();
+        const after=document.querySelector('#cntRNA').textContent;
+        return {before,after};
+    });
+    assert.ok(parseFloat(purchase.after)<parseFloat(purchase.before),'Paid action must lower displayed RNA synchronously');
     await page.locator('#pe-wide').click();
     assert.equal(await page.locator('.leftColumn').isVisible(),false);
     await page.locator('#pe-wide').click();
@@ -67,7 +90,7 @@ try {
     await page.locator('#settings').waitFor({state:'visible'});
     const about=page.locator('#pe-about');
     await about.locator('summary').click();
-    assert.ok(await about.getByText('Physics Evolved 1.0-alpha6',{exact:true}).isVisible());
+    assert.ok(await about.getByText('Physics Evolved 1.0-alpha7',{exact:true}).isVisible());
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);

@@ -142,6 +142,7 @@
             if(node && node.parentNode!==queue) queue.append(node);
         }
         syncTabs();
+        installResources();
         for(const action of right.querySelectorAll('.action[id]')) {
             if(!action.peAction || action.querySelector(':scope > .pe-details')) continue;
             const anchor=action.querySelector(':scope > a.button, :scope > span.oldTech');
@@ -154,7 +155,7 @@
             if(!action.peAction.old) {
                 const build=document.createElement('button'); build.type='button'; build.className='button is-dark pe-build';
                 build.textContent=action.peAction.label;
-                build.addEventListener('click',()=>{action.peAction.run();refreshPanel(action);});
+                build.addEventListener('click',()=>{action.peAction.run();});
                 panel.append(build);
                 anchor.addEventListener('click',e=>{
                     e.preventDefault(); e.stopImmediatePropagation();
@@ -168,7 +169,10 @@
                 action.classList.add('pe-open');
                 refreshPanel(action);
             });
-            action.append(b,panel);
+            const progress=document.createElement('div'); progress.className='pe-affordability'; progress.hidden=true; progress.setAttribute('aria-hidden','true');
+            const fill=document.createElement('span'); progress.append(fill);
+            action.append(b,panel,progress);
+            refreshProgress(action);
         }
     }
     function closePanel(action) {
@@ -185,15 +189,83 @@
             action.peAction.render(panel.querySelector('.pe-action-content'));
         }
     }
-    // Refresh from authoritative game state, not from formatted resource labels.
-    setInterval(()=>document.querySelectorAll('#mainColumn .action.pe-open').forEach(refreshPanel),1000);
+    function refreshProgress(action) {
+        const meter=action.querySelector(':scope > .pe-affordability');
+        if(!meter || !action.peAction || !action.getClientRects().length) return;
+        const ratio=action.peAction.progress();
+        meter.hidden=ratio===null || ratio>=1;
+        if(!meter.hidden) {
+            const width=(Math.round(ratio*1000)/10)+'%';
+            if(meter.firstElementChild.style.width!==width) meter.firstElementChild.style.width=width;
+        }
+    }
+    function timeLabel(seconds) {
+        const s=Math.ceil(seconds);
+        if(s<60) return s+'s';
+        if(s<3600) return Math.floor(s/60)+'m '+s%60+'s';
+        return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m';
+    }
+    function renderResource(row) {
+        const panel=row.querySelector(':scope > .pe-resource-panel');
+        if(!panel || panel.hidden || !row.getClientRects().length) return;
+        const data=row.peResource.snapshot();
+        if(!data) return;
+        const sig=JSON.stringify(data);
+        if(panel.dataset.signature===sig) return;
+        panel.dataset.signature=sig;
+        const line=(name,value)=>{
+            const item=document.createElement('div'); item.className='pe-resource-line';
+            const a=document.createElement('span'), b=document.createElement('span');
+            a.textContent=name; b.textContent=value; item.append(a,b); return item;
+        };
+        const items=[line('Stored',data.amount)];
+        if(data.capacity!==null) items.push(line('Capacity',data.capacity));
+        items.push(line('Net rate',data.rate+'/s'));
+        if(data.seconds!==null && Number.isFinite(data.seconds)) items.push(line(data.direction,timeLabel(data.seconds)));
+        for(const type of ['Storage','Production']) {
+            const entries=data.sources.filter(x=>x.type===type);
+            if(!entries.length) continue;
+            const heading=document.createElement('strong'); heading.textContent=type; items.push(heading);
+            items.push(...entries.map(x=>line(x.label,x.value)));
+        }
+        panel.replaceChildren(...items);
+    }
+    function installResources() {
+        for(const row of document.querySelectorAll('#resources > .resource')) {
+            if(!row.peResource || row.querySelector(':scope > .pe-resource-toggle')) continue;
+            const b=document.createElement('button'); b.type='button'; b.className='pe-resource-toggle';
+            b.textContent='›'; b.setAttribute('aria-label','Resource details'); b.setAttribute('aria-expanded','false');
+            const panel=document.createElement('div'); panel.className='pe-resource-panel'; panel.hidden=true;
+            b.addEventListener('click',()=>{
+                panel.hidden=!panel.hidden; b.textContent=panel.hidden?'›':'⌄';
+                b.setAttribute('aria-expanded',String(!panel.hidden)); renderResource(row);
+            });
+            row.append(b,panel);
+        }
+    }
+    function refreshVisible() {
+        document.querySelectorAll('#mainColumn .action.pe-open').forEach(refreshPanel);
+        document.querySelectorAll('#mainColumn .action[id]').forEach(refreshProgress);
+        document.querySelectorAll('#resources > .resource').forEach(renderResource);
+    }
+    // A user action repaints its state immediately; background progress follows
+    // the simulation without running additional simulation ticks.
+    document.addEventListener('pe-action-complete',()=>{refreshVisible();schedule();});
+    setInterval(refreshVisible,500);
     let pending=false;
     function schedule(){
         if(pending) return;
         pending=true;
         requestAnimationFrame(()=>{pending=false;install();});
     }
-    new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']});
+    new MutationObserver(records=>{
+        if(records.some(r=>{
+            const el=r.target.nodeType===1?r.target:r.target.parentElement;
+            if(!el || el.closest('.pe-action-panel,.pe-affordability,.pe-resource-panel,#pe-sections,#pe-title,#msgQueue')) return false;
+            if(r.type==='attributes') return Boolean(el.closest('#mainTabs > .tabs,#mainColumn > .content > .b-tabs > .tabs'));
+            return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1);
+        })) schedule();
+    }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']});
     schedule();
     // Upstream uses a synthetic click on a short-lived Blob URL for save export.
     // Send only that exact class of download to Android's document picker.

@@ -183,3 +183,14 @@ html.pe .pe-action-content .pe-cost-row { display:flex; flex-wrap:wrap; justify-
 html.pe .pe-action-content .pe-effect-heading { text-align:center; margin:8px 0 4px; border-bottom:1px solid #8887; }
 html.pe .pe-action-content .pe-effect { margin:4px 0 8px; }
 html.pe #main .content .action .pe-build { display:block; width:100%; min-height:38px; margin:10px 0 0; white-space:normal; }
+
+/* Alpha 7: resource drawer and affordability strip. Keep native controls intact. */
+html.pe #resources .resource { position:relative; padding-right:23px; }
+html.pe #resources .resource > .pe-resource-toggle { position:absolute; top:0; right:0; width:23px; min-height:36px; border:0; background:transparent; color:inherit; font:inherit; font-size:1.2rem; cursor:pointer; }
+html.pe #resources .resource > .pe-resource-panel { display:block; flex:1 1 100%; width:100%; min-width:0; font-size:.72rem; border-top:1px solid #8886; margin-top:4px; padding:4px 1px; }
+html.pe #resources .resource > .pe-resource-panel[hidden] { display:none !important; }
+html.pe #resources .pe-resource-panel .pe-resource-line { display:flex; width:100%; justify-content:space-between; flex-wrap:wrap; gap:1px 5px; }
+html.pe #resources .pe-resource-panel strong { display:block; margin-top:5px; color:inherit; font-size:inherit; }
+html.pe #main .content .action > .pe-affordability { height:3px; margin:0; background:#8885; overflow:hidden; }
+html.pe #main .content .action > .pe-affordability[hidden] { display:none !important; }
+html.pe #main .content .action > .pe-affordability span { display:block; height:100%; background:currentColor; opacity:.8; }
