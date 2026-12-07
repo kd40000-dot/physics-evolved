@@ -110,7 +110,11 @@ replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = d
                 if (!res || !count) return;
                 const expected = peRow.classList.contains('crafted') ? format(res.amount) : format(res.amount)+' / '+format(res.max);
                 if (count.textContent !== expected) {
-                    count.textContent = expected;
+                    // Vue's VNode retains a reference to its original text node.
+                    // Replacing textContent detaches that node and freezes subsequent updates.
+                    if (count.childNodes.length === 1 && count.firstChild.nodeType === 3) {
+                        count.firstChild.nodeValue = expected;
+                    }
                     if (peRow.__vue__) peRow.__vue__.$forceUpdate();
                 }
             }
@@ -130,4 +134,9 @@ s = path.read_text()
 replace('class="button" @click="saveImport"', 'id="pe-native-import" class="button" @click="saveImport"')
 replace('class="button" @click="saveExport"', 'id="pe-native-export" class="button" @click="saveExport"')
 replace('class="button" @click="saveExportFile"', 'id="pe-native-export-file" class="button" @click="saveExportFile"')
+path.write_text(s)
+
+# Prevent the desktop tab animation from briefly showing old gameplay in a workspace.
+s = path.read_text()
+replace('id="mainTabs" v-model="s.civTabs" :animated="s.animated"', 'id="mainTabs" v-model="s.civTabs" :animated="false"')
 path.write_text(s)

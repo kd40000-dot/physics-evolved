@@ -81,6 +81,33 @@ try {
         return {before,after};
     });
     assert.ok(parseFloat(purchase.after)<parseFloat(purchase.before),'Paid action must lower displayed RNA synchronously');
+    // Vue must keep the original text node after an immediate purchase repaint.
+    await membrane.locator('.pe-action-panel').waitFor({state:'visible'});
+    const integrity=await page.evaluate(()=>{
+        const count=document.querySelector('#cntRNA');
+        const node=count.firstChild;
+        document.querySelector('#evolution-rna > a.button').click();
+        return node===count.firstChild && node.isConnected;
+    });
+    assert.ok(integrity,'Resource text node must remain attached to Vue');
+    // Unlock organelles, then observe passive RNA production without clicking.
+    await page.evaluate(()=>{
+        const tap=(id,n)=>{for(let i=0;i<n;i++)document.querySelector(id)?.click();};
+        tap('#evolution-rna > a.button',20);
+        tap('#evolution-dna > a.button',4);
+        tap('#evolution-rna > a.button',20);
+    });
+    const organelles=page.locator('#evolution-organelles');
+    await organelles.waitFor({state:'visible'});
+    await organelles.locator('a.button').first().click();
+    const passiveStart=await page.locator('#cntRNA').innerText();
+    await page.waitForFunction(old=>parseFloat(document.querySelector('#cntRNA').textContent)>parseFloat(old),passiveStart,{timeout:15000});
+    // Menu must not pause the native simulation. Spend RNA before opening it.
+    await page.locator('#evolution-membrane .pe-build').click();
+    await page.locator('#pe-menu').click();
+    const menuStart=await page.locator('#cntRNA').innerText();
+    await page.waitForFunction(old=>parseFloat(document.querySelector('#cntRNA').textContent)>parseFloat(old),menuStart,{timeout:15000});
+    await page.locator('#pe-menu').click();
     await page.locator('#pe-wide').click();
     assert.equal(await page.locator('.leftColumn').isVisible(),false);
     await page.locator('#pe-wide').click();
@@ -96,6 +123,7 @@ try {
     await page.locator('#settings').waitFor({state:'visible'});
     assert.equal(await page.locator('.leftColumn').isVisible(),false);
     assert.ok(await page.locator('#settings .theme').isVisible());
+    assert.equal(await action.isVisible(),false);
     assert.equal(await page.locator('#importExport').isVisible(),false);
     await page.locator('#pe-menu').click();
     await page.locator('[data-workspace=save]').click();
@@ -116,7 +144,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    assert.ok(await about.getByText('Physics Evolved 1.0-alpha8',{exact:true}).isVisible());
+    assert.ok(await about.getByText('Physics Evolved 1.0-alpha9',{exact:true}).isVisible());
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);
@@ -128,6 +156,7 @@ try {
     await page.locator('#pe-menu').click();
     await page.locator('[data-workspace=reset]').click();
     await page.locator('#settings .reset').waitFor({state:'visible'});
+    assert.equal(await action.isVisible(),false);
     assert.equal(await page.locator('#importExport').isVisible(),false);
     assert.equal(await page.evaluate(()=>window.peHandleBack()),true);
     assert.ok(await page.locator('#pe-menu-pane').isVisible());

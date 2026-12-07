@@ -5,7 +5,11 @@
     root.classList.add('pe');
     let physics = false, expanded = true, wide = false;
     let lastNative = null;
-    let screen = 'game', returnTab = null, returnWide = false, returnPhysics = false;
+    let screen = 'game', returnTab = null, returnWide = false, returnPhysics = false, returnScroll = 0;
+    const openActions = new Set(), openResources = new Set();
+    let pendingScroll = null;
+    const workspaceScreens = new Set(['options','save','about','reset']);
+    const rightPane = () => document.getElementById('mainColumn');
     const setWide = next => {
         wide = next;
         root.dataset.wide = String(next);
@@ -49,15 +53,16 @@
     function openMenu() {
         if(screen==='game') {
             returnTab=nativeTabs().find(t=>t.li.classList.contains('is-active'))?.index ?? 0;
-            returnWide=wide; returnPhysics=physics;
+            returnWide=wide; returnPhysics=physics; returnScroll=rightPane()?.scrollTop||0;
         }
         setPhysics(false); setWide(false); setScreen('menu');
     }
     function openWorkspace(next) {
         const tab=settingsTab();
         if(!tab) return;
-        setPhysics(false); tab.anchor.click(); setWide(true); setScreen(next);
-        if(next==='about'){const about=document.getElementById('pe-about');if(about)about.open=true;}
+        // Mask outgoing tabs before changing native selection or width.
+        setPhysics(false); setScreen(next); setWide(true); tab.anchor.click();
+        schedule();
     }
     function back() {
         if(screen==='game') return false;
@@ -65,11 +70,12 @@
         const t=nativeTabs().find(t=>t.index===returnTab && t.visible) || nativeTabs().find(t=>t.visible&&t.index!==7);
         if(t) t.anchor.click();
         setPhysics(returnPhysics && Boolean(document.querySelector('#pe-physics [data-investigation]:not([hidden])')));
-        setWide(returnWide); setScreen('game');
+        setWide(returnWide); setScreen('game'); pendingScroll={top:returnScroll,tab:t?.index}; schedule();
         return true;
     }
     window.peHandleBack=back;
     function selectNative(t, useWide=false) {
+        openActions.clear(); pendingScroll=null;
         if(screen!=='game'){setWide(false);setScreen('game');}
         setPhysics(false);
         t.anchor.click();
@@ -82,7 +88,7 @@
         const tabs = nativeTabs();
         const active = tabs.find(t=>t.li.classList.contains('is-active'));
         // An upstream unlock, keyboard shortcut or tab change still controls progression.
-        if (active && lastNative !== null && active.index !== lastNative && physics) setPhysics(false);
+        if (active && lastNative !== null && active.index !== lastNative && physics && screen==='game') setPhysics(false);
         if (active) lastNative = active.index;
         if(screen==='game' && active?.index===7){returnTab=tabs.find(t=>t.visible&&t.index!==7)?.index??0;returnWide=wide;returnPhysics=false;setWide(true);setScreen('options');}
         const list = document.getElementById('pe-section-list');
@@ -91,7 +97,7 @@
         const shown = tabs.filter(t=>t.visible && t.index!==7);
         const hasResearch = Boolean(document.querySelector('#pe-physics [data-investigation]:not([hidden])'));
         if (!hasResearch && physics) setPhysics(false);
-        const items = shown.map(t=>({key:'native-'+t.index,label:label(t),active:screen==='game'&&!physics&&t===active,run:()=>selectNative(t)}));
+        const items = shown.map(t=>({key:'native-'+t.index,label:label(t),active:screen==='game'&&!physics&&t===active,run:()=>{const current=nativeTabs().find(x=>x.index===t.index&&x.visible);if(current)selectNative(current);}}));
         if (hasResearch) items.push({key:'physics',label:'Research',active:physics,run:()=>{if(screen!=='game'){setWide(false);setScreen('game');}setPhysics(true);schedule();}});
         const signature = JSON.stringify(items.map(({key,label,active})=>[key,label,active]));
         if (list.dataset.signature !== signature) {
@@ -197,25 +203,50 @@
             if(!action.peAction.old) {
                 const build=document.createElement('button'); build.type='button'; build.className='button is-dark pe-build';
                 build.textContent=action.peAction.label;
-                build.addEventListener('click',()=>{action.peAction.run();});
+                build.addEventListener('click',()=>executeAction(action));
                 panel.append(build);
                 anchor.addEventListener('click',e=>{
                     e.preventDefault(); e.stopImmediatePropagation();
-                    if(panel.hidden) action.peAction.run();
+                    if(panel.hidden) executeAction(action);
                     else closePanel(action);
                 },true);
             }
             b.addEventListener('click',()=> {
                 if(!panel.hidden){closePanel(action);return;}
-                panel.hidden=false; b.textContent='⌄'; b.setAttribute('aria-expanded','true');
-                action.classList.add('pe-open');
-                refreshPanel(action);
+                openPanel(action);
             });
             const progress=document.createElement('div'); progress.className='pe-affordability'; progress.hidden=true; progress.setAttribute('aria-hidden','true');
             const fill=document.createElement('span'); progress.append(fill);
             action.append(b,panel,progress);
+            if(openActions.has(action.id)) openPanel(action);
             refreshProgress(action);
         }
+        if(pendingScroll && screen==='game' && nativeTabs().some(t=>t.li.classList.contains('is-active')&&t.index===pendingScroll.tab)){
+            const saved=pendingScroll; pendingScroll=null;
+            right.scrollTop=saved.top;
+            if(saved.anchor){
+                const replacement=document.getElementById(saved.anchor);
+                if(replacement&&replacement.getClientRects().length){
+                    right.scrollTop+=replacement.getBoundingClientRect().top-saved.y;
+                }
+            }
+        }
+    }
+    function executeAction(action) {
+        const pane=rightPane();
+        const active=nativeTabs().find(t=>t.li.classList.contains('is-active'));
+        // Remember the viewport-relative action position across engine redraws.
+        if(pane&&active) pendingScroll={top:pane.scrollTop,tab:active.index,anchor:action.id,y:action.getBoundingClientRect().top};
+        action.peAction.run();
+        schedule();
+    }
+    function openPanel(action) {
+        const panel=action.querySelector(':scope > .pe-action-panel');
+        const b=action.querySelector(':scope > .pe-details');
+        if(!panel||!b)return;
+        openActions.add(action.id);
+        panel.hidden=false; b.textContent='⌄'; b.setAttribute('aria-expanded','true');
+        action.classList.add('pe-open'); refreshPanel(action);
     }
     function installMenu(right) {
         if(!document.getElementById('pe-menu-pane')) {
@@ -235,6 +266,8 @@
         }
         const settings=document.getElementById('settings');
         if(!settings) return;
+        if(screen==='about'){const about=document.getElementById('pe-about');if(about&&!about.dataset.peOpened){about.open=true;about.dataset.peOpened='true';}}
+        else {const about=document.getElementById('pe-about');if(about)delete about.dataset.peOpened;}
         for(const child of settings.children) {
             const kind=child.id==='pe-about'?'about':child.classList.contains('reset')?'reset':
                 child.classList.contains('importExport')&&child.querySelector('#importExport')?'save':'options';
@@ -274,6 +307,7 @@
         const panel=action.querySelector(':scope > .pe-action-panel');
         const b=action.querySelector(':scope > .pe-details');
         if(!panel||!b) return;
+        openActions.delete(action.id);
         panel.hidden=true; b.textContent='›'; b.setAttribute('aria-expanded','false');
         action.classList.remove('pe-open');
     }
@@ -281,7 +315,11 @@
         if(!action.isConnected||!action.peAction) return;
         const panel=action.querySelector(':scope > .pe-action-panel');
         if(panel && !panel.hidden && action.getClientRects().length) {
-            action.peAction.render(panel.querySelector('.pe-action-content'));
+            const content=panel.querySelector('.pe-action-content');
+            // Render off-DOM first; avoid replacing identical live detail content.
+            const next=document.createElement('div');
+            action.peAction.render(next);
+            if(content.innerHTML!==next.innerHTML) content.replaceChildren(...next.childNodes);
         }
     }
     function refreshProgress(action) {
@@ -332,21 +370,27 @@
             b.textContent='›'; b.setAttribute('aria-label','Resource details'); b.setAttribute('aria-expanded','false');
             const panel=document.createElement('div'); panel.className='pe-resource-panel'; panel.hidden=true;
             b.addEventListener('click',()=>{
-                panel.hidden=!panel.hidden; b.textContent=panel.hidden?'›':'⌄';
+                panel.hidden=!panel.hidden;
+                if(panel.hidden)openResources.delete(row.id);else openResources.add(row.id);
+                b.textContent=panel.hidden?'›':'⌄';
                 b.setAttribute('aria-expanded',String(!panel.hidden)); renderResource(row);
             });
             row.append(b,panel);
+            if(openResources.has(row.id)){panel.hidden=false;b.textContent='⌄';b.setAttribute('aria-expanded','true');renderResource(row);}
         }
     }
     function refreshVisible() {
         document.querySelectorAll('#mainColumn .action.pe-open').forEach(refreshPanel);
         document.querySelectorAll('#mainColumn .action[id]').forEach(refreshProgress);
-        document.querySelectorAll('#resources > .resource').forEach(renderResource);
+        document.querySelectorAll('#resources > .resource').forEach(row=>{
+            if(row.peResource&&row.getClientRects().length){row.peResource.sync();renderResource(row);}
+        });
     }
     // A user action repaints its state immediately; background progress follows
     // the simulation without running additional simulation ticks.
     document.addEventListener('pe-action-complete',()=>{refreshVisible();schedule();});
     setInterval(refreshVisible,500);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshVisible();schedule();}});
     let pending=false;
     function schedule(){
         if(pending) return;

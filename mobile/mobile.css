@@ -219,3 +219,14 @@ html.pe #settings .keyMap .control { width:35%; min-width:0; }
 html.pe #settings [data-pe-workspace=save] .button { display:block; width:100%; min-height:42px; margin:7px 0; white-space:normal; }
 html.pe #settings [data-pe-workspace=save] textarea { min-height:160px; resize:vertical; overflow-wrap:anywhere; }
 html.pe #settings .pe-save-status { font-size:.8rem; margin:5px 0; }
+
+/* Alpha 9: mutually exclusive workspace visibility and transient touch feedback. */
+html.pe:is([data-pe-screen=options],[data-pe-screen=save],[data-pe-screen=about],[data-pe-screen=reset]) #mainTabs > .tab-content > .tab-item:not(#settings) { display:none !important; }
+html.pe[data-pe-screen=game] #settings { display:none !important; }
+html.pe:is([data-pe-screen=options],[data-pe-screen=save],[data-pe-screen=about],[data-pe-screen=reset]) #mainColumn > .content,
+html.pe:is([data-pe-screen=options],[data-pe-screen=save],[data-pe-screen=about],[data-pe-screen=reset]) #mainTabs,
+html.pe:is([data-pe-screen=options],[data-pe-screen=save],[data-pe-screen=about],[data-pe-screen=reset]) #mainTabs > .tab-content { min-width:0; width:100%; margin:0; padding:0; }
+html.pe:is([data-pe-screen=options],[data-pe-screen=save],[data-pe-screen=about],[data-pe-screen=reset]) #settings { position:static !important; width:100% !important; height:auto !important; min-height:0; max-height:none !important; overflow:visible !important; margin:0 !important; }
+html.pe button, html.pe a, html.pe .resource { -webkit-tap-highlight-color:transparent; }
+html.pe .action > a.button:focus:not(:focus-visible), html.pe .action > button:focus:not(:focus-visible), html.pe .pe-resource-toggle:focus:not(:focus-visible) { outline:none; box-shadow:none; }
+html.pe #mainColumn, html.pe #resources { overflow-anchor:none; }
