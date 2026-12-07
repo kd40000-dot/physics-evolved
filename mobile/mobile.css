@@ -419,8 +419,15 @@ html.pe #main .content .action.pe-card-action > .pe-ready-time {
     font-size:.65rem; visibility:hidden;
 }
 html.pe #main .content .action.pe-card-action.pe-has-timer > .pe-ready-time { visibility:visible; }
-/* Reserve a 22px title band when the 14px timer is visible. The 44px header stays fixed. */
-html.pe #main .content .action.pe-card-action.pe-has-timer > a.button { padding-bottom:22px; }
+/* Split the fixed 44px header into a 28px title band and a 14px timer.
+   Center the flex content in the header, then move it 8px into the title band.
+   Do not rely on padding to move flex items (desktop button rules can override it). */
+html.pe #main .content .action.pe-card-action.pe-has-timer:not(:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"]))) > a.button {
+    padding-block:0 !important;
+}
+html.pe #main .content .action.pe-card-action.pe-has-timer:not(:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"]))) > a.button > :is(.aTitle,.count) {
+    transform:translateY(-8px);
+}
 html.pe #main .content .action.pe-card-action:has(> .special:not([style*="display: none"])) > a.button { padding-left:26px; }
 html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) {
     --pe-header-height:78px;

@@ -151,7 +151,9 @@ try {
             el.classList.add('pe-has-timer');
             const r=timer.getBoundingClientRect(), h=el.querySelector('a.button').getBoundingClientRect();
             const title=el.querySelector('.aTitle').getBoundingClientRect();
-            return {before,after:el.getBoundingClientRect().height,top:r.top,bottom:r.bottom,headerBottom:h.bottom,titleBottom:title.bottom,visibility:getComputedStyle(timer).visibility};
+            const count=el.querySelector('a.button .count');
+            const countBottom=count&&count.getClientRects().length?count.getBoundingClientRect().bottom:title.bottom;
+            return {before,after:el.getBoundingClientRect().height,top:r.top,bottom:r.bottom,headerBottom:h.bottom,titleBottom:Math.max(title.bottom,countBottom),visibility:getComputedStyle(timer).visibility,titleTransform:getComputedStyle(el.querySelector('.aTitle')).transform,buttonPadding:getComputedStyle(el.querySelector('a.button')).padding};
         } finally {timer.textContent=original;el.classList.toggle('pe-has-timer',hadTimer);}
     });
     assert.equal(timerGeometry.visibility,'visible');
