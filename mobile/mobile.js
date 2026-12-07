@@ -5,6 +5,7 @@
     root.classList.add('pe');
     let physics = false, expanded = true, wide = false;
     let lastNative = null;
+    let screen = 'game', returnTab = null, returnWide = false, returnPhysics = false;
     const setWide = next => {
         wide = next;
         root.dataset.wide = String(next);
@@ -28,7 +29,48 @@
         const pane = document.querySelector('#pe-physics');
         if (pane) pane.hidden = !next;
     }
+    const settingsTab = () => nativeTabs().find(t=>t.index===7);
+    function scrollRight() {
+        const right=document.getElementById('mainColumn');
+        if(right) right.scrollTop=0;
+    }
+    function setScreen(next) {
+        screen=next; root.dataset.peScreen=next;
+        const pane=document.getElementById('pe-menu-pane');
+        if(pane) pane.hidden=next!=='menu';
+        const menu=document.getElementById('pe-menu');
+        if(menu) menu.textContent=next==='game'?'Menu':'Back';
+        const full=document.getElementById('pe-wide');
+        if(full) full.hidden=next!=='game';
+        const title=document.querySelector('#pe-title strong');
+        if(title) title.textContent=({options:'Settings',save:'Save management',about:'About',reset:'Reset game'})[next]||'Physics Evolved';
+        scrollRight(); schedule();
+    }
+    function openMenu() {
+        if(screen==='game') {
+            returnTab=nativeTabs().find(t=>t.li.classList.contains('is-active'))?.index ?? 0;
+            returnWide=wide; returnPhysics=physics;
+        }
+        setPhysics(false); setWide(false); setScreen('menu');
+    }
+    function openWorkspace(next) {
+        const tab=settingsTab();
+        if(!tab) return;
+        setPhysics(false); tab.anchor.click(); setWide(true); setScreen(next);
+        if(next==='about'){const about=document.getElementById('pe-about');if(about)about.open=true;}
+    }
+    function back() {
+        if(screen==='game') return false;
+        if(screen!=='menu'){openMenu();return true;}
+        const t=nativeTabs().find(t=>t.index===returnTab && t.visible) || nativeTabs().find(t=>t.visible&&t.index!==7);
+        if(t) t.anchor.click();
+        setPhysics(returnPhysics && Boolean(document.querySelector('#pe-physics [data-investigation]:not([hidden])')));
+        setWide(returnWide); setScreen('game');
+        return true;
+    }
+    window.peHandleBack=back;
     function selectNative(t, useWide=false) {
+        if(screen!=='game'){setWide(false);setScreen('game');}
         setPhysics(false);
         t.anchor.click();
         if (useWide) setWide(true);
@@ -42,14 +84,15 @@
         // An upstream unlock, keyboard shortcut or tab change still controls progression.
         if (active && lastNative !== null && active.index !== lastNative && physics) setPhysics(false);
         if (active) lastNative = active.index;
+        if(screen==='game' && active?.index===7){returnTab=tabs.find(t=>t.visible&&t.index!==7)?.index??0;returnWide=wide;returnPhysics=false;setWide(true);setScreen('options');}
         const list = document.getElementById('pe-section-list');
         const toggle = document.getElementById('pe-section-toggle');
         if (!list || !toggle) return;
-        const shown = tabs.filter(t=>t.visible);
+        const shown = tabs.filter(t=>t.visible && t.index!==7);
         const hasResearch = Boolean(document.querySelector('#pe-physics [data-investigation]:not([hidden])'));
         if (!hasResearch && physics) setPhysics(false);
-        const items = shown.map(t=>({key:'native-'+t.index,label:label(t),active:!physics&&t===active,run:()=>selectNative(t)}));
-        if (hasResearch) items.push({key:'physics',label:'Research',active:physics,run:()=>{setPhysics(true);schedule();}});
+        const items = shown.map(t=>({key:'native-'+t.index,label:label(t),active:screen==='game'&&!physics&&t===active,run:()=>selectNative(t)}));
+        if (hasResearch) items.push({key:'physics',label:'Research',active:physics,run:()=>{if(screen!=='game'){setWide(false);setScreen('game');}setPhysics(true);schedule();}});
         const signature = JSON.stringify(items.map(({key,label,active})=>[key,label,active]));
         if (list.dataset.signature !== signature) {
             list.dataset.signature = signature;
@@ -60,7 +103,7 @@
                 b.addEventListener('click',item.run); return b;
             }));
         }
-        const title=(physics?'Research':active?label(active):'Sections')+(expanded?' ▾':' ▸');
+        const title=(screen!=='game'?'Menu':physics?'Research':active?label(active):'Sections')+(expanded?' ▾':' ▸');
         if (toggle.textContent!==title) toggle.textContent=title;
     }
     function installAbout() {
@@ -101,6 +144,7 @@
         if (promo) about.querySelector('.pe-about-body').append(promo);
     }
     function install() {
+        root.classList.add('pe');
         installAbout();
         const main = document.querySelector('#main');
         const right = document.querySelector('#mainColumn');
@@ -113,10 +157,7 @@
             full.textContent='Full width'; full.setAttribute('aria-pressed','false');
             full.addEventListener('click',()=>setWide(!wide));
             const menu = document.createElement('button'); menu.type='button'; menu.id='pe-menu'; menu.textContent='Menu';
-            menu.addEventListener('click',()=>{
-                const t=nativeTabs().find(t=>t.anchor.textContent.trim()==='Settings') || nativeTabs().find(t=>t.index===7);
-                if(t) selectNative(t,true);
-            });
+            menu.addEventListener('click',()=>{if(!back())openMenu();});
             bar.append(title,full,menu);
             document.body.prepend(bar);
         }
@@ -135,6 +176,7 @@
             const pane=document.createElement('section'); pane.id='pe-physics'; pane.setAttribute('aria-label','Physics research'); pane.hidden=!physics;
             right.append(pane);
         }
+        installMenu(right);
         const queue=document.querySelector('#sideQueue');
         if(queue && queue.parentNode!==main) main.append(queue);
         if(queue) for(const id of ['buildQueue','msgQueue']) {
@@ -173,6 +215,60 @@
             const fill=document.createElement('span'); progress.append(fill);
             action.append(b,panel,progress);
             refreshProgress(action);
+        }
+    }
+    function installMenu(right) {
+        if(!document.getElementById('pe-menu-pane')) {
+            const pane=document.createElement('section'); pane.id='pe-menu-pane'; pane.hidden=screen!=='menu';
+            pane.setAttribute('aria-label','Main menu');
+            for(const [key,name,detail] of [
+                ['options','Settings','Appearance, game options and controls'],
+                ['save','Save management','Import, export and restore'],
+                ['about','About','Version, attribution and licenses'],
+                ['reset','Reset game','Reset options and warnings']]) {
+                const b=document.createElement('button'); b.type='button'; b.dataset.workspace=key;
+                const title=document.createElement('strong'); title.textContent=name;
+                const hint=document.createElement('span'); hint.textContent=detail;
+                b.append(title,hint); b.addEventListener('click',()=>openWorkspace(key)); pane.append(b);
+            }
+            right.append(pane);
+        }
+        const settings=document.getElementById('settings');
+        if(!settings) return;
+        for(const child of settings.children) {
+            const kind=child.id==='pe-about'?'about':child.classList.contains('reset')?'reset':
+                child.classList.contains('importExport')&&child.querySelector('#importExport')?'save':'options';
+            if(child.dataset.peWorkspace!==kind) child.dataset.peWorkspace=kind;
+        }
+        const saves=settings.querySelector('[data-pe-workspace="save"]');
+        if(saves && !saves.querySelector('#pe-import-file')) {
+            const input=document.createElement('input'); input.type='file'; input.id='pe-import-file';
+            input.accept='.txt,text/plain'; input.hidden=true;
+            const button=document.createElement('button'); button.type='button'; button.className='button pe-file-load';
+            button.textContent='Load save from file';
+            const status=document.createElement('p'); status.className='pe-save-status'; status.setAttribute('role','status');
+            button.addEventListener('click',()=>input.click());
+            input.addEventListener('change',async()=>{
+                const file=input.files?.[0]; if(!file)return;
+                try {
+                    if(file.size>16000000) throw new Error('Save file is too large.');
+                    const text=await file.text();
+                    const field=document.getElementById('importExport');
+                    if(!field)throw new Error('Save field unavailable.');
+                    field.value=text.trim(); field.dispatchEvent(new Event('input',{bubbles:true}));
+                    status.textContent='File loaded. Select Import to apply it.';
+                } catch(e){status.textContent=e.message||'Unable to read save file.';}
+                finally {input.value='';}
+            });
+            saves.prepend(button,input,status);
+            // Keep the native import function; require confirmation before it can replace the save.
+            const nativeImport=[...saves.querySelectorAll('button')].find(b=>b!==button && b.textContent.trim().toLowerCase()==='import') ||
+                [...saves.querySelectorAll('button')].filter(b=>b!==button)[0];
+            if(nativeImport) nativeImport.addEventListener('click',e=>{
+                const field=document.getElementById('importExport');
+                if(!field?.value.trim()){e.preventDefault();e.stopImmediatePropagation();status.textContent='Enter or load a save first.';return;}
+                if(!window.confirm('Replace your current game with this save?')){e.preventDefault();e.stopImmediatePropagation();}
+            },true);
         }
     }
     function closePanel(action) {

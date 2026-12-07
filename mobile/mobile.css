@@ -194,3 +194,28 @@ html.pe #resources .pe-resource-panel strong { display:block; margin-top:5px; co
 html.pe #main .content .action > .pe-affordability { height:3px; margin:0; background:#8885; overflow:hidden; }
 html.pe #main .content .action > .pe-affordability[hidden] { display:none !important; }
 html.pe #main .content .action > .pe-affordability span { display:block; height:100%; background:currentColor; opacity:.8; }
+
+/* Alpha 8: contextual menu and separate settings workspaces, preserving Vue. */
+html.pe #pe-menu-pane[hidden], html.pe #pe-title button[hidden] { display:none !important; }
+html.pe[data-pe-screen=menu] #mainColumn > .content,
+html.pe[data-pe-screen=menu] #pe-physics { display:none !important; }
+html.pe #pe-menu-pane { display:flex; flex-direction:column; gap:7px; padding:3px 0; }
+html.pe #pe-menu-pane button { text-align:left; color:inherit; font:inherit; background:#8882; border:1px solid #8886; border-radius:2px; min-height:53px; padding:8px; cursor:pointer; }
+html.pe #pe-menu-pane button strong { display:block; font-size:.86rem; color:inherit; }
+html.pe #pe-menu-pane button span { display:block; font-size:.69rem; opacity:.8; margin-top:3px; }
+html.pe[data-pe-screen=options] #settings > :not([data-pe-workspace=options]),
+html.pe[data-pe-screen=save] #settings > :not([data-pe-workspace=save]),
+html.pe[data-pe-screen=about] #settings > :not([data-pe-workspace=about]),
+html.pe[data-pe-screen=reset] #settings > :not([data-pe-workspace=reset]) { display:none !important; }
+html.pe #mainColumn #settings { padding:4px 3px; }
+html.pe #mainColumn #settings .theme,
+html.pe #mainColumn #settings .localization,
+html.pe #mainColumn #settings .queue { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:7px 8px; padding:6px 0; border-bottom:1px solid #8886; margin-bottom:8px; }
+html.pe #settings .dropdown { min-width:0; max-width:100%; }
+html.pe #settings .dropdown .button { min-height:36px; height:auto; white-space:normal; max-width:100%; }
+html.pe #settings .setting { margin:0; padding:8px 0; border-bottom:1px solid #8884; display:flex; min-height:37px; width:100%; }
+html.pe #settings .keyMap { display:flex; align-items:center; justify-content:space-between; gap:5px; padding:3px 0; }
+html.pe #settings .keyMap .control { width:35%; min-width:0; }
+html.pe #settings [data-pe-workspace=save] .button { display:block; width:100%; min-height:42px; margin:7px 0; white-space:normal; }
+html.pe #settings [data-pe-workspace=save] textarea { min-height:160px; resize:vertical; overflow-wrap:anywhere; }
+html.pe #settings .pe-save-status { font-size:.8rem; margin:5px 0; }

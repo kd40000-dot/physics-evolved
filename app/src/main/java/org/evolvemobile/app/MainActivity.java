@@ -101,7 +101,10 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(state); web.saveState(state);
     }
     @Override public void onBackPressed() {
-        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+        web.evaluateJavascript("typeof window.peHandleBack === 'function' && window.peHandleBack()", result -> {
+            if ("true".equals(result)) return;
+            if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+        });
     }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }

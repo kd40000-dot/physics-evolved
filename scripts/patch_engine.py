@@ -118,3 +118,9 @@ replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = d
     }
     breakdownPopover(`cnt${name}`,name,'c');''')
 path.write_text(s)
+
+# Theme changes must retain the mobile layout class.
+path = Path(sys.argv[1]) / 'src/index.js'
+s = path.read_text()
+replace("                $('html').addClass(global.settings.font);", "                $('html').addClass(global.settings.font);\n                $('html').addClass('pe');")
+path.write_text(s)
