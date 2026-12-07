@@ -144,7 +144,15 @@ try {
         const read=()=>{
             const temp=document.createElement('div');el.peAction.render(temp);
             const value=temp.querySelector('.pe-cost-row[data-pe-resource="RNA"] > [data-pe-cost-state]');
-            return {state:value.dataset.peCostState,warning:value.classList.contains('has-text-warning'),danger:value.classList.contains('has-text-danger'),storage:el.peAction.storageBlocked(),text:value.textContent};
+            document.dispatchEvent(new Event('pe-action-complete'));
+            const header=el.querySelector(':scope > a.button');
+            const title=header.querySelector('.aTitle');
+            const probe=document.createElement('span');probe.className='has-text-danger';el.append(probe);
+            const themeRed=getComputedStyle(probe).color;
+            const headerRed=getComputedStyle(title).color===themeRed;
+            probe.remove();
+            return {state:value.dataset.peCostState,warning:value.classList.contains('has-text-warning'),danger:value.classList.contains('has-text-danger'),storage:el.peAction.storageBlocked(),text:value.textContent,headerRed,headerState:el.dataset.peAffordability,hasTimer:el.classList.contains('pe-has-timer'),timer:el.peAction.timer(),progress:el.peAction.progress()};
+
         };
         try {
             res.amount=required;res.max=required;const met=read();
@@ -152,7 +160,7 @@ try {
             res.max=required-1;const storage=read();
             res.max=-1;const uncapped=read();
             return {met,waiting,storage,uncapped};
-        } finally {res.amount=original.amount;res.max=original.max;}
+        } finally {res.amount=original.amount;res.max=original.max;document.dispatchEvent(new Event('pe-action-complete'));}
     });
     assert.equal(costStates.met.state,'met');
     assert.equal(costStates.waiting.state,'waiting');
@@ -161,6 +169,14 @@ try {
     assert.equal(costStates.storage.state,'storage');
     assert.equal(costStates.storage.danger,true);
     assert.equal(costStates.storage.storage,true);
+    assert.equal(costStates.storage.headerState,'storage');
+    assert.equal(costStates.storage.headerRed,true);
+    assert.equal(costStates.storage.timer,'');
+    assert.equal(costStates.storage.hasTimer,false);
+    assert.equal(costStates.storage.progress,null);
+    assert.equal(costStates.waiting.headerRed,false);
+    assert.equal(costStates.uncapped.headerRed,false);
+    assert.equal(costStates.met.headerRed,false);
     assert.equal(costStates.uncapped.state,'waiting');
     assert.equal(costStates.uncapped.storage,false);
     assert.ok(!costStates.storage.text.includes('*'));
@@ -298,7 +314,7 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.4',{exact:true}).waitFor({state:'visible'});
+    await about.getByText('Physics Evolved 1.0-alpha12.5',{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);

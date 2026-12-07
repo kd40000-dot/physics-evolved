@@ -486,6 +486,14 @@
         const storage=Boolean(action.peAction.storageBlocked?.());
         const affordable=action.peAction.affordable?.() ?? true;
         action.dataset.peAffordability=affordable?'met':storage?'storage':'waiting';
+        const header=action.querySelector(':scope > a.button');
+        if(header){
+            // Apply the active theme's danger color only to storage-blocked
+            // action headers, including the inline building count.
+            header.classList.toggle('has-text-danger',!affordable&&storage);
+            if(!affordable&&storage)header.setAttribute('aria-description','Insufficient storage capacity');
+            else header.removeAttribute('aria-description');
+        }
         const build=action.querySelector('.pe-build');
         if(build&&build.disabled===affordable)build.disabled=!affordable;
         const ratio=action.peAction.progress();
@@ -497,8 +505,8 @@
         if(timer && !timer.hidden){
             const value=action.peAction.timer();
             if(timer.textContent!==value) timer.textContent=value;
-            timer.classList.toggle('has-text-danger',storage);
-            timer.classList.toggle('has-text-advanced',!storage);
+            timer.classList.remove('has-text-danger');
+            timer.classList.add('has-text-advanced');
             action.classList.toggle('pe-has-timer',Boolean(value));
         }
     }

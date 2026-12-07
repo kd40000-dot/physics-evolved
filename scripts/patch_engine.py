@@ -43,7 +43,7 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
             timer: () => {
                 const raw = ['genes','blood'].includes(action);
                 if (old || !c_action.cost || checkAffordable(c_action,false,raw)) return '';
-                if (peStorageBlocked(c_action,raw)) return 'Requires more storage';
+                if (peStorageBlocked(c_action,raw)) return '';
                 if (!checkAffordable(c_action,true,raw)) return '';
                 const estimate = timeCheck(c_action,false,true).t;
                 return Number.isFinite(estimate) && estimate > 0 ? loc('action_ready',[timeFormat(estimate)]) : '';
