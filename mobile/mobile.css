@@ -710,6 +710,6 @@ html.pe .pe-status-toggle { display:flex; align-items:center; justify-content:ce
    No asterisks; keep the label and ordinary details readable. */
 html.pe #main .content .action.pe-card-action:is(.cna,.cnam) { border-color:#8886; }
 html.pe #main .content .action.pe-card-action[data-pe-affordability="waiting"] > a.button .aTitle { opacity:.78; }
-html.pe #main .content .action.pe-card-action[data-pe-affordability="storage"] > a.button :is(.aTitle,.count) { opacity:1; color:inherit; }
+html.pe #main .content .action.pe-card-action[data-pe-affordability="storage"] > a.button :is(.aTitle,.count) { opacity:1; color:var(--pe-danger-color) !important; }
 html.pe #main .content .action .pe-build:disabled { opacity:.5; cursor:default; }
 

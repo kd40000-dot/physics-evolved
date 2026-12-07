@@ -170,7 +170,7 @@ try {
     assert.equal(costStates.storage.danger,true);
     assert.equal(costStates.storage.storage,true);
     assert.equal(costStates.storage.headerState,'storage');
-    assert.equal(costStates.storage.headerRed,true);
+    assert.equal(costStates.storage.headerRed,true,JSON.stringify(costStates));
     assert.equal(costStates.storage.timer,'');
     assert.equal(costStates.storage.hasTimer,false);
     assert.equal(costStates.storage.progress,null);

@@ -479,6 +479,19 @@
             if(content.innerHTML!==next.innerHTML) content.replaceChildren(...next.childNodes);
         }
     }
+    let dangerThemeKey=null;
+    function syncDangerColor(){
+        const key=root.className;
+        if(dangerThemeKey===key)return;
+        // Resolve the native semantic color outside the button's competing
+        // affordability styles; recalculate whenever the theme changes.
+        const probe=document.createElement('span');
+        probe.className='has-text-danger';probe.hidden=true;
+        document.body.append(probe);
+        root.style.setProperty('--pe-danger-color',getComputedStyle(probe).color);
+        probe.remove();
+        dangerThemeKey=key;
+    }
     function refreshProgress(action) {
         const meter=action.querySelector(':scope > .pe-affordability');
         if(!meter || !action.peAction || !action.getClientRects().length) return;
@@ -488,9 +501,7 @@
         action.dataset.peAffordability=affordable?'met':storage?'storage':'waiting';
         const header=action.querySelector(':scope > a.button');
         if(header){
-            // Apply the active theme's danger color only to storage-blocked
-            // action headers, including the inline building count.
-            header.classList.toggle('has-text-danger',!affordable&&storage);
+            if(!affordable&&storage)syncDangerColor();
             if(!affordable&&storage)header.setAttribute('aria-description','Insufficient storage capacity');
             else header.removeAttribute('aria-description');
         }

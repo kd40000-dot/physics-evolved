@@ -105,3 +105,6 @@
 - User requested replacing the visible "Requires more storage" line with a theme-danger red building title. Apply to all resource-cost actions, including technologies and inline counts; ordinary waiting titles stay muted and retain valid timers. Remove storage warning timer text and progress, keep fixed header geometry, detail arrows and cost colors. Accessible header description identifies storage reason without extra visible text.
 - Extend real RNA affordability regression to check actual computed theme danger color, restoration when capacity increases, and absence of timer/progress on storage-blocked actions. Preserve Alpha 12.4 workforce layout and all mechanics.
 - Alpha 12.4 CI succeeded 47907387329; versionCode 17 for upgrade.
+
+### Alpha 12.5 correction
+- CI 47910134213 failed at smoke.mjs:173: computed storage-blocked title color did not match theme danger. Existing mobile and upstream affordability selectors override inherited button color. Resolve theme danger from a native semantic span on theme change and apply explicitly to storage-blocked title/count via CSS variable. Retain the actual computed-color assertion, timer and progress assertions and restoration tests. Same version since prior build failed.
