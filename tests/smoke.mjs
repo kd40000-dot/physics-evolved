@@ -1,5 +1,9 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+// Use the Android build version as the independent source of truth.
+const buildVersion=readFileSync(new URL('../app/build.gradle',import.meta.url),'utf8').match(/versionName\s+'([^']+)'/)?.[1];
+assert.ok(buildVersion,'Android build version must be defined');
 const browser=await chromium.launch({headless:true});
 try {
   for (const width of [360,412,768]) {
@@ -367,7 +371,8 @@ try {
     await page.locator('[data-workspace=about]').click();
     const about=page.locator('#pe-about');
     await about.waitFor({state:'visible'});
-    await about.getByText('Physics Evolved 1.0-alpha12.10',{exact:true}).waitFor({state:'visible'});
+    assert.equal(await page.locator('meta[name="pe-version"]').getAttribute('content'),buildVersion,'Bundled version must match Android build metadata');
+    await about.getByText('Physics Evolved '+buildVersion,{exact:true}).waitFor({state:'visible'});
     assert.ok(await about.getByText('Evolve Idle engine: v1.4.10',{exact:true}).isVisible());
     assert.ok(await about.getByRole('link',{name:'Open source licenses'}).isVisible());
     assert.equal(await page.locator('#topBar .version').isVisible(),false);
