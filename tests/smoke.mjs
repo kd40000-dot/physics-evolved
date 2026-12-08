@@ -500,11 +500,12 @@ try {
             city.append(district);
             district.peDistrict={target:district.querySelector('h3'),render:panel=>{panel.textContent='Native district description';}};
             for(const node of district.querySelectorAll('.action')){
-                node.peAction={label:'Build',hasCost:true,old:false,operating:()=>node.id==='pe-powered',affordable:()=>node.id!=='pe-waiting',storageBlocked:()=>false,progress:()=>node.id==='pe-waiting'?.5:1,timer:()=>'',render:target=>{target.textContent='Native effects';},run:()=>{}};
+                node.peAction={label:'Build',hasCost:true,old:false,operating:()=>node.id==='pe-powered'&&node.dataset.inactive!=='yes',affordable:()=>node.id!=='pe-waiting',storageBlocked:()=>false,progress:()=>node.id==='pe-waiting'?.5:1,timer:()=>'',render:target=>{target.textContent='Native effects';},run:()=>{}};
             }
             const powered=district.querySelector('#pe-powered');
             powered.peOriginalOn=powered.querySelector('.on');
-            powered.peOriginalOn.addEventListener('click',()=>{powered.dataset.activated='yes';});
+            powered.peOriginalOn.addEventListener('click',()=>{powered.dataset.activated='yes';powered.dataset.inactive='yes';});
+            powered.querySelector('.off').addEventListener('click',()=>{powered.dataset.reactivated='yes';delete powered.dataset.inactive;});
             if(checkBeforePaint){
                 const hiddenBefore=getComputedStyle(powered).display==='none';
                 window.peInstallDistrict(district);
@@ -516,7 +517,8 @@ try {
         await district.locator('.pe-district-toggle').waitFor({state:'visible'});
         const powered=district.locator('#pe-powered');
         await powered.locator('.pe-details').waitFor({state:'visible'});
-        assert.ok(await powered.locator('.on').isVisible());
+        assert.equal(await powered.locator('.on').isVisible(),false);
+        assert.equal(await powered.locator('.off').isVisible(),false);
         // Verify the live affordability state before testing its visual treatment.
         await district.locator('#pe-ready[data-pe-affordability="met"]').waitFor({state:'visible'});
         await district.locator('#pe-waiting[data-pe-affordability="waiting"]').waitFor({state:'visible'});
@@ -525,7 +527,7 @@ try {
             const districtRect=el.getBoundingClientRect(), heading=el.querySelector('h3').getBoundingClientRect();
             const cards=[p,r,w].map(node=>node.getBoundingClientRect()),rail=getComputedStyle(el,'::before');
             const railTop=districtRect.top+parseFloat(rail.top), railBottom=districtRect.bottom-parseFloat(rail.bottom);
-            return {sameHeight:Math.abs(cards[1].height-cards[2].height)<=2&&cards[0].height>cards[1].height&&cards[0].height<=cards[1].height+28,contrast:getComputedStyle(r).backgroundColor!==getComputedStyle(w).backgroundColor,inside:p.querySelector(':scope > .on')===p.peOriginalOn,indented:cards.every(c=>c.left-heading.left>=10&&c.right<=districtRect.right+1),rail:rail.width==='3px'&&rail.display!=='none'&&railTop<=cards[0].top+2&&railBottom>=cards[2].bottom-2&&cards.every(c=>c.left>=districtRect.left+parseFloat(rail.left)+parseFloat(rail.width)+5)};
+            return {sameHeight:Math.abs(cards[0].height-cards[1].height)<=2&&Math.abs(cards[1].height-cards[2].height)<=2,contrast:getComputedStyle(r).backgroundColor!==getComputedStyle(w).backgroundColor,inside:p.querySelector(':scope > .pe-action-panel > .pe-activation > .on')===p.peOriginalOn,indented:cards.every(c=>c.left-heading.left>=10&&c.right<=districtRect.right+1),rail:rail.width==='3px'&&rail.display!=='none'&&railTop<=cards[0].top+2&&railBottom>=cards[2].bottom-2&&cards.every(c=>c.left>=districtRect.left+parseFloat(rail.left)+parseFloat(rail.width)+5)};
         });
         assert.deepEqual(geometry,{sameHeight:true,contrast:true,inside:true,indented:true,rail:true});
         assert.equal(await powered.getAttribute('data-pe-operating'),'true');
@@ -589,13 +591,27 @@ try {
         assert.equal(await district.locator('.pe-district-info').isVisible(),false);
         assert.ok(await district.locator('.pe-district-info-toggle').isVisible());
         assert.ok(await page.evaluate(()=>!JSON.parse(localStorage.getItem('physics-evolved.ui.collapsed-districts.v1')).includes('city-dist-pe-test')));
+        assert.equal(await powered.locator('.on').isVisible(),false);
+        assert.ok(await powered.locator('.pe-operating-rail').isVisible());
+        await powered.locator('.pe-details').click();
         assert.ok(await powered.locator('.on').isVisible());
+        assert.ok(await powered.locator('.off').isVisible());
+        const activationLayout=await powered.evaluate(el=>{
+            const content=el.querySelector('.pe-action-content').getBoundingClientRect();
+            const on=el.querySelector('.on'),off=el.querySelector('.off'),a=on.getBoundingClientRect(),b=off.getBoundingClientRect();
+            return {below:a.top>=content.bottom-1,aligned:Math.abs(a.top-b.top)<=1,compact:a.height<=26&&b.height<=26,sideBySide:a.right<=b.left,inside:on.closest('.pe-action-panel')===el.querySelector('.pe-action-panel'),original:on===el.peOriginalOn};
+        });
+        assert.deepEqual(activationLayout,{below:true,aligned:true,compact:true,sideBySide:true,inside:true,original:true});
         await powered.locator('.on').click();
         assert.equal(await powered.getAttribute('data-activated'),'yes');
+        assert.equal(await powered.locator('.pe-operating-rail').isVisible(),false);
+        await powered.locator('.off').click();
+        assert.equal(await powered.getAttribute('data-reactivated'),'yes');
+        assert.ok(await powered.locator('.pe-operating-rail').isVisible());
         await powered.locator('.pe-details').click();
-        assert.ok(await powered.locator('.on').isVisible());
-        await powered.locator('.pe-details').click();
-        assert.ok(await powered.locator('.on').isVisible());
+        assert.equal(await powered.locator('.on').isVisible(),false);
+        assert.equal(await powered.locator('.off').isVisible(),false);
+        assert.ok(await powered.locator('.pe-operating-rail').isVisible());
         // Exercise real native tab navigation using the existing evolution save.
         // The city is a fixture because the test save has not evolved yet.
         const fixtureHost=await district.evaluate(el=>{

@@ -287,9 +287,18 @@
             b.setAttribute('aria-label','Action details'); setChevron(b,false);
             const panel=document.createElement('div'); panel.className='pe-action-panel'; panel.hidden=true;
             const content=document.createElement('div'); content.className='pe-action-content';
-            // Keep the original compact activation buttons on the card,
-            // without moving or replacing the Vue-bound native nodes.
             panel.append(content);
+            // Keep original Vue-bound controls below description/effects,
+            // outside the independently refreshed description content.
+            const controls=[...action.querySelectorAll(':scope > .on,:scope > .off')];
+            if(controls.length){
+                const activation=document.createElement('div');activation.className='pe-activation';
+                activation.append(...controls);
+                panel.append(activation);
+                for(const control of controls)control.addEventListener('click',()=>{
+                    if(action.isConnected){refreshProgress(action);refreshPanel(action);}
+                });
+            }
             const timer=document.createElement('div');timer.className='pe-ready-time has-text-advanced';timer.hidden=true;
             panel.append(timer);
             if(!action.peAction.old) {
