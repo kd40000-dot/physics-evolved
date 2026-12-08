@@ -186,3 +186,5 @@
 - Unit tests cover math, cap, migration, conservation, suspension; browser smoke covers backdated native save, calendar controls, accrual and duplicate lifecycle events. 15x actual performance and abrupt Android process termination still require testing; scheduler can under-run on slow devices, unused reserve retained. VersionCode 30. Alpha 12.17 CI passed 48106540179.
 
 - Correct Python patch-anchor newline escaping before validation; no simulation changes in this follow-up.
+
+- Build #50 failed in JS syntax validation: duplicate `const initial` in the smoke test's viewport loop. Isolate offline lifecycle regression in its own lexical block; production clock unchanged, tests retained. Rebuild required.
