@@ -556,3 +556,50 @@ assert s.count(old)==2
 s=s.replace(old,new)
 s=s.replace('</span> - <span class="soldierRating">','</span><span class="soldierRating">')
 path.write_text(s)
+
+# Physics Evolved conserved offline reserve: keep the native loop dispatcher,
+# replace only scheduling, legacy accelerated-time accounting and lifecycle saves.
+import shutil
+shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-clock.js', Path(sys.argv[1]) / 'src/pe-clock.js')
+path = Path(sys.argv[1]) / 'src/functions.js'
+s = path.read_text()
+start = s.index('export function gameLoop(act){')
+end = s.index('// Computes the relative', start)
+s = s[:start] + """export function gameLoop(act){
+    if(act === 'start') window.peTimeClock?.setRunning(true);
+    else if(act === 'stop') window.peTimeClock?.setRunning(false);
+}
+
+""" + s[end:]
+start = s.index('export function addATime(currentTimestamp){')
+end = s.index('window.exportGame', start)
+s = s[:start] + """export function addATime(currentTimestamp){
+    // Exporting or unpausing must not independently grant offline time.
+    window.peTimeClock?.checkpoint();
+}
+export function exceededATimeThreshold(currentTimestamp){ return false; }
+
+""" + s[end:]
+path.write_text(s)
+path = Path(sys.argv[1]) / 'src/main.js'
+s = path.read_text()
+s = "import { installTimeClock } from './pe-clock.js';\\n" + s
+start = s.index('if (window.Worker){\\n    webWorker.w = new Worker("evolve/evolve.js");')
+end = s.index('resourceAlt();', start)
+s = s[:start] + "installTimeClock(execGameLoops);\\n\\n" + s[end:]
+start = s.index('    const currentTimestamp = date.valueOf();')
+end = s.index("    if (global.race.species !== 'protoplasm' && (global.stats.days + global.stats.tdays)", start)
+s = s[:start] + "    // The reserve clock checkpoints complete ticks at real-time intervals.\\n" + s[end:]
+start = s.index('    if (global.settings.pause && webWorker.s){', start)
+end = s.index('\\n}\\n\\nfunction buildGene', start)
+s = s[:start] + s[end:]
+replace("            if (!global.settings.pause && !webWorker.s){\\n                gameLoop('start');\\n            }", "            if (global.settings.pause) gameLoop('stop');\\n            else gameLoop('start');")
+path.write_text(s)
+path = Path(sys.argv[1]) / 'src/index.js'
+s = path.read_text()
+replace("                if (!global.settings.pause && !webWorker.s){\\n                    gameLoop('start');\\n                }", "                if (global.settings.pause) gameLoop('stop');\\n                else gameLoop('start');")
+path.write_text(s)
+path = Path(sys.argv[1]) / 'src/vars.js'
+s = path.read_text()
+replace('    global.settings.at = 0;','    global.settings.at = 0;\\n    delete global.settings.peTime;')
+path.write_text(s)

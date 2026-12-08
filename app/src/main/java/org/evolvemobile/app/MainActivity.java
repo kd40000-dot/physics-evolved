@@ -106,7 +106,15 @@ public final class MainActivity extends Activity {
             if (web.canGoBack()) web.goBack(); else super.onBackPressed();
         });
     }
-    @Override protected void onPause() { super.onPause(); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
+    @Override protected void onPause() {
+        super.onPause();
+        web.evaluateJavascript("window.peSetForeground && window.peSetForeground(false)", result -> {});
+        web.onPause();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        web.onResume();
+        web.evaluateJavascript("window.peSetForeground && window.peSetForeground(true)", result -> {});
+    }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 }

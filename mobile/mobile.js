@@ -199,6 +199,41 @@
         button.dataset.peExpanded=value;button.setAttribute('aria-expanded',value);
         button.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     }
+    function reserveTime(ms){
+        const seconds=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),sec=seconds%60;
+        return h?h+'h '+String(m).padStart(2,'0')+'m':m+'m '+String(sec).padStart(2,'0')+'s';
+    }
+    function refreshTimeUI(bar){
+        const state=window.peTimeClock?.snapshot();if(!state||!bar)return;
+        const speed=bar.querySelector('.pe-time-speed');
+        if(speed){const value=Number(state.speed.toFixed(2))+'×';if(speed.textContent!==value)speed.textContent=value;}
+        const section=bar.querySelector('.pe-time-reserve');if(!section||section.parentElement.hidden)return;
+        const values=[reserveTime(state.bank),Number(state.speed.toFixed(2))+'×',reserveTime(state.remaining)];
+        section.querySelectorAll('[data-pe-time-value]').forEach((node,i)=>{if(node.textContent!==values[i])node.textContent=values[i];});
+        section.querySelector('progress').value=state.bank;
+        const button=section.querySelector('button');
+        const label=state.suspended?'Resume acceleration':'Suspend acceleration';
+        if(button.textContent!==label)button.textContent=label;
+        button.disabled=state.bank<=0;
+        button.setAttribute('aria-pressed',String(state.suspended));
+    }
+    function installTimeUI(bar,panel){
+        if(!bar.querySelector('.pe-time-speed')){
+            const speed=document.createElement('span');speed.className='pe-time-speed';speed.setAttribute('aria-label','Simulation speed');
+            const calendar=bar.querySelector('.calendar > span:not(.infoTimer)');
+            if(calendar)calendar.append(speed);
+        }
+        if(!panel.querySelector('.pe-time-reserve')){
+            const section=document.createElement('div');section.className='pe-time-reserve';
+            section.innerHTML='<strong>Accelerated time</strong><div>Time reserve <span data-pe-time-value></span></div><progress max="28800000" value="0"></progress><div>Simulation speed <span data-pe-time-value></span></div><div>Acceleration remaining <span data-pe-time-value></span></div><button type="button"></button>';
+            section.querySelector('button').addEventListener('click',()=>{
+                const clock=window.peTimeClock;if(clock)clock.setSuspended(!clock.snapshot().suspended);
+                refreshTimeUI(bar);
+            });
+            panel.append(section);
+        }
+        refreshTimeUI(bar);
+    }
     function refreshCalendarInfo(bar){
         const panel=bar.querySelector(':scope > .pe-calendar-info');
         if(!panel||panel.hidden)return;
@@ -216,7 +251,10 @@
             const value=vm[method]();
             if(value){const section=document.createElement('div');section.className='pe-calendar-detail';section.textContent=value;next.append(section);}
         }
-        if(panel.innerHTML!==next.innerHTML)panel.replaceChildren(...next.childNodes);
+        let details=panel.querySelector('.pe-calendar-native');
+        if(!details){details=document.createElement('div');details.className='pe-calendar-native';panel.prepend(details);}
+        if(details.innerHTML!==next.innerHTML)details.replaceChildren(...next.childNodes);
+        installTimeUI(bar,panel);
     }
     function installCalendar(right){
         const bar=document.getElementById('topBar');
@@ -235,6 +273,7 @@
             });
             bar.append(button,panel);
         }
+        installTimeUI(bar,bar.querySelector(':scope > .pe-calendar-info'));
     }
     function install() {
         root.classList.add('pe');
@@ -930,6 +969,7 @@
         syncInlineTooltips();
         if(screen==='game')installAdvanced();
         const bar=document.getElementById('topBar');if(bar?.classList.contains('pe-calendar-open'))refreshCalendarInfo(bar);
+        else refreshTimeUI(bar);
         const status=document.getElementById('race');
         for(const entry of status?.peInfo?.values()||[]){
             if(!entry.panel.hidden&&entry.target.getClientRects().length){
@@ -957,6 +997,7 @@
     // A user action repaints its state immediately; background progress follows
     // the simulation without running additional simulation ticks.
     document.addEventListener('pe-action-complete',()=>{refreshVisible();schedule();});
+    document.addEventListener('pe-time-change',()=>refreshTimeUI(document.getElementById('topBar')));
     setInterval(refreshVisible,500);
     document.addEventListener('pointerup',e=>{
         if(e.pointerType!=='touch')return;
