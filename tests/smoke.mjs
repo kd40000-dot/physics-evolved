@@ -600,6 +600,14 @@ try {
             const host=document.createElement('section');host.id='pe-foundry-fixture';host.className='content';
             host.innerHTML='<div id="foundry"><div class="job pe-foundry-row"><div class="job_label foundry"><h3>Crafters Assigned</h3><span class="count">2 / 2</span></div><details class="pe-native-disclosure pe-foundry-disclosure"><summary aria-label="Crafters Assigned details">Details</summary><div class="pe-native-info">Native description</div></details></div><div class="job pe-foundry-row"><div class="job_label"><h3>Plywood</h3><span class="count">1</span></div><div class="controls"><span class="sub">«</span><span class="add">»</span></div><details class="pe-native-disclosure pe-foundry-disclosure"><summary aria-label="Plywood details">Details</summary><div class="pe-native-info">Native production details</div></details></div></div>';
             document.querySelector('#mainColumn').append(host);
+            // The production popover bridge associates each disclosure with
+            // its live native label. Without that association the periodic
+            // cleanup correctly removes the synthetic disclosure as stale.
+            for(const row of host.querySelectorAll('.pe-foundry-row')){
+                const target=row.querySelector('.job_label'),details=row.querySelector('.pe-native-disclosure');
+                details.peTarget=target;
+                target.peNativeInfo=new Map([['fixture',details]]);
+            }
             host.querySelector('.add').addEventListener('click',()=>{host.dataset.clicked='yes';});
         });
         const row=page.locator('#pe-foundry-fixture .pe-foundry-row').last();
@@ -611,8 +619,18 @@ try {
         assert.deepEqual(layout,{singleLine:true,noDuplicate:true,aligned:true,controlsFit:true});
         await row.locator('.add').click();
         assert.equal(await page.locator('#pe-foundry-fixture').getAttribute('data-clicked'),'yes');
+        // Explicitly exercise the same refresh path that used to race the click.
+        await page.evaluate(()=>document.dispatchEvent(new Event('pe-action-complete')));
+        assert.ok(await row.locator('summary').isVisible());
         await row.locator('summary').click();
         assert.ok(await row.locator('.pe-native-info').isVisible());
+        await page.evaluate(()=>document.dispatchEvent(new Event('pe-action-complete')));
+        assert.ok(await row.locator('.pe-native-info').isVisible(),'Live disclosure survives refresh');
+        await row.locator('summary').click();
+        assert.equal(await row.locator('.pe-native-info').isVisible(),false);
+        // A removed native label must still cause its stale disclosure to be cleaned up.
+        await row.evaluate(el=>{el.querySelector('.job_label').remove();document.dispatchEvent(new Event('pe-action-complete'));});
+        assert.equal(await row.locator('.pe-native-disclosure').count(),0);
         await page.locator('#pe-foundry-fixture').evaluate(el=>el.remove());
     }
     assert.deepEqual(errors,[]);
