@@ -40,7 +40,7 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
                 document.dispatchEvent(new Event('pe-action-complete'));
             },
             hasCost: Boolean(c_action.cost) && !old,
-            operating: () => !old && Boolean(c_action.powered && peNode.querySelector('.on') && Number(global[action]?.[type]?.on)>0),
+            operating: () => !old && Boolean(peNode.querySelector(':scope > .on') && Number(global[action]?.[type]?.on)>0),
             affordable: () => !old && checkAffordable(c_action,false,['genes','blood'].includes(action)),
             storageBlocked: () => !old && peStorageBlocked(c_action,['genes','blood'].includes(action)),
             canQueue: () => !old && (action === 'tech' ? Boolean(global.tech.r_queue) && !(c_action.no_queue && c_action.no_queue()) && global.r_queue.queue.length < global.r_queue.max && !global.r_queue.queue.some(item=>item.id===id) :

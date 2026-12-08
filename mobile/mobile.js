@@ -287,19 +287,8 @@
             b.setAttribute('aria-label','Action details'); setChevron(b,false);
             const panel=document.createElement('div'); panel.className='pe-action-panel'; panel.hidden=true;
             const content=document.createElement('div'); content.className='pe-action-content';
-            // Move the existing Vue-bound nodes, retaining their native click
-            // handlers, visibility, labels and counts. Never clone or recalculate.
-            const controls=[...action.querySelectorAll(':scope > .on,:scope > .off')];
-            if(controls.length){
-                const activation=document.createElement('div');activation.className='pe-activation';
-                for(const control of controls){
-                    const item=document.createElement('div');item.className='pe-activation-item';
-                    const label=document.createElement('span');label.className='pe-activation-label';
-                    label.textContent=control.classList.contains('on')?'Active':'Inactive';
-                    item.append(control,label);activation.append(item);
-                }
-                panel.append(activation);
-            }
+            // Keep the original compact activation buttons on the card,
+            // without moving or replacing the Vue-bound native nodes.
             panel.append(content);
             const timer=document.createElement('div');timer.className='pe-ready-time has-text-advanced';timer.hidden=true;
             panel.append(timer);
@@ -322,8 +311,9 @@
             });
             const progress=document.createElement('div'); progress.className='pe-affordability'; progress.hidden=true; progress.setAttribute('aria-hidden','true');
             const fill=document.createElement('span'); progress.append(fill);
-            // Keep the compact title/count and progress meter independent of details.
-            action.append(b,progress,panel);
+            // A dedicated operating rail is independent of affordability.
+            const operatingRail=document.createElement('span');operatingRail.className='pe-operating-rail';operatingRail.setAttribute('aria-hidden','true');operatingRail.hidden=true;
+            action.append(b,progress,panel,operatingRail);
             action.classList.add('pe-card-action');
             action.classList.toggle('pe-manual',Boolean(action.peAction.manual));
             action.classList.toggle('pe-has-cost',action.peAction.hasCost);
@@ -522,22 +512,14 @@
         const affordable=action.peAction.affordable?.() ?? true;
         action.dataset.peAffordability=affordable?'met':storage?'storage':'waiting';
         action.dataset.peOperating=String(Boolean(action.peAction.operating?.()));
+        const operatingRail=action.querySelector(':scope > .pe-operating-rail');
+        if(operatingRail)operatingRail.hidden=action.dataset.peOperating!=='true';
         const header=action.querySelector(':scope > a.button');
         if(header){
             if(!affordable&&storage)syncDangerColor();
             const stateLabel=[!affordable?(storage?'Insufficient storage capacity':'Insufficient resources'):'',action.dataset.peOperating==='true'?'Operating':''].filter(Boolean).join('; ');
             if(stateLabel){if(header.getAttribute('aria-description')!==stateLabel)header.setAttribute('aria-description',stateLabel);}
             else header.removeAttribute('aria-description');
-        }
-        const activation=action.querySelector('.pe-activation');
-        if(activation&&!activation.closest('.pe-action-panel').hidden){
-            let any=false;
-            for(const item of activation.children){
-                const control=item.querySelector('.on,.off');
-                item.hidden=!control||getComputedStyle(control).display==='none';
-                if(!item.hidden)any=true;
-            }
-            activation.hidden=!any;
         }
         const build=action.querySelector('.pe-build');
         if(build&&build.disabled===affordable)build.disabled=!affordable;
@@ -726,11 +708,19 @@
             const b=document.createElement('button'); b.type='button'; b.className='pe-resource-toggle';
             b.setAttribute('aria-label','Resource details'); setChevron(b,false);
             const panel=document.createElement('div'); panel.className='pe-resource-panel'; panel.hidden=true;
-            b.addEventListener('click',()=>{
+            const toggle=()=>{
                 panel.hidden=!panel.hidden;
                 if(panel.hidden)openResources.delete(row.id);else openResources.add(row.id);
                 setChevron(b,!panel.hidden); renderResource(row);
-            });
+            };
+            b.addEventListener('click',toggle);
+            // Capture the native name click before it toggles the storage
+            // background. Preserve crate, craft and disclosure controls.
+            row.addEventListener('click',event=>{
+                if(!event.target.closest('.pe-resource-panel,.pe-resource-toggle,.craftable,.interact,button,a,input,select')) {
+                    event.preventDefault();event.stopPropagation();toggle();
+                }
+            },true);
             row.classList.add('pe-resource-row');
             row.append(b,panel);
             row.peResource.sync();

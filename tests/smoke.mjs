@@ -119,14 +119,16 @@ try {
     await page.waitForFunction(old=>document.querySelector('#cntRNA')?.textContent.trim()!==old.trim(),before);
     // Resource arrow opens inline without navigating away.
     const resource=page.locator('#resRNA');
-    await resource.locator('.pe-resource-toggle').click();
+    const storageBar=await resource.evaluate(el=>el.classList.contains('showBar'));
+    await resource.locator('.res').click();
     assert.ok(await resource.locator('.pe-resource-panel').isVisible());
+    assert.equal(await resource.evaluate(el=>el.classList.contains('showBar')),storageBar,'Resource name must not toggle the storage background');
     assert.match(await resource.locator('.pe-resource-panel').innerText(),/Capacity/);
     await resource.locator('.count').dispatchEvent('mouseover');
     assert.equal(await page.locator('#popper').isVisible(),false);
     await resource.dispatchEvent('mouseover');
     assert.equal(await page.locator('#main .hl-ca,#main .hl-cna').count(),0);
-    await resource.locator('.pe-resource-toggle').click();
+    await resource.locator('.count').click();
     assert.equal(await resource.locator('.pe-resource-panel').isVisible(),false);
     // Unlock a real paid action via ordinary play and check the resource label
     // immediately after dispatch, before another simulation tick can run.
@@ -214,6 +216,9 @@ try {
     assert.deepEqual(compactSidebar.map(x=>x.text),['617.5','1.06K','1.38K','12.45K','1.25M','1M']);
     assert.ok(compactSidebar.every(x=>x.exact===x.snapshot&&x.text===x.vue),'Native and immediate sidebar formatting must agree');
     assert.ok(await page.locator('#main').evaluate(el=>getComputedStyle(el).fontFamily.includes('system-ui')),'Proportional interface font');
+    for(const selector of ['#pe-title strong','#resRNA .res','#cntRNA','#evolution-rna .aTitle']){
+        assert.ok(await page.locator(selector).evaluate(el=>getComputedStyle(el).fontFamily.includes('system-ui')),selector+' must use proportional font');
+    }
     // Native-shaped long-label fixture, rendered inside the real mobile panel.
     // Test both one-line and fallback cases independently of the device width.
     const costLayout=await membrane.evaluate(el=>{
@@ -461,6 +466,26 @@ try {
             }finally{api.snapshot=original;if(wasOpen===panel.hidden)toggle.click();document.dispatchEvent(new Event('pe-action-complete'));}
         });
         assert.deepEqual(craftFixture,{expanded:true,inside:true,collapsed:true,popup:0});
+        await page.evaluate(()=>{
+            const row=document.createElement('div');row.id='resPEBrick';row.className='resource crafted';
+            row.innerHTML='<div><h3 class="res">Brick</h3><span class="count">20</span></div><span class="craftable"><span><a>+1</a></span><span><a>+5</a></span><span><a>+A</a></span></span>';
+            row.peResource={sync:()=>{},snapshot:()=>({name:'Brick',capacity:null,rate:null,seconds:null,sources:[],crafting:[]})};
+            row.querySelector('.craftable a').addEventListener('click',()=>{row.dataset.crafted='yes';});
+            document.getElementById('resources').append(row);
+        });
+        const crafted=page.locator('#resPEBrick');
+        await crafted.locator('.pe-resource-toggle').waitFor({state:'visible'});
+        await page.waitForFunction(()=>document.getElementById('resPEBrick')?.classList.contains('pe-craft-row'));
+        assert.equal(await crafted.locator('.craftable').isVisible(),false);
+        assert.ok(await crafted.evaluate(el=>el.getBoundingClientRect().height<=40));
+        await crafted.locator('.res').click();
+        assert.ok(await crafted.locator('.craftable').isVisible());
+        await crafted.locator('.craftable a').first().click();
+        assert.equal(await crafted.getAttribute('data-crafted'),'yes');
+        assert.ok(await crafted.locator('.pe-resource-panel').isVisible());
+        await crafted.locator('.pe-resource-toggle').click();
+        assert.equal(await crafted.locator('.craftable').isVisible(),false);
+        await crafted.evaluate(el=>el.remove());
     }
     // Native-shaped fixture: ensure rail hierarchy, persistent district collapse,
     // preserved activation listener, and same collapsed height as other cards.
@@ -491,7 +516,7 @@ try {
         await district.locator('.pe-district-toggle').waitFor({state:'visible'});
         const powered=district.locator('#pe-powered');
         await powered.locator('.pe-details').waitFor({state:'visible'});
-        assert.equal(await powered.locator('.on').isVisible(),false);
+        assert.ok(await powered.locator('.on').isVisible());
         // Verify the live affordability state before testing its visual treatment.
         await district.locator('#pe-ready[data-pe-affordability="met"]').waitFor({state:'visible'});
         await district.locator('#pe-waiting[data-pe-affordability="waiting"]').waitFor({state:'visible'});
@@ -500,11 +525,13 @@ try {
             const districtRect=el.getBoundingClientRect(), heading=el.querySelector('h3').getBoundingClientRect();
             const cards=[p,r,w].map(node=>node.getBoundingClientRect()),rail=getComputedStyle(el,'::before');
             const railTop=districtRect.top+parseFloat(rail.top), railBottom=districtRect.bottom-parseFloat(rail.bottom);
-            return {sameHeight:Math.abs(cards[0].height-cards[1].height)<=2,contrast:getComputedStyle(r).backgroundColor!==getComputedStyle(w).backgroundColor,inside:p.querySelector('.pe-activation .on')===p.peOriginalOn,indented:cards.every(c=>c.left-heading.left>=10&&c.right<=districtRect.right+1),rail:rail.width==='3px'&&rail.display!=='none'&&railTop<=cards[0].top+2&&railBottom>=cards[2].bottom-2&&cards.every(c=>c.left>=districtRect.left+parseFloat(rail.left)+parseFloat(rail.width)+5)};
+            return {sameHeight:Math.abs(cards[1].height-cards[2].height)<=2&&cards[0].height>cards[1].height&&cards[0].height<=cards[1].height+28,contrast:getComputedStyle(r).backgroundColor!==getComputedStyle(w).backgroundColor,inside:p.querySelector(':scope > .on')===p.peOriginalOn,indented:cards.every(c=>c.left-heading.left>=10&&c.right<=districtRect.right+1),rail:rail.width==='3px'&&rail.display!=='none'&&railTop<=cards[0].top+2&&railBottom>=cards[2].bottom-2&&cards.every(c=>c.left>=districtRect.left+parseFloat(rail.left)+parseFloat(rail.width)+5)};
         });
         assert.deepEqual(geometry,{sameHeight:true,contrast:true,inside:true,indented:true,rail:true});
         assert.equal(await powered.getAttribute('data-pe-operating'),'true');
-        assert.ok(await powered.evaluate(el=>getComputedStyle(el).boxShadow!=='none'),'Operating card has a visible marker');
+        assert.ok(await powered.locator('.pe-operating-rail').isVisible(),'Operating card has a visible marker');
+        assert.ok(await powered.locator('.pe-operating-rail').evaluate(el=>el.getBoundingClientRect().width>=5));
+        assert.equal(await district.locator('#pe-ready .pe-operating-rail').isVisible(),false);
         assert.equal(await district.locator('#pe-ready').getAttribute('data-pe-operating'),'false');
         assert.ok(await district.locator('#pe-waiting .pe-affordability > span').evaluate(el=>getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)'),'Waiting meter has a visible fill');
         assert.equal(await district.locator('.pe-district-info').isVisible(),false);
@@ -562,12 +589,13 @@ try {
         assert.equal(await district.locator('.pe-district-info').isVisible(),false);
         assert.ok(await district.locator('.pe-district-info-toggle').isVisible());
         assert.ok(await page.evaluate(()=>!JSON.parse(localStorage.getItem('physics-evolved.ui.collapsed-districts.v1')).includes('city-dist-pe-test')));
-        await powered.locator('.pe-details').click();
         assert.ok(await powered.locator('.on').isVisible());
         await powered.locator('.on').click();
         assert.equal(await powered.getAttribute('data-activated'),'yes');
         await powered.locator('.pe-details').click();
-        assert.equal(await powered.locator('.on').isVisible(),false);
+        assert.ok(await powered.locator('.on').isVisible());
+        await powered.locator('.pe-details').click();
+        assert.ok(await powered.locator('.on').isVisible());
         // Exercise real native tab navigation using the existing evolution save.
         // The city is a fixture because the test save has not evolved yet.
         const fixtureHost=await district.evaluate(el=>{
