@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-// Load the pure math from the same production module without engine globals.
-const source=readFileSync(new URL('../engine/pe-clock.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
+// Load the dependency-free production module itself.
+const source=readFileSync(new URL('../engine/pe-clock.js',import.meta.url),'utf8');
 const {CAP,TARGET,MAX_SPEED,targetSpeed,newReserve,credit,tickCost,consume}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 assert.equal(MAX_SPEED,15);assert.equal(TARGET,900000);assert.equal(CAP,28800000);
 for(const [minutes,speed] of [[0,1],[5,1+5/15],[30,3],[120,9],[210,15],[480,15],[1000,15]]){

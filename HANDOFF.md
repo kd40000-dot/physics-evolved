@@ -188,3 +188,5 @@
 - Correct Python patch-anchor newline escaping before validation; no simulation changes in this follow-up.
 
 - Build #50 failed in JS syntax validation: duplicate `const initial` in the smoke test's viewport loop. Isolate offline lifecycle regression in its own lexical block; production clock unchanged, tests retained. Rebuild required.
+
+- Build #51 passed syntax, reserve unit math and engine compilation, but browser startup timed out before #pe-sections appeared. Actual exception not printed by prior smoke logging. Preserve original upstream import initialization order and inject dependencies into a standalone clock module instead of adding cyclic imports. Add immediate browser exception and startup diagnostics. Preserve native worker termination contract with a scheduler shutdown adapter, preventing late lifecycle checkpoints overwriting imported/reset saves; tests replacing saves explicitly shut down the old clock. No tests removed. Full CI still required.

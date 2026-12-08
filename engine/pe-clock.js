@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 // All reserve units are milliseconds of normal-speed play, not game days.
-import {global,save,webWorker,atrack} from './vars.js';
-import {loopTimers} from './functions.js';
+// Deliberately dependency-free: the cyclic Evolve modules initialize in
+// their original order, then supply the runtime dependencies explicitly.
 
 export const CAP=8*60*60*1000, TARGET=15*60*1000, MAX_SPEED=15;
 const finite=value=>Number.isFinite(value)?value:0;
@@ -31,7 +31,8 @@ export function consume(reserve,extra){
     reserve.bank=Math.max(0,reserve.bank-Math.max(0,finite(extra)));
     if(reserve.bank<0.000001){reserve.bank=0;reserve.speed=1;}
 }
-export function installTimeClock(run){
+export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers}){
+    const global=getGlobal();
     let timer=null, lastMono=performance.now(), budget=0, lastSave=0;
     let awaySince=null, nativeForeground=true, wanted=true, installed=true;
     let reserve=newReserve(global.settings.peTime,global.settings.at,loopTimers().baseLongTimer);
@@ -41,7 +42,7 @@ export function installTimeClock(run){
     const now=Date.now();
     if(!global.settings.pause&&Number.isFinite(savedAt)&&savedAt>0)credit(reserve,now-savedAt);
     function checkpoint(force=true){
-        if(!global?.settings||!global.stats)return;
+        if(!installed||getGlobal()!==global||!global?.settings||!global.stats)return;
         const wall=Date.now(),mono=performance.now();
         if(!force&&mono-lastSave<5000)return;
         global.stats.current=awaySince===null?wall:awaySince;
@@ -76,6 +77,7 @@ export function installTimeClock(run){
             webWorker.mt=base;
             // The same native fast/mid/long loop dispatcher as online play.
             run(1);
+            if(!installed||getGlobal()!==global)return;
             consume(reserve,cost.extra);
             if(performance.now()>=deadline)break;
         }
@@ -108,8 +110,12 @@ export function installTimeClock(run){
         setSuspended(value){reserve.suspended=Boolean(value);budget=0;lastMono=performance.now();checkpoint();notify();},
         setRunning(value){wanted=Boolean(value);if(!wanted||global.settings.pause){stop();checkpoint();}else reconcile();notify();},
         foreground(value){nativeForeground=Boolean(value);reconcile();},
+        shutdown(){installed=false;stop();},
         checkpoint
     };
+    // Preserve native import/reset/navigation termination contract. No worker
+    // is actually created, and no late lifecycle save can overwrite a new save.
+    webWorker.w={terminate:()=>api.shutdown()};
     window.peTimeClock=api;
     window.peSetForeground=value=>api.foreground(value);
     document.addEventListener('visibilitychange',reconcile);

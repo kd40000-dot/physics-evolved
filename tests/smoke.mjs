@@ -9,14 +9,17 @@ try {
   for (const width of [360,412,768]) {
     const page=await browser.newPage({viewport:{width,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:1});
     const errors=[], external=[];
-    page.on('pageerror', e=>errors.push(String(e)));
+    page.on('pageerror', e=>{errors.push(String(e));console.error('Browser exception:',e.stack||String(e));});
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
       if(url.hostname==='127.0.0.1' || url.protocol==='blob:') return route.continue();
       external.push(url.href); return route.abort();
     });
     await page.goto('http://127.0.0.1:8765/Evolve/');
-    await page.locator('#pe-sections').waitFor();
+    await page.locator('#pe-sections').waitFor().catch(async error=>{
+        console.error('Startup diagnostics:',JSON.stringify(await page.evaluate(()=>({ready:document.readyState,clock:!!window.peTimeClock,body:document.body?.innerText.slice(0,500),scripts:[...document.scripts].map(x=>x.src)}))));
+        throw error;
+    });
     await page.locator('#resRNA').waitFor();
     await page.locator('#evolution-rna').waitFor();
     assert.equal(await page.locator('#topBar .version').isVisible(),false);
@@ -738,6 +741,7 @@ try {
     await page.evaluate(()=>{
         const save=JSON.parse(LZString.decompressFromBase64(window.exportGame()));
         save.race.pet={type:'dog',name:0,color:'black',pattern:'solid',event:0,pet:0};
+        window.peTimeClock.shutdown();
         localStorage.setItem('evolved',LZString.compressToUTF16(JSON.stringify(save)));
     });
     await page.reload();
@@ -762,6 +766,7 @@ try {
             const state=JSON.parse(LZString.decompressFromBase64(window.exportGame()));
             delete state.settings.peTime;state.settings.at=0;state.settings.pause=false;
             state.stats.current=Date.now()-1800000;
+            window.peTimeClock.shutdown();
             localStorage.setItem('evolved',LZString.compressToUTF16(JSON.stringify(state)));
         });
         await page.reload();

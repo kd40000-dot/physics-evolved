@@ -583,10 +583,11 @@ export function exceededATimeThreshold(currentTimestamp){ return false; }
 path.write_text(s)
 path = Path(sys.argv[1]) / 'src/main.js'
 s = path.read_text()
-s = "import { installTimeClock } from './pe-clock.js';\n" + s
+# Preserve the original dependency initialization order of the cyclic engine.
+replace("import { enableDebug, updateDebugData } from './debug.js';", "import { enableDebug, updateDebugData } from './debug.js';\nimport { installTimeClock } from './pe-clock.js';")
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
-s = s[:start] + "installTimeClock(execGameLoops);\n\n" + s[end:]
+s = s[:start] + "installTimeClock(execGameLoops, { getGlobal: () => global, save, webWorker, atrack, loopTimers });\n\n" + s[end:]
 start = s.index('    const currentTimestamp = date.valueOf();')
 end = s.index("    if (global.race.species !== 'protoplasm' && (global.stats.days + global.stats.tdays)", start)
 s = s[:start] + "    // The reserve clock checkpoints complete ticks at real-time intervals.\n" + s[end:]
