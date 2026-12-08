@@ -744,9 +744,8 @@ html.pe #main .content .action.pe-card-action .pe-cost-number {
     html.pe #main .content .action.pe-card-action .pe-cost-row > .pe-cost-value { white-space:normal; }
 }
 
-/* Alpha 12.10: structural hierarchy independent of affordability.
-   Open districts use an accent rail and indented cards, without outer boxes.
-   Do not reparent native actions: engine redraw and Vue bindings stay intact. */
+/* Alpha 12.11: district rail and real child cards. Native action nodes
+   are placed inside their district by the engine bridge, before Vue binding. */
 html.pe {
     --pe-district-rail:color-mix(in srgb,currentColor 65%,transparent);
     --pe-ready-bg:color-mix(in srgb,currentColor 9%,transparent);
@@ -757,30 +756,40 @@ html.pe:is(.light,.gruvboxLight) { --pe-district-rail:#78629b; --pe-ready-bg:#ff
 html.pe:is(.gruvboxDark,.gruvboxDarkRG) { --pe-district-rail:#d3869b; --pe-ready-bg:#3c3836; --pe-waiting-bg:#282828; }
 html.pe #city > .pe-district {
     position:relative; display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
-    padding:0; margin:0 0 12px; border:0; border-radius:0; background:transparent;
-    --pe-district-indent:12px;
+    --pe-district-indent:14px;
+    padding:0 0 0 var(--pe-district-indent); margin:0 0 8px; border:0; border-radius:0; background:transparent;
 }
+html.pe #city > .pe-district + .pe-district { border-top:1px solid #8884; padding-top:5px; }
 html.pe #city > .pe-district::before {
     content:""; position:absolute; left:1px; top:34px; bottom:0; width:3px;
-    background:var(--pe-district-rail); border-radius:2px; pointer-events:none;
+    background:var(--pe-district-rail); border-radius:2px; pointer-events:none; z-index:1;
 }
+html.pe #city > .pe-district + .pe-district::before { top:40px; }
 html.pe #city > .pe-district[data-pe-collapsed="true"]::before { display:none; }
 html.pe #city > .pe-district > .pe-district-heading {
-    display:flex; align-items:center; justify-content:space-between; height:30px; gap:4px;
-    padding:0 2px; margin:0 0 4px; cursor:pointer;
+    display:flex; align-items:center; justify-content:space-between; height:30px; gap:3px;
+    padding:0 2px; margin:0 0 4px calc(-1 * var(--pe-district-indent)); cursor:pointer;
 }
-html.pe #city .pe-district-heading h3 { margin:0; padding:0; min-width:0; font-size:.86rem; font-weight:600; }
+html.pe #city .pe-district-heading h3 {
+    flex:1; margin:0; padding:0; min-width:0; font-size:.86rem; font-weight:600;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+html.pe #city .pe-district-info-toggle {
+    display:flex; align-items:center; justify-content:center; flex:0 0 22px; height:26px;
+    border:0; background:transparent; color:inherit; opacity:.72; padding:0;
+}
+html.pe #city .pe-district-info-toggle[aria-expanded="true"] { opacity:1; color:var(--pe-district-rail); }
+html.pe #city .pe-district-info-toggle[hidden], html.pe #city .pe-district-info[hidden] { display:none !important; }
 html.pe #city .pe-district-info {
-    box-sizing:border-box; padding:3px 4px 5px; margin:0 0 4px var(--pe-district-indent);
-    width:calc(100% - var(--pe-district-indent)); border:0; font-size:.75rem; overflow-wrap:break-word;
+    box-sizing:border-box; padding:3px 4px 5px; margin:0 0 4px;
+    width:100%; border:0; font-size:.75rem; overflow-wrap:break-word;
 }
-html.pe #city .pe-district-info[hidden] { display:none !important; }
-html.pe #main .content .pe-district > .action.pe-card-action {
-    box-sizing:border-box; width:calc(100% - var(--pe-district-indent)); max-width:100%;
-    margin:0 0 4px var(--pe-district-indent); background:var(--pe-ready-bg) !important;
+html.pe #main .content #city > .pe-district > .action.pe-card-action {
+    box-sizing:border-box; width:100% !important; max-width:100% !important;
+    margin:0 0 4px !important; background:var(--pe-ready-bg) !important;
 }
-html.pe #main .content .pe-district > .action.pe-card-action:last-child { margin-bottom:0; }
-html.pe #main .content .pe-district > .action.pe-card-action:is([data-pe-affordability="waiting"],[data-pe-affordability="storage"]) {
+html.pe #main .content #city > .pe-district > .action.pe-card-action:last-child { margin-bottom:0 !important; }
+html.pe #main .content #city > .pe-district > .action.pe-card-action:is([data-pe-affordability="waiting"],[data-pe-affordability="storage"]) {
     background:var(--pe-waiting-bg) !important;
 }
 html.pe #city > .pe-district[data-pe-collapsed="true"] > :not(.pe-district-heading) { display:none !important; }

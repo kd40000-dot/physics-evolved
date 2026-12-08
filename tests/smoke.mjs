@@ -471,11 +471,22 @@ try {
         assert.equal(await powered.locator('.on').isVisible(),false);
         const geometry=await district.evaluate(el=>{
             const p=el.querySelector('#pe-powered'),r=el.querySelector('#pe-ready'),w=el.querySelector('#pe-waiting');
-            return {sameHeight:Math.abs(p.getBoundingClientRect().height-r.getBoundingClientRect().height)<=2,contrast:getComputedStyle(r).backgroundColor!==getComputedStyle(w).backgroundColor,inside:p.querySelector('.pe-activation .on')===p.peOriginalOn,indented:p.getBoundingClientRect().left-el.getBoundingClientRect().left>=10,rail:getComputedStyle(el,'::before').width==='3px'};
+            const districtRect=el.getBoundingClientRect(), heading=el.querySelector('h3').getBoundingClientRect();
+            const cards=[p,r,w].map(node=>node.getBoundingClientRect()),rail=getComputedStyle(el,'::before');
+            const railTop=districtRect.top+parseFloat(rail.top), railBottom=districtRect.bottom-parseFloat(rail.bottom);
+            return {sameHeight:Math.abs(cards[0].height-cards[1].height)<=2,contrast:getComputedStyle(r).backgroundColor!==getComputedStyle(w).backgroundColor,inside:p.querySelector('.pe-activation .on')===p.peOriginalOn,indented:cards.every(c=>c.left-heading.left>=10&&c.right<=districtRect.right+1),rail:rail.width==='3px'&&rail.display!=='none'&&railTop<=cards[0].top+2&&railBottom>=cards[2].bottom-2&&cards.every(c=>c.left>=districtRect.left+parseFloat(rail.left)+parseFloat(rail.width)+5)};
         });
         assert.deepEqual(geometry,{sameHeight:true,contrast:true,inside:true,indented:true,rail:true});
-        assert.ok(await district.locator('.pe-district-info').isVisible());
+        assert.equal(await district.locator('.pe-district-info').isVisible(),false);
         assert.ok(await powered.isVisible());
+        const infoToggle=district.locator('.pe-district-info-toggle');
+        await infoToggle.click();
+        assert.equal(await infoToggle.getAttribute('aria-expanded'),'true');
+        assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'true');
+        assert.match(await district.locator('.pe-district-info').innerText(),/Native district description/);
+        assert.ok(await powered.isVisible());
+        await infoToggle.click();
+        assert.equal(await district.locator('.pe-district-info').isVisible(),false);
         await district.locator('.pe-district-toggle').click();
         assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
         assert.equal(await powered.isVisible(),false);
@@ -497,7 +508,8 @@ try {
         await district.locator('.pe-district-heading h3').click();
         assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'true');
         assert.ok(await powered.isVisible());
-        assert.ok(await district.locator('.pe-district-info').isVisible());
+        assert.equal(await district.locator('.pe-district-info').isVisible(),false);
+        assert.ok(await district.locator('.pe-district-info-toggle').isVisible());
         assert.ok(await page.evaluate(()=>!JSON.parse(localStorage.getItem('physics-evolved.ui.collapsed-districts.v1')).includes('city-dist-pe-test')));
         await powered.locator('.pe-details').click();
         assert.ok(await powered.locator('.on').isVisible());

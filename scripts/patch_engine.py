@@ -10,6 +10,16 @@ def replace(old, new):
     if s.count(old) != 1:
         raise RuntimeError('Expected exactly one upstream anchor: ' + old[:80])
     s = s.replace(old, new, 1)
+# Native city actions are appended directly to #city even with labels enabled.
+# Route them to their existing district before binding the native action.
+replace("        $('#'+tab).append(parent);", """        const peDistrictParent = tab === 'city' && global.settings['cLabels']
+            ? document.getElementById('city-dist-' + (c_action.category || 'utility'))
+            : null;
+        if (peDistrictParent) {
+            $(peDistrictParent).append(parent);
+        } else {
+            $('#'+tab).append(parent);
+        }""")
 replace('    popover(id,function(){ return undefined; },{\n        in: function(obj){\n            actionDesc(obj.popper,c_action,global[action][type],old,action,type);', '''    // Physics Evolved: preserve authoritative action and description functions.
     const peNode = document.getElementById(id);
     if (peNode && peNode.closest('#mainColumn')) {

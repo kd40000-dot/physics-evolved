@@ -754,12 +754,22 @@
             const button=document.createElement('button');button.type='button';button.className='pe-district-toggle';
             button.setAttribute('aria-label',entry.target.textContent.trim()+' district');
             const panel=document.createElement('div');panel.className='pe-district-info';panel.hidden=true;
-            heading.append(button);heading.after(panel);
+            const info=document.createElement('button');info.type='button';info.className='pe-district-info-toggle';
+            info.setAttribute('aria-label',entry.target.textContent.trim()+' description');
+            info.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor"/><path d="M8 7v4" stroke="currentColor" stroke-linecap="round"/><circle cx="8" cy="5" r=".7" fill="currentColor"/></svg>';
+            let infoOpen=false;
+            const syncInfo=()=>{
+                panel.hidden=!infoOpen;info.setAttribute('aria-expanded',String(infoOpen));
+                if(infoOpen)entry.render(panel);
+            };
+            info.addEventListener('click',event=>{event.stopPropagation();infoOpen=!infoOpen;syncInfo();});
+            heading.append(info,button);heading.after(panel);
             const sync=()=>{
                 const open=!collapsedDistricts.has(district.id);
                 district.dataset.peCollapsed=String(!open);
-                setChevron(button,open);panel.hidden=!open;
-                if(open)entry.render(panel);
+                setChevron(button,open);info.hidden=!open;
+                if(!open)infoOpen=false;
+                syncInfo();
             };
             const toggle=()=>{
                 if(collapsedDistricts.has(district.id))collapsedDistricts.delete(district.id);
@@ -777,7 +787,7 @@
             // setChevron replaces the clicked SVG; stop bubbling before sync
             // so the detached event target cannot toggle the heading a second time.
             button.addEventListener('click',event=>{event.stopPropagation();toggle();});
-            heading.addEventListener('click',event=>{if(!button.contains(event.target))toggle();});
+            heading.addEventListener('click',event=>{if(!button.contains(event.target)&&!info.contains(event.target))toggle();});
             sync();
         }
         for(const garrison of document.querySelectorAll('#garrison,#c_garrison')){
