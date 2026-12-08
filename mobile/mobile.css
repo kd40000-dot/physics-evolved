@@ -784,12 +784,12 @@ html.pe #city .pe-district-info {
     box-sizing:border-box; padding:3px 4px 5px; margin:0 0 4px;
     width:100%; border:0; font-size:.75rem; overflow-wrap:break-word;
 }
-html.pe #main .content #city > .pe-district > .action.pe-card-action {
+html.pe #mainColumn #city > .pe-district > .action.pe-card-action {
     box-sizing:border-box; width:100% !important; max-width:100% !important;
     margin:0 0 4px !important; background:var(--pe-ready-bg) !important;
 }
-html.pe #main .content #city > .pe-district > .action.pe-card-action:last-child { margin-bottom:0 !important; }
-html.pe #main .content #city > .pe-district > .action.pe-card-action:is([data-pe-affordability="waiting"],[data-pe-affordability="storage"]) {
+html.pe #mainColumn #city > .pe-district > .action.pe-card-action:last-child { margin-bottom:0 !important; }
+html.pe #mainColumn #city > .pe-district > .action.pe-card-action:is([data-pe-affordability="waiting"],[data-pe-affordability="storage"]) {
     background:var(--pe-waiting-bg) !important;
 }
 html.pe #city > .pe-district[data-pe-collapsed="true"] > :not(.pe-district-heading) { display:none !important; }

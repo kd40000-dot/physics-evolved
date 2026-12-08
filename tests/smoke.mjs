@@ -474,6 +474,9 @@ try {
         const powered=district.locator('#pe-powered');
         await powered.locator('.pe-details').waitFor({state:'visible'});
         assert.equal(await powered.locator('.on').isVisible(),false);
+        // Verify the live affordability state before testing its visual treatment.
+        await district.locator('#pe-ready[data-pe-affordability="met"]').waitFor({state:'visible'});
+        await district.locator('#pe-waiting[data-pe-affordability="waiting"]').waitFor({state:'visible'});
         const geometry=await district.evaluate(el=>{
             const p=el.querySelector('#pe-powered'),r=el.querySelector('#pe-ready'),w=el.querySelector('#pe-waiting');
             const districtRect=el.getBoundingClientRect(), heading=el.querySelector('h3').getBoundingClientRect();
