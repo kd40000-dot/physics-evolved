@@ -963,3 +963,29 @@ html.pe :is(#pe-title,#main,#topBar,#sideQueue) :is(button,a,h2,h3,h4,p,label,su
 html.pe :is(#pe-title,#main,#topBar,#sideQueue) :is(.pe-action-content,.pe-resource-panel,.pe-inline-info,#msgQueueLog) :is(div,span,strong) {
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;
 }
+
+/* Alpha 12.17: city filters and live district summaries. Filtering is a
+   separate presentation layer; native visibility and collapse remain intact. */
+html.pe #city > #pe-building-filters {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px;
+    width:100%; box-sizing:border-box; margin:0 0 7px; padding:0;
+}
+html.pe #city > #pe-building-filters > button {
+    color:inherit; font:inherit; font-size:.72rem; line-height:1.1;
+    min-height:34px; min-width:0; padding:3px 1px; white-space:nowrap;
+    border:1px solid #8886; border-radius:3px; background:transparent;
+}
+html.pe #city > #pe-building-filters > button[aria-pressed="true"] {
+    background:var(--pe-ready-bg); border-color:currentColor; font-weight:600;
+}
+html.pe #city .pe-district-heading > .pe-district-count {
+    color:var(--pe-operating-color); font-size:.75rem; font-weight:600;
+    font-variant-numeric:tabular-nums; flex:none; min-width:1ch; text-align:right;
+}
+html.pe #city .pe-district-count[hidden], html.pe #city > .pe-building-empty[hidden],
+html.pe #city > [data-pe-filtered="true"], html.pe #city > .pe-district > .action[data-pe-filtered="true"] {
+    display:none !important;
+}
+html.pe #city > .pe-building-empty {
+    width:100%; padding:12px 5px; font-size:.8rem; opacity:.8; text-align:center;
+}

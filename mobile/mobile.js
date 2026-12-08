@@ -7,6 +7,8 @@
     let lastNative = null;
     let screen = 'game', returnTab = null, returnWide = false, returnPhysics = false, returnScroll = 0, returnAnchor = null, logOrigin = 'game', filtersOpen = false;
     const openActions = new Set(), openResources = new Set(), openJobs = new Set();
+    // Session-only presentation filter; never changes saved district state.
+    let buildingFilter='all';
     let pendingScroll = null;
     const workspaceScreens = new Set(['options','save','about','reset']);
     const rightPane = () => document.getElementById('mainColumn');
@@ -296,7 +298,7 @@
                 activation.append(...controls);
                 panel.append(activation);
                 for(const control of controls)control.addEventListener('click',()=>{
-                    if(action.isConnected){refreshProgress(action);refreshPanel(action);}
+                    if(action.isConnected){refreshProgress(action);refreshPanel(action);syncBuildingFilters();}
                 });
             }
             const timer=document.createElement('div');timer.className='pe-ready-time has-text-advanced';timer.hidden=true;
@@ -329,6 +331,7 @@
             if(openActions.has(action.id)) openPanel(action);
             refreshProgress(action);
         }
+        syncBuildingFilters();
         if(pendingScroll && screen==='game' && nativeTabs().some(t=>t.li.classList.contains('is-active')&&t.index===pendingScroll.tab)){
             const saved=pendingScroll; pendingScroll=null;
             right.scrollTop=saved.top;
@@ -748,6 +751,76 @@
         try{localStorage.setItem(districtStorageKey,JSON.stringify([...collapsedDistricts]));}
         catch(error){ /* The current session remains usable if storage is unavailable. */ }
     }
+    // Native action state, not current DOM visibility, drives this filter:
+    // collapsed districts and filtered-out cards must still be evaluated.
+    function cityActionState(action){
+        const api=action.peAction;
+        const present=Boolean(api&&!action.hidden&&action.style.display!=='none'&&!action.classList.contains('is-hidden'));
+        return {
+            present,
+            available:present&&!api.old&&!api.manual&&api.hasCost&&Boolean(api.affordable?.())&&!api.storageBlocked?.(),
+            operating:present&&!api.old&&Boolean(api.operating?.())
+        };
+    }
+    function syncBuildingFilters(){
+        const city=document.getElementById('city');
+        if(!city||screen!=='game'||!city.getClientRects().length)return;
+        let bar=city.querySelector(':scope > #pe-building-filters');
+        if(!bar){
+            bar=document.createElement('div');bar.id='pe-building-filters';
+            bar.setAttribute('role','group');bar.setAttribute('aria-label','Building filters');
+            for(const [key,label] of [['all','All'],['available','Available'],['operating','Operating']]){
+                const button=document.createElement('button');button.type='button';button.dataset.filter=key;button.textContent=label;
+                button.addEventListener('click',()=>{
+                    buildingFilter=key;syncBuildingFilters();
+                    for(const card of city.querySelectorAll('.pe-card-action')){refreshProgress(card);refreshPanel(card);}
+                });
+                bar.append(button);
+            }
+            city.prepend(bar);
+        }
+        for(const button of bar.children){
+            const pressed=String(button.dataset.filter===buildingFilter);
+            if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+        }
+        let empty=city.querySelector(':scope > .pe-building-empty');
+        if(!empty){
+            empty=document.createElement('div');empty.className='pe-building-empty';empty.hidden=true;city.append(empty);
+        }
+        const matches=state=>state.present&&(buildingFilter==='all'||state[buildingFilter]);
+        let total=0;
+        const apply=action=>{
+            const state=cityActionState(action),show=matches(state);
+            // Never touch native style.display or hidden, which own unlock state.
+            const filtered=String(buildingFilter!=='all'&&!show);
+            if(action.dataset.peFiltered!==filtered)action.dataset.peFiltered=filtered;
+            if(show)total++;
+            return state;
+        };
+        for(const district of city.querySelectorAll(':scope > .pe-district')){
+            let available=0,matching=0;
+            for(const action of district.querySelectorAll(':scope > .action[id]')){
+                const state=apply(action);
+                if(state.available)available++;
+                if(matches(state))matching++;
+            }
+            const filtered=String(buildingFilter!=='all'&&matching===0);
+            if(district.dataset.peFiltered!==filtered)district.dataset.peFiltered=filtered;
+            const count=district.querySelector(':scope > .pe-district-heading > .pe-district-count');
+            if(count){
+                const value=available?String(available):'';
+                if(count.textContent!==value)count.textContent=value;
+                count.hidden=!available;
+                const label=available+' affordable building '+(available===1?'type':'types');
+                if(count.getAttribute('aria-label')!==label)count.setAttribute('aria-label',label);
+            }
+        }
+        // Native settings can disable district labels; filtering still works.
+        for(const action of city.querySelectorAll(':scope > .action[id]'))apply(action);
+        empty.hidden=buildingFilter==='all'||total>0;
+        const message=buildingFilter==='operating'?'No operating buildings':'No affordable buildings';
+        if(!empty.hidden&&empty.textContent!==message)empty.textContent=message;
+    }
     const openMilitary=new Set();
     function installDistrict(district){
             const entry=district.peDistrict;if(!entry||district.querySelector(':scope > .pe-district-heading'))return;
@@ -768,7 +841,8 @@
                 if(infoOpen)entry.render(panel);
             };
             info.addEventListener('click',event=>{event.stopPropagation();infoOpen=!infoOpen;syncInfo();});
-            heading.append(info,button);heading.after(panel);
+            const count=document.createElement('span');count.className='pe-district-count';count.hidden=true;
+            heading.append(count,info,button);heading.after(panel);
             const sync=()=>{
                 const open=!collapsedDistricts.has(district.id);
                 district.dataset.peCollapsed=String(!open);
@@ -873,6 +947,7 @@
             const value='Evolving · '+Math.round(progress.value/progress.max*100)+'%';
             if(label.textContent!==value)label.textContent=value;
         }
+        syncBuildingFilters();
         document.querySelectorAll('#mainColumn .action.pe-open').forEach(refreshPanel);
         document.querySelectorAll('#mainColumn .action[id]').forEach(refreshProgress);
         document.querySelectorAll('#resources > .resource').forEach(row=>{

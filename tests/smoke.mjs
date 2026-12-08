@@ -565,6 +565,60 @@ try {
         assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
         await second.locator('.pe-district-toggle').click();
         assert.ok(await second.locator('.action').isVisible());
+        // Filters are independent of saved district collapse. Counts must
+        // stay live for hidden cards, including cards inside closed groups.
+        const filters=page.locator('#pe-building-filters');
+        const selectFilter=async key=>filters.locator('button[data-filter="'+key+'"]').click();
+        const count=district.locator('.pe-district-count');
+        assert.equal(await count.innerText(),'2');
+        const savedCollapse=await page.evaluate(()=>localStorage.getItem('physics-evolved.ui.collapsed-districts.v1'));
+        await selectFilter('available');
+        assert.ok(await district.isVisible());
+        assert.equal(await second.isVisible(),false);
+        assert.equal(await powered.isVisible(),false,'Filter must not expand closed district');
+        assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
+        await page.evaluate(()=>{
+            const waiting=document.getElementById('pe-waiting');
+            waiting.peAction.affordable=()=>true;
+            document.dispatchEvent(new Event('pe-action-complete'));
+        });
+        assert.equal(await count.innerText(),'3','Closed district count updates from native affordability');
+        await page.evaluate(()=>{
+            const waiting=document.getElementById('pe-waiting');
+            waiting.peAction.affordable=()=>false;
+            document.dispatchEvent(new Event('pe-action-complete'));
+        });
+        assert.equal(await count.innerText(),'2');
+        await selectFilter('operating');
+        assert.ok(await district.isVisible());
+        assert.equal(await second.isVisible(),false);
+        await page.evaluate(()=>{
+            const powered=document.getElementById('pe-powered');
+            powered.dataset.inactive='yes';
+            document.dispatchEvent(new Event('pe-action-complete'));
+        });
+        assert.equal(await district.isVisible(),false);
+        assert.ok(await page.locator('#city > .pe-building-empty').isVisible());
+        await page.evaluate(()=>{
+            delete document.getElementById('pe-powered').dataset.inactive;
+            document.dispatchEvent(new Event('pe-action-complete'));
+        });
+        assert.ok(await district.isVisible(),'Filtered-out district can reappear without being expanded');
+        assert.equal(await page.locator('#city > .pe-building-empty').isVisible(),false);
+        await selectFilter('all');
+        assert.ok(await second.isVisible());
+        assert.equal(await page.evaluate(()=>localStorage.getItem('physics-evolved.ui.collapsed-districts.v1')),savedCollapse);
+        // Exercise card-level filtering in an expanded district.
+        await district.locator('.pe-district-toggle').click();
+        await selectFilter('available');
+        assert.ok(await powered.isVisible());
+        assert.equal(await district.locator('#pe-waiting').isVisible(),false);
+        await selectFilter('operating');
+        assert.ok(await powered.isVisible());
+        assert.equal(await district.locator('#pe-ready').isVisible(),false);
+        await selectFilter('all');
+        assert.ok(await district.locator('#pe-waiting').isVisible());
+        await district.locator('.pe-district-toggle').click();
         await second.evaluate(el=>el.remove());
         assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
         assert.equal(await powered.isVisible(),false);
@@ -578,11 +632,13 @@ try {
         await district.locator('.pe-district-toggle').waitFor({state:'visible'});
         assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
         assert.equal(await powered.isVisible(),false);
+        await page.locator('#pe-building-filters button[data-filter="operating"]').click();
         // Full reload uses the same browser origin/storage but a new JS realm.
         await page.reload();
         await page.locator('#pe-sections').waitFor();
         await page.evaluate(mountDistrictFixture);
         await district.locator('.pe-district-toggle').waitFor({state:'visible'});
+        assert.equal(await page.locator('#pe-building-filters button[data-filter="all"]').getAttribute('aria-pressed'),'true');
         assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
         assert.equal(await powered.isVisible(),false);
         await district.locator('.pe-district-heading h3').click();
