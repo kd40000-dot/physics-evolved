@@ -521,10 +521,12 @@
         const storage=Boolean(action.peAction.storageBlocked?.());
         const affordable=action.peAction.affordable?.() ?? true;
         action.dataset.peAffordability=affordable?'met':storage?'storage':'waiting';
+        action.dataset.peOperating=String(Boolean(action.peAction.operating?.()));
         const header=action.querySelector(':scope > a.button');
         if(header){
             if(!affordable&&storage)syncDangerColor();
-            if(!affordable&&storage)header.setAttribute('aria-description','Insufficient storage capacity');
+            const stateLabel=[!affordable?(storage?'Insufficient storage capacity':'Insufficient resources'):'',action.dataset.peOperating==='true'?'Operating':''].filter(Boolean).join('; ');
+            if(stateLabel){if(header.getAttribute('aria-description')!==stateLabel)header.setAttribute('aria-description',stateLabel);}
             else header.removeAttribute('aria-description');
         }
         const activation=action.querySelector('.pe-activation');
@@ -684,7 +686,8 @@
             a.textContent=name; b.textContent=value; item.append(a,b); return item;
         };
         const items=[];
-        if(data.capacity!==null) items.push(line('Capacity',data.capacity));
+        if(data.exactAmount!==undefined)items.push(line('Amount',data.exactAmount));
+        if(data.capacity!==null) items.push(line('Capacity',data.exactCapacity??data.capacity));
         if(data.rate!==null&&data.rate!==undefined)items.push(line('Net rate',data.rate+'/s'));
         if(data.seconds!==null && Number.isFinite(data.seconds)) items.push(line(data.direction,timeLabel(data.seconds)));
         for(const type of ['Storage','Production','Crafting']) {

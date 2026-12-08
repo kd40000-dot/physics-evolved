@@ -201,6 +201,19 @@ try {
     });
     assert.deepEqual(compactCosts.map(x=>x.display),['617.5','1.06K','1.38K','12.45K','125K','1.25M','1.25B','1M']);
     assert.deepEqual(compactCosts.map(x=>x.exact),['617.5','1058','1381.7','12450','125000','1250000','1250000000','999999']);
+    const compactSidebar=await page.evaluate(()=>{
+        const row=document.getElementById('resRNA'),count=document.getElementById('cntRNA');
+        const vm=row.__vue__,res=vm.$data,original=res.amount;
+        try{
+            return [617.5,1058,1381.7,12450,1250000,999999].map(amount=>{
+                res.amount=amount;row.peResource.sync();
+                return {text:count.textContent,exact:count.getAttribute('aria-label'),snapshot:row.peResource.snapshot().exactAmount,vue:vm.$options.filters.size(amount)};
+            });
+        }finally{res.amount=original;row.peResource.sync();}
+    });
+    assert.deepEqual(compactSidebar.map(x=>x.text),['617.5','1.06K','1.38K','12.45K','1.25M','1M']);
+    assert.ok(compactSidebar.every(x=>x.exact===x.snapshot&&x.text===x.vue),'Native and immediate sidebar formatting must agree');
+    assert.ok(await page.locator('#main').evaluate(el=>getComputedStyle(el).fontFamily.includes('system-ui')),'Proportional interface font');
     // Native-shaped long-label fixture, rendered inside the real mobile panel.
     // Test both one-line and fallback cases independently of the device width.
     const costLayout=await membrane.evaluate(el=>{
@@ -462,7 +475,7 @@ try {
             city.append(district);
             district.peDistrict={target:district.querySelector('h3'),render:panel=>{panel.textContent='Native district description';}};
             for(const node of district.querySelectorAll('.action')){
-                node.peAction={label:'Build',hasCost:true,old:false,affordable:()=>node.id!=='pe-waiting',storageBlocked:()=>false,progress:()=>node.id==='pe-waiting'?.5:1,timer:()=>'',render:target=>{target.textContent='Native effects';},run:()=>{}};
+                node.peAction={label:'Build',hasCost:true,old:false,operating:()=>node.id==='pe-powered',affordable:()=>node.id!=='pe-waiting',storageBlocked:()=>false,progress:()=>node.id==='pe-waiting'?.5:1,timer:()=>'',render:target=>{target.textContent='Native effects';},run:()=>{}};
             }
             const powered=district.querySelector('#pe-powered');
             powered.peOriginalOn=powered.querySelector('.on');
@@ -490,6 +503,10 @@ try {
             return {sameHeight:Math.abs(cards[0].height-cards[1].height)<=2,contrast:getComputedStyle(r).backgroundColor!==getComputedStyle(w).backgroundColor,inside:p.querySelector('.pe-activation .on')===p.peOriginalOn,indented:cards.every(c=>c.left-heading.left>=10&&c.right<=districtRect.right+1),rail:rail.width==='3px'&&rail.display!=='none'&&railTop<=cards[0].top+2&&railBottom>=cards[2].bottom-2&&cards.every(c=>c.left>=districtRect.left+parseFloat(rail.left)+parseFloat(rail.width)+5)};
         });
         assert.deepEqual(geometry,{sameHeight:true,contrast:true,inside:true,indented:true,rail:true});
+        assert.equal(await powered.getAttribute('data-pe-operating'),'true');
+        assert.ok(await powered.evaluate(el=>getComputedStyle(el).boxShadow!=='none'),'Operating card has a visible marker');
+        assert.equal(await district.locator('#pe-ready').getAttribute('data-pe-operating'),'false');
+        assert.ok(await district.locator('#pe-waiting .pe-affordability > span').evaluate(el=>getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)'),'Waiting meter has a visible fill');
         assert.equal(await district.locator('.pe-district-info').isVisible(),false);
         assert.ok(await powered.isVisible());
         const infoToggle=district.locator('.pe-district-info-toggle');

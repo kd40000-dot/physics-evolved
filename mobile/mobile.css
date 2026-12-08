@@ -748,12 +748,14 @@ html.pe #main .content .action.pe-card-action .pe-cost-number {
    are placed inside their district by the engine bridge, before Vue binding. */
 html.pe {
     --pe-district-rail:color-mix(in srgb,currentColor 65%,transparent);
-    --pe-ready-bg:color-mix(in srgb,currentColor 9%,transparent);
+    --pe-ready-bg:color-mix(in srgb,currentColor 18%,transparent);
     --pe-waiting-bg:transparent;
+    --pe-progress-color:#d9b44a;
+    --pe-operating-color:#62bd83;
 }
-html.pe.dracula { --pe-district-rail:#bd93f9; --pe-ready-bg:#3b3e4c; --pe-waiting-bg:#282a36; }
-html.pe:is(.light,.gruvboxLight) { --pe-district-rail:#78629b; --pe-ready-bg:#fff; --pe-waiting-bg:#e9e7e2; }
-html.pe:is(.gruvboxDark,.gruvboxDarkRG) { --pe-district-rail:#d3869b; --pe-ready-bg:#3c3836; --pe-waiting-bg:#282828; }
+html.pe.dracula { --pe-district-rail:#bd93f9; --pe-ready-bg:#535765; --pe-waiting-bg:#282a36; --pe-progress-color:#f1c75b; --pe-operating-color:#50fa7b; }
+html.pe:is(.light,.gruvboxLight) { --pe-district-rail:#78629b; --pe-ready-bg:#d1d6df; --pe-waiting-bg:#f2f0eb; --pe-progress-color:#976400; --pe-operating-color:#19753e; }
+html.pe:is(.gruvboxDark,.gruvboxDarkRG) { --pe-district-rail:#d3869b; --pe-ready-bg:#514a43; --pe-waiting-bg:#282828; --pe-progress-color:#fabd2f; --pe-operating-color:#b8bb26; }
 html.pe #city > .pe-district {
     position:relative; display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
     --pe-district-indent:14px;
@@ -870,3 +872,46 @@ html.pe .pe-foundry-disclosure > summary::before {
     border-right:1.5px solid currentColor; border-top:1.5px solid currentColor; transform:rotate(45deg);
 }
 html.pe .pe-foundry-disclosure[open] > summary::before { transform:rotate(135deg); }
+
+/* Alpha 12.13 — shared visual foundation. Theme and native font-size
+   settings remain authoritative; only the typeface becomes proportional. */
+html.pe body, html.pe #main, html.pe #pe-title, html.pe #topBar, html.pe #sideQueue,
+html.pe button, html.pe input, html.pe select, html.pe textarea {
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;
+}
+html.pe :is(.count,.diff,.pe-cost-value,.pe-resource-line,.calendar,.pe-ready-time,.pe-job-bulk) {
+    font-variant-numeric:tabular-nums;
+}
+html.pe #mainColumn .action.pe-card-action[data-pe-affordability="met"] {
+    background:var(--pe-ready-bg) !important;
+}
+html.pe #mainColumn .action.pe-card-action:is([data-pe-affordability="waiting"],[data-pe-affordability="storage"]) {
+    background:var(--pe-waiting-bg) !important;
+}
+html.pe #mainColumn .action.pe-card-action[data-pe-affordability="waiting"] > a.button .aTitle { opacity:.72; }
+html.pe #mainColumn .action.pe-card-action[data-pe-affordability="waiting"] > .pe-affordability > span {
+    background:var(--pe-progress-color); opacity:1;
+}
+/* Inset marker preserves card geometry and does not compete with district rail. */
+html.pe #mainColumn .action.pe-card-action[data-pe-operating="true"] {
+    box-shadow:inset 3px 0 0 var(--pe-operating-color);
+}
+html.pe #mainColumn .action.pe-card-action[data-pe-operating="true"] > a.button { padding-left:9px; }
+html.pe #mainColumn .action.pe-card-action[data-pe-operating="true"]:has(> .special:not([style*="display: none"])) > a.button { padding-left:26px; }
+html.pe #resources { container-type:inline-size; }
+html.pe #resources > .resource.pe-resource-row > div:first-child .res { font-size:.76rem; }
+html.pe #resources > .resource.pe-resource-row > .diff { opacity:.82; }
+html.pe #resources > .resource.pe-resource-row > div:first-child .count { font-size:.75rem; }
+html.pe #resources > .resource.pe-resource-row:not(.crafted) > div:first-child .count { text-align:left; }
+/* On wider sidebars fit name and compact quantity on line one, with the
+   rate below. Narrow panes keep name on its own line rather than truncating
+   a quantity. Crate buttons retain their existing dedicated slot. */
+@container (min-width: 168px) {
+    html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) {
+        grid-template-columns:minmax(0,1fr) minmax(0,43%) 24px;
+        column-gap:3px;
+    }
+    html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) > div:first-child .res { grid-area:1 / 1; }
+    html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) > div:first-child .count { grid-area:1 / 2; text-align:right; }
+    html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) > .diff { grid-area:2 / 1 / 3 / 3; }
+}

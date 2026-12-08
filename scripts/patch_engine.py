@@ -40,6 +40,7 @@ replace('    popover(id,function(){ return undefined; },{\n        in: function(
                 document.dispatchEvent(new Event('pe-action-complete'));
             },
             hasCost: Boolean(c_action.cost) && !old,
+            operating: () => !old && Boolean(c_action.powered && peNode.querySelector('.on') && Number(global[action]?.[type]?.on)>0),
             affordable: () => !old && checkAffordable(c_action,false,['genes','blood'].includes(action)),
             storageBlocked: () => !old && peStorageBlocked(c_action,['genes','blood'].includes(action)),
             canQueue: () => !old && (action === 'tech' ? Boolean(global.tech.r_queue) && !(c_action.no_queue && c_action.no_queue()) && global.r_queue.queue.length < global.r_queue.max && !global.r_queue.queue.some(item=>item.id===id) :
@@ -129,7 +130,10 @@ path.write_text(s)
 # Resource presentation uses the same formatter and source state as the Vue row.
 path = Path(sys.argv[1]) / 'src/resources.js'
 s = path.read_text()
-replace('return value ? sizeApproximation(value,0) : value;', 'return value ? sizeApproximation(value,2) : value;')
+# Shared compact formatter keeps both Vue and synchronous repaint consistent.
+replace("import { templeCount, actions } from './actions.js';", "import { templeCount, actions, peCompactCost } from './actions.js';")
+replace('return value ? sizeApproximation(value,0) : value;', 'return peCompactCost(value,2);')
+replace('                return sizeApproximation(value,2);\n            },\n            namespace(val){', '                return peCompactCost(value,2);\n            },\n            namespace(val){')
 # Only the sidebar count omits capacity; retain the authoritative max in expanded details.
 replace('{{ amount | size }} / {{ max | size }}</span></div></div>', '{{ amount | size }}</span></div></div>')
 replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = document.getElementById(`res${name}`);
@@ -198,7 +202,7 @@ replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = d
                     if(Number.isFinite(val)&&val!==0)sources.push({type:title,label:label.replace(/\\+.+$/,''),value:(val>0?'+':'')+format(val,3)+(raw.endsWith('%')?'%':'')});
                 }
             }
-            return { crafting, name:res.name.replace('_',' '), amount:format(res.amount), capacity:capped?format(res.max):null,
+            return { crafting, name:res.name.replace('_',' '), amount:format(res.amount), exactAmount:String(res.amount), exactCapacity:capped?String(res.max):null, capacity:capped?format(res.max):null,
                 count:crafted?format(res.amount):(format(res.amount)+' / '+format(res.max)),
                 rate:format(rate), seconds, direction:rate<0?'To empty':'To capacity', sources };
         };
@@ -211,7 +215,9 @@ replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = d
                 const fullness = res.max > 0 ? Math.max(0,Math.min(100,res.amount/res.max*100)) : 0;
                 const level = Math.round(fullness*10)/10+'%';
                 if(peRow.style.getPropertyValue('--pe-storage')!==level) peRow.style.setProperty('--pe-storage',level);
-                const expected = format(res.amount);
+                const expected = peCompactCost(name === 'Horseshoe' && !global.race['hooved'] && eventActive('fool',2023) && res.max < 0 ? 5 : res.amount,2);
+                const exact = String(res.amount);
+                if(count.getAttribute('aria-label')!==exact)count.setAttribute('aria-label',exact);
                 if (count.textContent !== expected) {
                     // Vue's VNode retains a reference to its original text node.
                     // Replacing textContent detaches that node and freezes subsequent updates.
@@ -270,9 +276,9 @@ s += '''
 // Presentation-only formatter for expanded action costs. Keep native
 // quantities and capacity checks unrounded, independent of display notation.
 const peCostNumberFormat = new Intl.NumberFormat(undefined,{maximumFractionDigits:2,useGrouping:false});
-function peCompactCost(value){
+export function peCompactCost(value,precision=1){
     const n=Number(value);
-    if(!Number.isFinite(n)||Math.abs(n)<1000)return sizeApproximation(n,1);
+    if(!Number.isFinite(n)||Math.abs(n)<1000)return sizeApproximation(n,precision);
     const suffixes=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc'];
     let tier=Math.floor(Math.log10(Math.abs(n))/3);
     if(tier>=suffixes.length)return n.toExponential(2).replace(/(\\.\\d*?[1-9])0+e|\\.0+e/,'$1e').replace('e+','e');
