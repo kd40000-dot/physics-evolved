@@ -452,7 +452,7 @@ try {
     // Native-shaped fixture: ensure rail hierarchy, persistent district collapse,
     // preserved activation listener, and same collapsed height as other cards.
     {
-        const mountDistrictFixture=()=>{
+        const mountDistrictFixture=(checkBeforePaint=false)=>{
             const district=document.createElement('div');district.id='city-dist-pe-test';district.className='city pe-district';
             district.innerHTML='<div><h3 class="name has-text-warning">Military Complex</h3></div><div class="action" id="pe-powered"><a class="button"><span class="aTitle">Barracks</span><span class="count">2</span></a><span role="button" class="on">2</span><span role="button" class="off">0</span></div><div class="action" id="pe-ready"><a class="button"><span class="aTitle">Bank</span></a></div><div class="action" id="pe-waiting"><a class="button"><span class="aTitle">Quarry</span></a></div>';
             let city=document.querySelector('#city');
@@ -467,6 +467,11 @@ try {
             const powered=district.querySelector('#pe-powered');
             powered.peOriginalOn=powered.querySelector('.on');
             powered.peOriginalOn.addEventListener('click',()=>{powered.dataset.activated='yes';});
+            if(checkBeforePaint){
+                const hiddenBefore=getComputedStyle(powered).display==='none';
+                window.peInstallDistrict(district);
+                return {hiddenBefore,hiddenAfter:getComputedStyle(powered).display==='none',collapsed:district.dataset.peCollapsed};
+            }
         };
         await page.evaluate(mountDistrictFixture);
         const district=page.locator('#city-dist-pe-test');
@@ -495,14 +500,35 @@ try {
         assert.ok(await powered.isVisible());
         await infoToggle.click();
         assert.equal(await district.locator('.pe-district-info').isVisible(),false);
+        // A second district stays open when the first is collapsed.
+        await page.evaluate(()=>{
+            const first=document.getElementById('city-dist-pe-test');
+            const second=document.createElement('div');second.id='city-dist-pe-second';second.className='city pe-district';
+            second.innerHTML='<div><h3>Second District</h3></div><div class="action" id="pe-second-action"><a class="button"><span class="aTitle">Workshop</span></a></div>';
+            second.peDistrict={target:second.querySelector('h3'),render:panel=>{panel.textContent='Other description';}};
+            second.querySelector('.action').peAction={label:'Build',hasCost:false,old:false,affordable:()=>true,storageBlocked:()=>false,progress:()=>null,timer:()=>'',render:()=>{},run:()=>{}};
+            first.after(second);
+            window.peInstallDistrict(second);
+        });
+        const second=page.locator('#city-dist-pe-second');
+        await second.locator('.pe-district-toggle').waitFor({state:'visible'});
         await district.locator('.pe-district-toggle').click();
+        assert.equal(await second.locator('.pe-district-toggle').getAttribute('aria-expanded'),'true');
+        assert.ok(await second.locator('.action').isVisible());
+        await second.locator('.pe-district-toggle').click();
+        assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
+        await second.locator('.pe-district-toggle').click();
+        assert.ok(await second.locator('.action').isVisible());
+        await second.evaluate(el=>el.remove());
         assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
         assert.equal(await powered.isVisible(),false);
         assert.equal(await district.locator('.pe-district-info').isVisible(),false);
         assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('physics-evolved.ui.collapsed-districts.v1')).includes('city-dist-pe-test')));
         // A native district redraw must not lose the saved collapsed state.
         await district.evaluate(el=>el.remove());
-        await page.evaluate(mountDistrictFixture);
+        // Mount and inspect synchronously before any animation frame can run.
+        const firstPaint=await page.evaluate(mountDistrictFixture,true);
+        assert.deepEqual(firstPaint,{hiddenBefore:true,hiddenAfter:true,collapsed:'true'});
         await district.locator('.pe-district-toggle').waitFor({state:'visible'});
         assert.equal(await district.locator('.pe-district-toggle').getAttribute('aria-expanded'),'false');
         assert.equal(await powered.isVisible(),false);
@@ -525,7 +551,52 @@ try {
         assert.equal(await powered.getAttribute('data-activated'),'yes');
         await powered.locator('.pe-details').click();
         assert.equal(await powered.locator('.on').isVisible(),false);
+        // Exercise real native tab navigation using the existing evolution save.
+        // The city is a fixture because the test save has not evolved yet.
+        const fixtureHost=await district.evaluate(el=>{
+            const host=el.parentElement,tab=document.querySelector('#evolution');
+            if(!host.dataset.peFixture||!tab)return false;
+            tab.append(host);return true;
+        });
+        if(fixtureHost){
+            await district.locator('.pe-district-toggle').click();
+            await page.locator('#pe-menu').click();
+            await page.locator('[data-workspace=options]').click();
+            assert.equal(await powered.isVisible(),false);
+            assert.equal(await page.evaluate(()=>window.peHandleBack()),true);
+            assert.equal(await page.evaluate(()=>window.peHandleBack()),true);
+            await page.locator('#evolution-rna').waitFor({state:'visible'});
+            await page.evaluate(()=>{const el=document.getElementById('city-dist-pe-test');if(el){const host=el.parentElement;el.remove();if(host.dataset.peFixture)host.remove();}});
+            const afterTab=await page.evaluate(mountDistrictFixture,true);
+            assert.deepEqual(afterTab,{hiddenBefore:true,hiddenAfter:true,collapsed:'true'});
+            await district.locator('.pe-district-toggle').waitFor({state:'visible'});
+            assert.equal(await powered.isVisible(),false);
+            await district.locator('.pe-district-toggle').click();
+            assert.ok(await powered.isVisible());
+        }
         await district.evaluate(el=>{const host=el.parentElement;el.remove();if(host.dataset.peFixture)host.remove();});
+    }
+    // Native-shaped foundry row: no second name/count, no broken resource
+    // words, and no loss of native allocation controls.
+    {
+        await page.evaluate(()=>{
+            const host=document.createElement('section');host.id='pe-foundry-fixture';host.className='content';
+            host.innerHTML='<div id="foundry"><div class="job pe-foundry-row"><div class="job_label foundry"><h3>Crafters Assigned</h3><span class="count">2 / 2</span></div><details class="pe-native-disclosure pe-foundry-disclosure"><summary aria-label="Crafters Assigned details">Details</summary><div class="pe-native-info">Native description</div></details></div><div class="job pe-foundry-row"><div class="job_label"><h3>Plywood</h3><span class="count">1</span></div><div class="controls"><span class="sub">«</span><span class="add">»</span></div><details class="pe-native-disclosure pe-foundry-disclosure"><summary aria-label="Plywood details">Details</summary><div class="pe-native-info">Native production details</div></details></div></div>';
+            document.querySelector('#mainColumn').append(host);
+            host.querySelector('.add').addEventListener('click',()=>{host.dataset.clicked='yes';});
+        });
+        const row=page.locator('#pe-foundry-fixture .pe-foundry-row').last();
+        const layout=await row.evaluate(el=>{
+            const title=el.querySelector('h3'),count=el.querySelector('.count'),summary=el.querySelector('summary');
+            const a=title.getBoundingClientRect(),b=count.getBoundingClientRect(),c=el.querySelector('.controls').getBoundingClientRect();
+            return {singleLine:getComputedStyle(title).whiteSpace==='nowrap',noDuplicate:summary.textContent==='Details'&&getComputedStyle(summary).fontSize==='0px',aligned:Math.abs((a.top+a.bottom-b.top-b.bottom)/2)<=2,controlsFit:c.right<=summary.getBoundingClientRect().left+1};
+        });
+        assert.deepEqual(layout,{singleLine:true,noDuplicate:true,aligned:true,controlsFit:true});
+        await row.locator('.add').click();
+        assert.equal(await page.locator('#pe-foundry-fixture').getAttribute('data-clicked'),'yes');
+        await row.locator('summary').click();
+        assert.ok(await row.locator('.pe-native-info').isVisible());
+        await page.locator('#pe-foundry-fixture').evaluate(el=>el.remove());
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);

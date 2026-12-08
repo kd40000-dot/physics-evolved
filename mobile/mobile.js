@@ -277,6 +277,8 @@
         syncTabs();
         installResources();
         installAdvanced();
+        // Restore district state before decorating its actions in this frame.
+        installGroupedDetails();
         for(const action of right.querySelectorAll('.action[id]')) {
             if(!action.peAction || action.querySelector(':scope > .pe-details')) continue;
             const anchor=action.querySelector(':scope > a.button, :scope > span.oldTech');
@@ -745,11 +747,12 @@
         catch(error){ /* The current session remains usable if storage is unavailable. */ }
     }
     const openMilitary=new Set();
-    function installGroupedDetails(){
-        for(const district of document.querySelectorAll('#city > .pe-district')){
-            const entry=district.peDistrict;if(!entry||district.querySelector(':scope > .pe-district-heading'))continue;
+    function installDistrict(district){
+            const entry=district.peDistrict;if(!entry||district.querySelector(':scope > .pe-district-heading'))return;
             const heading=entry.target.parentElement;
-            if(!heading)continue;
+            if(!heading)return;
+            // Publish the saved state synchronously, before the next paint.
+            district.dataset.peCollapsed=String(collapsedDistricts.has(district.id));
             heading.classList.add('pe-district-heading');
             const button=document.createElement('button');button.type='button';button.className='pe-district-toggle';
             button.setAttribute('aria-label',entry.target.textContent.trim()+' district');
@@ -789,7 +792,12 @@
             button.addEventListener('click',event=>{event.stopPropagation();toggle();});
             heading.addEventListener('click',event=>{if(!button.contains(event.target)&&!info.contains(event.target))toggle();});
             sync();
-        }
+    }
+    // Called at the end of native district creation; early initial loading
+    // is covered by the CSS gate and installGroupedDetails fallback.
+    window.peInstallDistrict=installDistrict;
+    function installGroupedDetails(){
+        for(const district of document.querySelectorAll('#city > .pe-district'))installDistrict(district);
         for(const garrison of document.querySelectorAll('#garrison,#c_garrison')){
             for(const group of garrison.querySelectorAll('.header,.tactics,.launch')){
                 const entries=group.peMilitaryInfo;if(!entries?.size||group.querySelector('.pe-military-toggle'))continue;

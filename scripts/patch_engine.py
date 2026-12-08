@@ -450,6 +450,9 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
             const box=$(panel);box.empty();
             if(content)box.append(typeof content==='function'?content({this:peTarget,popper:box}):content);
         }};
+        // Apply the persisted preference in the native draw call, not on
+        // the next 500 ms refresh. CSS masks any uninitialized district.
+        window.peInstallDistrict?.(district);
         return;
     }
     const military=peTarget?.closest('#garrison,#c_garrison');
@@ -484,10 +487,16 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
             const details=document.createElement('details');details.className='pe-native-disclosure';
             const summary=document.createElement('summary');
             const title=(target.getAttribute('aria-label')||target.textContent||'').trim();
-            summary.textContent=title&&title.length<=55&&!/^[\\d\\s.,/%+-]+$/.test(title)?title:'Details';
+            const foundryRow=anchor.matches('.job')&&anchor.parentElement?.matches('#foundry,#skilledServants');
+            summary.textContent=foundryRow?'Details':title&&title.length<=55&&!/^[\\d\\s.,/%+-]+$/.test(title)?title:'Details';
             const panel=document.createElement('div');panel.className='pe-native-info';
             details.append(summary,panel);
-            if(anchor.matches('tr')){
+            if(foundryRow){
+                anchor.classList.add('pe-foundry-row');
+                details.classList.add('pe-foundry-disclosure');
+                summary.setAttribute('aria-label',(anchor.querySelector('h3')?.textContent.trim()||'Crafter')+' details');
+                anchor.append(details);
+            }else if(anchor.matches('tr')){
                 const td=anchor.lastElementChild;if(td)td.append(details);else return;
             }else if(anchor.matches('li'))anchor.append(details);
             else anchor.after(details);

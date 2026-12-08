@@ -765,6 +765,10 @@ html.pe #city > .pe-district::before {
     background:var(--pe-district-rail); border-radius:2px; pointer-events:none; z-index:1;
 }
 html.pe #city > .pe-district + .pe-district::before { top:40px; }
+/* Native draw creates the group before its mobile controls. Until its
+   persisted state is installed, never paint the transient expanded cards. */
+html.pe #city > [id^="city-dist-"]:not([data-pe-collapsed]) > .action { display:none !important; }
+html.pe #city > .pe-district:not([data-pe-collapsed])::before,
 html.pe #city > .pe-district[data-pe-collapsed="true"]::before { display:none; }
 html.pe #city > .pe-district > .pe-district-heading {
     display:flex; align-items:center; justify-content:space-between; height:30px; gap:3px;
@@ -826,3 +830,43 @@ html.pe #resources .pe-craft-table { width:100%; table-layout:fixed; border-coll
 html.pe #resources .pe-craft-table :is(th,td) { padding:3px 1px; border-bottom:1px solid #8884; text-align:right; font-weight:normal; color:inherit; overflow-wrap:break-word; }
 html.pe #resources .pe-craft-table :is(th,td):first-child { width:37%; text-align:left; }
 html.pe #resources .pe-craft-table thead th { font-weight:600; }
+
+/* Alpha 12.12: the native foundry header/count is the only title.
+   Keep the original +/- Vue controls inline; reserve a separate chevron. */
+html.pe #mainColumn :is(#foundry,#skilledServants) > .job.pe-foundry-row {
+    position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:minmax(34px,auto) auto; align-items:center;
+    width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+    padding:0 28px 0 3px; margin:0; gap:0 3px;
+}
+html.pe #mainColumn :is(#foundry,#skilledServants) > .pe-foundry-row > .job_label {
+    grid-area:1 / 1; display:grid; grid-template-columns:minmax(0,1fr) auto;
+    min-width:0; width:100%; align-items:center; gap:3px; margin:0;
+}
+html.pe #mainColumn :is(#foundry,#skilledServants) > .pe-foundry-row > .job_label > h3 {
+    min-width:0; width:auto; margin:0; font-size:.8rem; line-height:1.2;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; word-break:normal;
+}
+html.pe #mainColumn :is(#foundry,#skilledServants) > .pe-foundry-row > .job_label > span {
+    min-width:0; width:auto; margin:0; font-size:.76rem; white-space:nowrap; text-align:right;
+}
+html.pe #mainColumn :is(#foundry,#skilledServants) > .pe-foundry-row > .controls {
+    grid-area:1 / 2; display:flex; flex:none; gap:0; margin:0;
+}
+html.pe #mainColumn :is(#foundry,#skilledServants) > .pe-foundry-row > .controls > :is(.add,.sub) {
+    display:flex; align-items:center; justify-content:center; min-width:22px; min-height:28px; padding:0 2px;
+}
+html.pe #mainColumn :is(#foundry,#skilledServants) > .pe-foundry-row > .pe-foundry-disclosure {
+    grid-area:2 / 1 / 3 / 3; margin:0 -25px 0 0; width:auto; max-width:none;
+}
+html.pe .pe-foundry-disclosure > summary {
+    position:absolute; top:0; right:0; width:28px; height:34px;
+    box-sizing:border-box; display:flex; align-items:center; justify-content:center;
+    padding:0; list-style:none; font-size:0;
+}
+html.pe .pe-foundry-disclosure > summary::-webkit-details-marker { display:none; }
+html.pe .pe-foundry-disclosure > summary::before {
+    content:""; display:block; width:7px; height:7px;
+    border-right:1.5px solid currentColor; border-top:1.5px solid currentColor; transform:rotate(45deg);
+}
+html.pe .pe-foundry-disclosure[open] > summary::before { transform:rotate(135deg); }

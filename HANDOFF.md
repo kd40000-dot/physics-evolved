@@ -142,3 +142,9 @@
 - Browser regression verifies rail extent against first/last card, actual title-relative indentation, contrast, optional description, independent toggle, collapse, redraw and reload. Still requires real civilization device verification; fixtures do not prove all native unlock paths. Alpha 12.10 CI passed 47948161328. VersionCode 23.
 
 - Alpha 12.11 build #40 exposed an overly restrictive district card selector: #main .content #city excluded the case where #city itself is the content container. Scope directly to #mainColumn #city instead. Explicitly verify met/waiting state before retaining the computed-background contrast assertion; no test removed.
+
+
+## Alpha 12.12 — pre-paint district restoration and foundry rows
+- Device recording showed collapsed district cards flashing open on tab return, and repeated native foundry titles/counts. A synchronous native district hook applies stored state in the creation call. CSS masks action rows until that state is known, and frame installation provides a fallback. No change to saved collapse IDs or simulation rules.
+- Foundry/skilled servant native disclosure is attached to its own job row, uses a compact accessible chevron rather than duplicated label/count, and retains native inline +/- controls and original Vue-bound detail popup content. Single-line names use existing truncation policy; count width and control geometry are explicit.
+- Regressions check synchronous pre-paint gating, independent two-district toggles, redraw/reload, existing native Settings navigation with a district fixture, and foundry header/control geometry. Actual Civilization/Civics/Technology navigation with a progressed save is still device validation; the browser smoke starts at evolution. Alpha 12.11 CI passed 47951523944. VersionCode 24.
