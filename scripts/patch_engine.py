@@ -406,7 +406,10 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
             return;
         }
     }
-    if (['race','morale','powerStatus','topBarPlanet','topBarUniverse','topBarSimulation','astroSign','infoTimer'].includes(id) || /^(civ-|servant-)/.test(id)){
+    // Simple top-bar information (including a pet restored from a save)
+    // must live in the calendar panel, never beside the full-height game.
+    const peCalendarInfo=peTarget?.closest('#topBar') && !opts.in && !opts.out;
+    if (peCalendarInfo || ['race','morale','powerStatus','topBarPlanet','topBarUniverse','topBarSimulation','astroSign','infoTimer','playerPet'].includes(id) || /^(civ-|servant-)/.test(id)){
         const target=peTarget;
         if(target){
             const host=target.closest('.job') || target.closest('#race') || target.closest('#topBar');
@@ -505,7 +508,13 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
             }else if(anchor.matches('tr')){
                 const td=anchor.lastElementChild;if(td)td.append(details);else return;
             }else if(anchor.matches('li'))anchor.append(details);
-            else anchor.after(details);
+            else if(anchor.parentElement===document.body || anchor===document.body){
+                // A top-level flex sibling must never consume the game pane.
+                // Keep remaining complex native disclosures in their own host.
+                const host=anchor===document.body?document.getElementById('mainColumn'):anchor;
+                if(!host)return;
+                host.append(details);
+            }else anchor.after(details);
             details.peTarget=target;target.peNativeInfo.set(id,details);
             summary.addEventListener('click',event=>{
                 event.preventDefault();

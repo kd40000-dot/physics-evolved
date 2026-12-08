@@ -156,3 +156,8 @@
 - Remaining video-review roadmap: building filters/district summary counts, compact Civics/rival cards, standardized detail panels, collapsible log and quick actions, adjustable layout and preferences. Alpha 12.12 CI passed 48009797844. VersionCode 25.
 
 - Alpha 12.13 build #43 failed at the foundry fixture: the synthetic disclosures lacked the production `peTarget` association and were correctly removed by periodic stale-target cleanup. Fixed the fixture to supply the native association and explicitly test refresh survival, closing, and stale-target removal. Production cleanup unchanged; visual checks preceding the failure were reached, but full CI still pending.
+
+
+## Alpha 12.14 — restored-pet layout regression
+- Device screenshot showed only the header and a standalone "Rex (dog)" disclosure. Native drawPet() creates #playerPet .flair inside #topBar; the previous generic disclosure bridge could insert a details element after #topBar when it was still a body child, then the mobile installer moves #topBar into #mainColumn but leaves the disclosure as a flex sibling. The generic disclosure's flex:1 1 100% can consume the viewport. Route simple top-bar info into the existing calendar panel, preserve native pet click, contain other top-level fallback disclosures in their host and bound any escaped direct-body disclosure's flex sizing.
+- Regression uses a real native exported save with a restored dog and reloads at each smoke viewport, requiring visible gameplay, native pet disclosure inside the calendar and no escaped body-level disclosure. No save format, engine progression, or visual-foundation rollback. Alpha 12.13 CI passed 48024446149; real device fix remains unverified. VersionCode 26.

@@ -915,3 +915,9 @@ html.pe #resources > .resource.pe-resource-row:not(.crafted) > div:first-child .
     html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) > div:first-child .count { grid-area:1 / 2; text-align:right; }
     html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) > .diff { grid-area:2 / 1 / 3 / 3; }
 }
+
+/* Alpha 12.14: a late native informational disclosure must never collapse
+   the game's flex layout, even if a future upstream tooltip escapes its host. */
+html.pe body > :is(.pe-native-disclosure,.pe-tooltip-disclosure) {
+    flex:0 1 auto; max-height:20vh; overflow:auto;
+}

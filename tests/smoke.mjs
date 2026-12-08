@@ -633,6 +633,28 @@ try {
         assert.equal(await row.locator('.pe-native-disclosure').count(),0);
         await page.locator('#pe-foundry-fixture').evaluate(el=>el.remove());
     }
+    // Reproduce a real restored pet using the native save export format.
+    // Native startup calls drawPet(); no synthetic disclosure or mobile hook.
+    await page.evaluate(()=>{
+        const save=JSON.parse(LZString.decompressFromBase64(window.exportGame()));
+        save.race.pet={type:'dog',name:0,color:'black',pattern:'solid',event:0,pet:0};
+        localStorage.setItem('evolved',LZString.compressToUTF16(JSON.stringify(save)));
+    });
+    await page.reload();
+    await page.locator('#pe-sections').waitFor({state:'visible'});
+    await page.locator('#playerPet .flair').waitFor({state:'visible'});
+    const petLabel=await page.locator('#playerPet .flair').getAttribute('aria-label');
+    assert.ok(petLabel?.includes('(dog)'));
+    assert.equal(await page.locator('body > .pe-native-disclosure').count(),0,'Pet tooltip must not escape the calendar');
+    assert.ok(await page.locator('#main').evaluate(el=>el.getBoundingClientRect().height>innerHeight*.5),'Game retains its viewport with a restored pet');
+    assert.ok(await page.locator('#resRNA').isVisible());
+    assert.ok(await page.locator('#evolution-rna').isVisible());
+    assert.ok(await page.locator('#msgQueue').isVisible());
+    await page.locator('#topBar .pe-calendar-toggle').click();
+    assert.ok(await page.locator('#playerPetPop').isVisible(),'Native pet name available in calendar details');
+    assert.ok(petLabel.startsWith((await page.locator('#playerPetPop').innerText()).trim()));
+    await page.locator('#topBar .pe-calendar-toggle').click();
+    assert.equal(await page.locator('#topBar .pe-calendar-info').isVisible(),false);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
     await page.close();
