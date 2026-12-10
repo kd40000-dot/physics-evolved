@@ -738,3 +738,153 @@ b = s.index('    else if (max !== -1', a)
 assert 'showTrigger()' in s[a:b] and 'trigModal' in s[a:b]
 s = s[:a] + "    if (stackable){\n        res_container.append($('<span class=\"pe-storage-placeholder\" aria-hidden=\"true\"></span>'));\n    }\n" + s[b:]
 path.write_text(s)
+
+
+# Espionage cards: build native Vue templates before binding, so live values,
+# original visibility predicates and action handlers survive redraws.
+path = Path(sys.argv[1]) / 'src/civics.js'
+s = path.read_text()
+start = s.index('export function foreignGov(){')
+end = s.index('function spyDesc(i){', start)
+part = s[start:end]
+modal_start = s.index('function drawEspModal(gov){')
+modal_end = s.index('function taxCap(min){', modal_start)
+modal = s[modal_start:modal_end]
+# Transfer the native mission implementations without copying their economics.
+mstart = modal.index('            influence(g){')
+mend = modal.index('\n        }\n    });', mstart)
+mission_methods = modal[mstart:mend]
+mission_methods = mission_methods.replace('gov${gov}', 'gov${g}')
+import re
+mission_methods, n = re.subn(r"vBind\(\{el: '#espModal'\},'destroy'\);\s*\$\('\.modal-background'\)\.click\(\);\s*(?:\$\('#popGov'\)\.hide\(\);\s*)?clearPopper\(\);", 'this.peFinishMission(g);', mission_methods)
+assert n == 5
+# Transfer native mission tooltip descriptions and warning predicates to inline text.
+dstart = modal.index("            let desc = '';")
+dend = modal.index('            return $(\x60${warn}<div>${desc}</div>\x60);', dstart)
+description = modal[dstart:dend]
+description = description.replace('let warn = \'\';', "let warn = '';")
+description += '            return {desc,warn: Boolean(warn)};'
+# Remove the old modal factory and hover popovers from this screen only.
+part = part.replace("""        var modal = {
+            template: '<div id="modalBox" class="modalBox"></div>'
+        };
+
+""", '')
+part = part.replace('let gov = $(\x60<div id="gov${i}" class="foreign"','let gov = $(\x60<div id="gov${i}" class="foreign pe-intel-card"')
+assert 'pe-intel-card' in part
+anchor = '            foreign.append(gov);\n'
+assert part.count(anchor) == 1
+part = part.replace(anchor, '''            // Preserve the native name/status expressions as a single header.
+            const name=$('<span class="pe-intel-name"></span>');
+            name.append(gov.children());
+            const header=$(\x60<button type="button" class="pe-intel-heading" :aria-expanded="String(peOpen[${i}])" @click="peToggle(${i})"></button>\x60);
+            header.append(name,$('<span class="pe-intel-chevron" aria-hidden="true"></span>'));
+            gov.append(header);
+            const summary=$(\x60<div class="pe-intel-summary" v-show="t.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy"><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5" r="2"/><path d="M2 13v-2a4 4 0 0 1 8 0v2M11 3a2 2 0 0 1 0 4m1 2a3 3 0 0 1 2 3"/></svg>Spies: {{ f${i}.spy }}</span><span v-show="f${i}.trn > 0">Training: {{ f${i}.trn }}</span><span v-show="f${i}.sab > 0">{{ f${i}.act | sab }}: {{ f${i}.sab }}</span></div>\x60);
+            gov.append(summary);
+            const panel=$(\x60<div class="pe-intel-panel" v-show="peOpen[${i}]"></div>\x60);
+            const intel=$('<section class="pe-intel-section"><h3 class="has-text-warning">Intelligence</h3><div class="pe-intel-group pe-intel-stats"></div></section>');
+            // Do not show the intelligence heading for an occupied/annexed/
+            // purchased power when all original intelligence is hidden.
+            intel.attr('v-show',\x60!f${i}.occ && !f${i}.anx && !f${i}.buy\x60);
+            panel.append(intel);
+            gov.append(panel);
+            foreign.append(gov);
+''')
+part = part.replace('            let actions = $(\x60<div></div>\x60);','            let actions = $(\x60<div class="pe-intel-group pe-intel-actions"></div>\x60);')
+part = part.replace('@click="trigModal(${i})"','@click="peToggleMissions(${i})" :aria-expanded="String(peMissions[${i}])"')
+part = part.replace("${loc('tech_spy')}: {{ f${i}.spy }}", "Train spy")
+anchor = '            gov.append(actions);'
+assert part.count(anchor) == 1
+part = part.replace(anchor, '''            const operations=$('<section class="pe-intel-section"><h3 class="has-text-warning">Operations</h3></section>');
+            operations.attr('v-show',\x60t.spy >= 1 || !${global.settings.showMil}\x60);
+            // The compact-garrison fallback still needs native attack controls
+            // even before espionage technology is unlocked.
+            operations.removeAttr('v-show');
+            actions.append($(\x60<div class="pe-intel-action-desc pe-intel-battle-desc">{{ battleAssessment(${i}) }}</div><div class="pe-intel-action-desc pe-intel-spy-desc" v-show="t.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy">{{ spyDesc(${i}) }}</div><div class="pe-intel-action-desc pe-intel-esp-desc" v-show="t.spy >= 2 && f${i}.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy">{{ espDesc() }}</div>\x60));
+            operations.append(actions);
+            const missions=$(\x60<div class="pe-intel-missions" v-show="peMissions[${i}] && peMissionVisible(${i}, 'influence') && f${i}.sab === 0"><h3 class="has-text-warning">${loc('civics_espionage_actions')}</h3></div>\x60);
+            for(const mission of ['influence','sabotage','incite','annex','purchase']){
+                const card=$(\x60<div class="pe-intel-mission" v-show="peMissionVisible(${i}, '${mission}')"><button type="button" class="button" :disabled="!peMissionAllowed(${i}, '${mission}')" @click="peLaunchMission(${i}, '${mission}')">${loc(\x60civics_spy_${mission}\x60)}</button><div class="pe-intel-action-desc">{{ peMissionDescription(${i}, '${mission}').desc }}</div><div class="has-text-danger pe-intel-action-desc" v-show="peMissionDescription(${i}, '${mission}').warn">${loc('civics_spy_warning')}</div></div>\x60);
+                missions.append(card);
+            }
+            operations.append(missions);panel.append(operations);
+''')
+# Route the four original intelligence rows into their group. Add locally
+# drawn semantic line icons without disturbing their native Vue expressions.
+part, n = re.subn(r'            gov\.append\(\$\(\x60(<div v-show="[^\n]+class="glevel"[^\n]+</div>)\x60\)\);',r'            intel.find(".pe-intel-stats").append($(\x60\1\x60));',part)
+assert n == 4
+anchor = '        }\n\n        let bindData = {'
+assert part.count(anchor) == 1
+part = part.replace(anchor, '''            const paths=[
+                '<path d="M3 2l10 10-2 2L1 4zM10 3l3-1-1 3-3 3M5 10l-3 3 1 1 3-3"/>',
+                '<path d="M2 5l3-2 3 2 3-2 3 2v5l-3 3-3-3-2 1-4-4zM5 3l4 4"/>',
+                '<path d="M2 14h12M3 11V8m4 3V5m4 6V2"/>',
+                '<path d="M8 2l7 12H1zM8 6v3m0 2v1"/>'
+            ];
+            intel.find('.pe-intel-stats > div').each(function(j){
+                this.classList.add('pe-intel-stat');
+                const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+                svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
+                svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.25');
+                svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.classList.add('pe-intel-icon');
+                svg.innerHTML=paths[j];this.prepend(svg);
+            });
+            if(global.race['truepath'] && i===3){
+                panel.append($('<div class="pe-intel-action-desc"></div>').text(loc('civics_gov_tp_rival',[govTitle(3),races[global.race.species].home])));
+            }
+        }
+
+        let peSaved={};
+        try{peSaved=JSON.parse(localStorage.getItem('physics-evolved.ui.foreign-cards.v1')||'{}')||{};}catch(error){}
+        const peOpen={},peMissions={};
+        for(let i=0;i<govEnd;i++){peOpen[i]=peSaved[i]===true;peMissions[i]=false;}
+        let bindData = {
+            peOpen,peMissions,
+''')
+a = part.index('                trigModal(i){')
+b = part.index('                spy_disabled(i){',a)
+methods = '''                peToggle(i){
+                    this.peOpen[i]=!this.peOpen[i];
+                    if(!this.peOpen[i])this.peMissions[i]=false;
+                    try{localStorage.setItem('physics-evolved.ui.foreign-cards.v1',JSON.stringify(this.peOpen));}catch(error){}
+                },
+                peToggleMissions(i){
+                    if(this.peMissionVisible(i,'influence') && global.civic.foreign[\x60gov${i}\x60].sab===0)this.peMissions[i]=!this.peMissions[i];
+                },
+                peMissionVisible(g,kind){
+                    const f=global.civic.foreign[\x60gov${g}\x60];
+                    if(!f || !(global.tech.spy>=2) || f.spy<1 || f.occ || f.anx || f.buy || !this.gvis(g) || !this.vis())return false;
+                    if(kind==='influence'||kind==='sabotage')return true;
+                    if(kind==='incite')return g<3;
+                    if(kind==='annex')return g<3 && f.hstl<=50 && f.unrest>=50;
+                    if(kind==='purchase')return g<3 && f.spy>=3;
+                    return false;
+                },
+                peMissionAllowed(g,kind){
+                    if(!this.peMissionVisible(g,kind))return false;
+                    const f=global.civic.foreign[\x60gov${g}\x60];
+                    if(f.sab!==0)return false;
+                    if(kind==='annex')return global.city.morale.current >= 200+f.hstl-f.unrest;
+                    if(kind==='purchase')return govPrice(g)<=global.resource.Money.amount;
+                    return true;
+                },
+                peLaunchMission(g,kind){
+                    if(this.peMissionAllowed(g,kind))this[kind](g);
+                },
+                peFinishMission(g){
+                    this.peMissions[g]=false;
+                    document.dispatchEvent(new Event('pe-action-complete'));
+                },
+                peMissionDescription(gov,esp){
+''' + description + '''
+                },
+''' + mission_methods + ''',
+'''
+part = part[:a] + methods + part[b:]
+a = part.index('        for (let i=0; i<govEnd; i++){\n            popover(')
+part = part[:a] + '    }\n}\n\n'
+# Replace old modal first; earlier offsets stay unchanged.
+s = s[:modal_start] + s[modal_end:]
+s = s[:start] + part + s[end:]
+path.write_text(s)

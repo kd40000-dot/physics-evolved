@@ -1100,3 +1100,36 @@ html.pe #resources .pe-resource-panel .pe-allocation-available {
     margin:0; padding:3px 3px 5px; background:color-mix(in srgb,currentColor 4%,transparent);
 }
 html.pe #resources .pe-resource-panel .pe-resource-allocation > .pe-allocation-count { white-space:normal; overflow-wrap:anywhere; }
+
+/* Alpha 13.5 — shared icon-led information card language for diplomacy. */
+html.pe #foreign { min-width:0; width:100%; max-width:100%; box-sizing:border-box; }
+html.pe #foreign > .header { margin:0 0 5px; padding:2px 0; border-bottom:1px solid #8886; }
+html.pe #foreign > .header > h2 { font-size:.84rem; line-height:1.3; margin:0; font-weight:600; }
+html.pe #foreign > .pe-intel-card { box-sizing:border-box; width:100%; min-width:0; max-width:100%; margin:0 0 6px; border:1px solid #8886; border-radius:4px; background:var(--pe-waiting-bg); }
+html.pe #foreign .pe-intel-heading { display:grid; grid-template-columns:minmax(0,1fr) 18px; align-items:center; gap:4px; width:100%; min-width:0; min-height:36px; height:auto; margin:0; padding:6px; text-align:left; font:inherit; font-size:.8rem; font-weight:600; line-height:1.25; background:color-mix(in srgb,currentColor 8%,transparent); border:0; color:inherit; border-radius:3px 3px 0 0; white-space:normal; }
+html.pe #foreign .pe-intel-name { min-width:0; overflow-wrap:normal; word-break:normal; }
+html.pe #foreign .pe-intel-chevron { width:8px; height:8px; justify-self:center; border-right:1.5px solid currentColor; border-top:1.5px solid currentColor; transform:rotate(45deg); }
+html.pe #foreign .pe-intel-heading[aria-expanded="true"] .pe-intel-chevron { transform:rotate(135deg); }
+html.pe #foreign .pe-intel-summary { display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; padding:3px 6px 6px; font-size:.69rem; line-height:1.3; background:color-mix(in srgb,currentColor 8%,transparent); }
+html.pe #foreign .pe-intel-summary > span { display:inline-flex; align-items:center; gap:4px; min-width:0; }
+html.pe #foreign .pe-intel-summary svg { width:13px; height:13px; fill:none; stroke:var(--pe-district-rail); stroke-width:1.3; }
+html.pe #foreign .pe-intel-panel { padding:5px; border-top:1px solid #8885; min-width:0; box-sizing:border-box; }
+html.pe #foreign .pe-intel-section { min-width:0; margin:0 0 7px; }
+html.pe #foreign .pe-intel-section:last-child { margin-bottom:0; }
+html.pe #foreign :is(.pe-intel-section,.pe-intel-missions) > h3 { font-size:.75rem; line-height:1.3; margin:0 0 4px; font-weight:600; }
+html.pe #foreign .pe-intel-group { border:1px solid #8886; border-radius:4px; background:color-mix(in srgb,currentColor 4%,transparent); min-width:0; }
+html.pe #foreign .pe-intel-stat { display:grid; grid-template-columns:16px minmax(0,1fr); align-items:start; column-gap:5px; row-gap:2px; padding:5px; border-bottom:1px solid #8883; min-width:0; line-height:1.3; }
+html.pe #foreign .pe-intel-stat:last-child { border-bottom:0; }
+html.pe #foreign .pe-intel-icon { grid-column:1; grid-row:1 / 3; width:15px; height:15px; color:var(--pe-district-rail); }
+html.pe #foreign .pe-intel-stat .glabel, html.pe #foreign .pe-intel-stat .glevel { grid-column:2; width:auto; min-width:0; max-width:100%; display:block; font-size:.73rem; white-space:normal; overflow-wrap:normal; }
+html.pe #foreign .pe-intel-stat .glabel { font-size:.67rem; }
+html.pe #foreign .pe-intel-actions { padding:4px; display:flex; flex-direction:column; gap:4px; }
+html.pe #foreign .pe-intel-actions > :is(.tspy,.sspy) { width:100%; min-width:0; }
+html.pe #foreign .pe-intel-card :is(.gaction,.pe-intel-mission > .button) { width:100%; max-width:100%; min-width:0; height:auto; min-height:32px; padding:4px; margin:0; font-size:.73rem; line-height:1.25; white-space:normal; }
+html.pe #foreign .pe-intel-action-desc { font-size:.67rem; line-height:1.35; overflow-wrap:anywhere; opacity:.87; }
+html.pe #foreign .pe-intel-missions { margin-top:5px; padding-top:5px; border-top:1px solid #8886; }
+html.pe #foreign .pe-intel-mission { border:1px solid #8885; border-radius:4px; margin:0 0 5px; padding:4px; }
+html.pe #foreign .pe-intel-mission > .pe-intel-action-desc { margin-top:4px; }
+html.pe #foreign .pe-intel-card button:disabled { opacity:.48; }
+html.pe[data-pe-civic-mode="espionage"][data-pe-full-military="true"] #foreign .pe-intel-battle-desc,
+html.pe[data-pe-civic-mode="military"] #foreign :is(.pe-intel-spy-desc,.pe-intel-esp-desc,.pe-intel-missions) { display:none !important; }

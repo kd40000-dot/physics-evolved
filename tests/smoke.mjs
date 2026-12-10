@@ -842,6 +842,22 @@ try {
         assert.equal(await page.locator('#mTabCivic #civics').isVisible(),false);
         assert.equal(await page.locator('#mTabCivic #c_garrison').isVisible(),false);
         assert.ok(await page.locator('#mTabCivic #foreign').isVisible());
+        // Native-shaped card geometry at the real available pane width.
+        const cardLayout=await page.evaluate(()=>{
+            const foreign=document.querySelector('#mTabCivic #foreign');
+            const card=document.createElement('div');card.className='foreign pe-intel-card';
+            card.innerHTML='<button class="pe-intel-heading" aria-expanded="false"><span class="pe-intel-name">Shadow Protectorate</span><span class="pe-intel-chevron"></span></button><div class="pe-intel-summary"><span>Spies: 2</span><span>Training: 0</span></div><div class="pe-intel-panel" style="display:none"><section class="pe-intel-section"><h3>Intelligence</h3><div class="pe-intel-group"><div class="pe-intel-stat"><svg class="pe-intel-icon"></svg><span class="glabel">Economic strength:</span><span class="glevel">Recession</span></div></div></section><section class="pe-intel-section"><h3>Operations</h3><div class="pe-intel-group pe-intel-actions"><button class="gaction">Train spy</button><button class="gaction">Espionage</button></div><div class="pe-intel-missions"><div class="pe-intel-mission"><button class="button">Influence</button><div class="pe-intel-action-desc">Improve relations.</div></div></div></section></div>';
+            foreign.append(card);
+            const panel=card.querySelector('.pe-intel-panel'),header=card.querySelector('button');
+            const collapsedHeight=card.getBoundingClientRect().height;
+            header.setAttribute('aria-expanded','true');panel.style.display='block';
+            const bounds=card.getBoundingClientRect(), label=card.querySelector('.glabel').getBoundingClientRect(),value=card.querySelector('.glevel').getBoundingClientRect();
+            const inside=[...card.querySelectorAll('button,.pe-intel-group,.pe-intel-stat,.pe-intel-mission')].every(el=>{const r=el.getBoundingClientRect();return r.left>=bounds.left-1&&r.right<=bounds.right+1;});
+            const result={expanded:bounds.height>collapsedHeight,inside,stacked:value.top>=label.bottom-1,overflow:card.scrollWidth>card.clientWidth+1};
+            card.remove();return result;
+        });
+        assert.deepEqual(cardLayout,{expanded:true,inside:true,stacked:true,overflow:false});
+
         await civics.click();
         await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=industry]').click();
         await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=industry][aria-pressed=true]').waitFor();
