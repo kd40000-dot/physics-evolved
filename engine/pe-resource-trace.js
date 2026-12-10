@@ -10,27 +10,76 @@ export function recordResourceOperation(id,delta,notrack){
 }
 const amounts=g=>Object.fromEntries(Object.entries(g.resource||{}).map(([id,r])=>[id,{amount:r?.amount,max:r?.max}]));
 const diagnosticValue=v=>Number.isFinite(v)?v:String(v);
-const freshReport=()=>({sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,reasons:{},examples:[]});
+const horizons=[4,20,60,240];
+const freshReport=()=>({sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,reasons:{},examples:[],predictions:Object.fromEntries(horizons.map(n=>[n,{ticks:n,matched:0,mismatched:0,unsupported:0,reasons:{},examples:[]}]))});
+const sameSchema=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(id=>Object.hasOwn(b,id)&&Object.is(a[id].max,b[id].max));
+const equalAmount=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(b));
+const sameOps=(a,b)=>a.length===b.length&&a.every((op,i)=>op.id===b[i].id&&equalAmount(op.delta,b[i].delta));
 export function createResourceTrace(){
-    let remaining=0,report=freshReport();
+    let remaining=0,report=freshReport(),windows=new Map();
     function reason(key,example){
         report.reasons[key]=(report.reasons[key]||0)+1;
         if(example&&report.examples.length<8)report.examples.push(example);
     }
+    // Each horizon uses independent non-overlapping windows. Only the
+    // first tick's ordered operations and initial state feed the solver.
+    // Later traces are observed solely to explain divergence. Native
+    // mid/long events between ticks remain part of the observed outcome.
+    function observe(trace,after,phase,midRatio,longRatio){
+        for(const n of horizons){
+            const result=report.predictions[n];
+            let w=windows.get(n);
+            if(!w){
+                w={before:trace.before,ops:trace.ops.slice(),count:0,phase,rateChangeAt:null,interTickChangeAt:null,invalid:null,previous:null,midBoundaries:0,longBoundaries:0};
+                windows.set(n,w);
+            }
+            w.count++;
+            if(w.previous&&(!sameSchema(w.previous,trace.before)||Object.keys(w.previous).some(id=>!equalAmount(w.previous[id].amount,trace.before[id]?.amount))))w.interTickChangeAt??=w.count;
+            if(!sameOps(w.ops,trace.ops))w.rateChangeAt??=w.count;
+            if(trace.unsupported)w.invalid??=trace.unsupported;
+            if(!sameSchema(w.before,trace.before)||!sameSchema(w.before,after))w.invalid??='resource-schema-or-cap-change';
+            // Boundaries are counted only when their effects are inside the
+            // prediction window, i.e. after the preceding fast tick.
+            if(w.count>1&&Number.isInteger(phase)){
+                if(midRatio>0&&(phase-1)%midRatio===0)w.midBoundaries++;
+                if(longRatio>0&&(phase-1)%longRatio===0)w.longBoundaries++;
+            }
+            w.previous=after;
+            if(w.count<n)continue;
+            windows.delete(n);
+            let outcome='unsupported',reason=w.invalid,example={startPhase:w.phase,rateChangeAt:w.rateChangeAt,interTickChangeAt:w.interTickChangeAt,midBoundaries:w.midBoundaries,longBoundaries:w.longBoundaries};
+            try{
+                if(reason)throw Error(reason);
+                const predicted=compileResourceStep(w.before,w.ops).advance(n);
+                if(predicted.processed!==n)throw Error(predicted.reason||'incomplete-prediction');
+                const mismatch=Object.keys(after).filter(id=>!equalAmount(predicted.amounts[id],after[id].amount));
+                outcome=mismatch.length?'mismatched':'matched';
+                if(mismatch.length){
+                    reason=w.rateChangeAt?'operation-sequence-changed':w.interTickChangeAt?'inter-tick-resource-change':'amount-mismatch';
+                    example.resources=mismatch.slice(0,10).map(id=>({id,native:diagnosticValue(after[id].amount),predicted:diagnosticValue(predicted.amounts[id])}));
+                }
+                example.analyticalTicks=predicted.analyticalTicks;example.nativeSteps=predicted.nativeSteps;
+            }catch(e){reason=String(e.message||e);}
+            result[outcome]++;
+            if(reason){result.reasons[reason]=(result.reasons[reason]||0)+1;}
+            if(outcome!=='matched'&&result.examples.length<4)result.examples.push({...example,reason});
+        }
+    }
     return {
-        start(count=100){remaining=Math.max(0,Math.min(2000,Math.floor(Number(count)||0)));active=null;report=freshReport();},
-        stop(){remaining=0;active=null;},
+        start(count=100){remaining=Math.max(0,Math.min(2000,Math.floor(Number(count)||0)));active=null;report=freshReport();windows.clear();},
+        stop(){remaining=0;active=null;windows.clear();},
         snapshot(){return structuredClone({...report,remaining});},
-        begin(g){
+        begin(g,phase=null,midRatio=0,longRatio=0){
             if(!remaining)return;
-            active={before:amounts(g),ops:[],unsupported:g.race?.fasting?'fasting':null};
+            active={before:amounts(g),ops:[],phase,midRatio,longRatio,unsupported:g.race?.fasting?'fasting':null};
         },
         end(g){
             if(!active)return;
             const trace=active;active=null;remaining--;report.sampled++;
+            const after=amounts(g);
+            observe(trace,after,trace.phase,trace.midRatio,trace.longRatio);
             try{
                 if(trace.unsupported)throw Error(trace.unsupported);
-                const after=amounts(g);
                 if(Object.keys(after).length!==Object.keys(trace.before).length||Object.keys(after).some(id=>!Object.hasOwn(trace.before,id)||!Object.is(after[id].max,trace.before[id].max)))throw Error('resource-schema-or-cap-change');
                 const invalid=Object.entries(trace.before).filter(([id,r])=>!Number.isFinite(r.max)||!Number.isFinite(r.amount)||r.amount<0||(r.max>=0&&r.amount>r.max));
                 const invalidIds=new Set(invalid.map(([id])=>id));

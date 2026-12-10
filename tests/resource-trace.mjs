@@ -17,3 +17,21 @@ assert.equal(trace.snapshot().reasons['invalid-active-resource'],1);
 trace.start(1);trace.begin(g);recordResourceOperation('Wood',2,false);g.resource.Wood.amount+=3;trace.end(g);
 assert.equal(trace.snapshot().mismatched,1);
 console.log('Native negative capacity and partial/active diagnostic rejection tests passed');
+
+const stable={resource:{Wood:{amount:0,max:10000}}};
+trace.start(240);
+for(let i=1;i<=240;i++){trace.begin(stable,i,4,20);recordResourceOperation('Wood',2,false);stable.resource.Wood.amount+=2;trace.end(stable);}
+let p=trace.snapshot().predictions;
+for(const n of [4,20,60,240]){assert.equal(p[n].matched,240/n);assert.equal(p[n].mismatched,0);}
+trace.start(4);
+for(let i=1;i<=4;i++){trace.begin(stable,i,4,20);const d=i===1?2:3;recordResourceOperation('Wood',d,false);stable.resource.Wood.amount+=d;trace.end(stable);}
+p=trace.snapshot().predictions;assert.equal(p[4].mismatched,1);assert.equal(p[4].examples[0].rateChangeAt,2);
+assert.equal(trace.snapshot().matched,4);
+trace.start(4);
+for(let i=1;i<=4;i++){if(i===3)stable.resource.Wood.amount+=10;trace.begin(stable,i,4,20);recordResourceOperation('Wood',2,false);stable.resource.Wood.amount+=2;trace.end(stable);}
+p=trace.snapshot().predictions;assert.equal(p[4].mismatched,1);assert.equal(p[4].examples[0].interTickChangeAt,3);
+trace.start(4);
+for(let i=1;i<=4;i++){trace.begin(stable,i,4,20);if(i===3)stable.resource.Wood.max+=100;recordResourceOperation('Wood',2,false);stable.resource.Wood.amount+=2;trace.end(stable);}
+assert.equal(trace.snapshot().predictions[4].unsupported,1);
+trace.start(3);for(let i=0;i<3;i++){trace.begin(stable);trace.end(stable);}assert.equal(trace.snapshot().predictions[4].matched,0);
+console.log('Multi-tick prediction windows, rate changes, inter-tick changes and capacity boundaries passed');

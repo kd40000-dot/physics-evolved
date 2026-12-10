@@ -640,7 +640,7 @@ replace("    resourceAlt();\n\n    $(`.costList`).each(function (){", "    if (p
 replace("import { enableDebug, updateDebugData } from './debug.js';", "import { enableDebug, updateDebugData } from './debug.js';\nimport { installTimeClock, planLinearEvolutionBatch } from './pe-clock.js';")
 s = "import { createResourceTrace } from './pe-resource-trace.js';\n" + s
 replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nconst peResourceTrace = createResourceTrace();\nwindow.peResourceDiagnostics = { start: count => peResourceTrace.start(count), snapshot: () => peResourceTrace.snapshot(), stop: () => peResourceTrace.stop() };")
-replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(global);\n            try { fastLoop(); }\n            finally { peResourceTrace.end(global); }\n        }")
+replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(global, loopTick, webWorker.midRatio, webWorker.longRatio);\n            try { fastLoop(); }\n            finally { peResourceTrace.end(global); }\n        }")
 
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
