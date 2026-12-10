@@ -669,6 +669,7 @@ s = s[:tail_start] + '    peFastDiscreteTail(time_multiplier);\\n\\n' + s[tail_e
 fast_end = s.index('function midLoop(){', fast_start)
 s = s[:fast_end] + 'function peFastDiscreteTail(time_multiplier){\\n' + tail + '}\\n\\n' + s[fast_end:]
 # Mark operation boundaries for shadow reports; the markers never change gameplay.
+s = "import { tmp_vars } from './vars.js';\n" + s
 replace("        // Resource Income\\n", "        peResourceTrace.markProduction(global, () => Object.fromEntries(Object.entries(tmp_vars.resource).map(([id,r]) => [id,r.temp_max])));\\n        // Resource Income\\n")
 replace("        // Detect new unlocks\\n        if (!global.settings.showResearch", "        peResourceTrace.markProductionEnd(global);\\n        // Detect new unlocks\\n        if (!global.settings.showResearch")
 path.write_text(s)
