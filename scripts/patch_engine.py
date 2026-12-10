@@ -604,3 +604,74 @@ path = Path(sys.argv[1]) / 'src/vars.js'
 s = path.read_text()
 replace('    global.settings.at = 0;','    global.settings.at = 0;\n    delete global.settings.peTime;')
 path.write_text(s)
+
+
+# Compact native Storage rows. Keep original Vue data and allocation methods.
+path = Path(sys.argv[1]) / 'src/resources.js'
+s = path.read_text()
+start = s.index('export function containerItem(')
+end = s.index('export function tradeSellPrice(', start)
+part = s[start:end]
+old = '    market_item.append($(' + chr(96) + '<h3 class="res has-text-${color}">{{ name }}</h3>' + chr(96) + '));'
+# Use a raw anchor without depending on the resource locale.
+old = old.replace('\\$', '$')
+assert part.count(old) == 1
+part = part.replace(old, '''    market_item.addClass('pe-storage-row');
+    market_item.toggleClass('pe-storage-dual', Boolean(global.resource.Crates.display && global.resource.Containers.display));
+''' + old)
+part = part.replace('let crate = $(\x60<span class="trade">', 'let crate = $(\x60<span class="trade pe-storage-allocation pe-storage-crates">')
+part = part.replace('let container = $(\x60<span class="trade">', 'let container = $(\x60<span class="trade pe-storage-allocation pe-storage-containers">')
+assert part.count('pe-storage-allocation') == 2
+part = part.replace('<span>&laquo;</span>', '<span>−</span>').replace('<span>&raquo;</span>', '<span>+</span>')
+anchor = '    vBind({\n        el: mount,'
+assert part.count(anchor) == 1
+part = part.replace(anchor, '''    market_item.append($(\x60<button type="button" class="pe-storage-toggle" :aria-label="name + ' storage details'" aria-expanded="false" @click="toggleStorageDetails"></button><div class="pe-storage-detail" hidden><div><span>Capacity</span><span>{{ max | peStorageNumber }}</span></div><div v-if="crates !== undefined"><span>Crates assigned</span><span>{{ crates | peStorageNumber }}</span></div><div v-if="containers !== undefined"><span>Containers assigned</span><span>{{ containers | peStorageNumber }}</span></div></div>\x60));
+''' + anchor)
+anchor = '        methods: {\n            addCrate(res){'
+assert part.count(anchor) == 1
+part = part.replace(anchor, '''        methods: {
+            toggleStorageDetails(event){
+                const button=event.currentTarget;
+                const panel=button.nextElementSibling;
+                panel.hidden=!panel.hidden;
+                button.setAttribute('aria-expanded',String(!panel.hidden));
+            },
+            addCrate(res){''')
+anchor = '        filters: {\n            trick(v){'
+assert part.count(anchor) == 1
+part = part.replace(anchor, '''        filters: {
+            peStorageNumber(v){ return sizeApproximation(v,1); },
+            trick(v){''')
+# Keep only unlocked allocation counts in details; the underlying resource
+# still carries both fields regardless of whether the technologies exist.
+part = part.replace('v-if="crates !== undefined"', 'v-if="$options.peCrates"').replace('v-if="containers !== undefined"', 'v-if="$options.peContainers"')
+# vBind's options wrapper is not guaranteed to forward arbitrary Vue options.
+# Interpolate unlock flags into the native template instead.
+part = part.replace('v-if="$options.peCrates"', 'v-if="${global.resource.Crates.display}"').replace('v-if="$options.peContainers"', 'v-if="${global.resource.Containers.display}"')
+s = s[:start] + part + s[end:]
+# The desktop build buttons live in tooltip wrappers with fixed left margins.
+# Replace those wrappers with compact native buttons plus inline descriptions.
+start = s.index('function initStorage(){')
+end = s.index('function loadMarket(){', start)
+part = s[start:end]
+for kind, state, desc in [('crate','cr','buildCrateDesc'),('container','cn','buildContainerDesc')]:
+    a = part.index('        store.append($(' + chr(96) + '<b-tooltip :label="' + desc + '()"')
+    b = part.index('\n',a)
+    original = part[a:b]
+    button = original[original.index('<button'):original.index('</button>')+9]
+    button = button.replace(' v-show="' + state + '.display"', '')
+    # Existing aria-label, localization and @click are preserved.
+    replacement = '        store.append($(' + chr(96) + '<div class="pe-storage-build" v-show="' + state + '.display">' + button + '<button type="button" class="pe-storage-toggle" :aria-label="' + desc + '()" aria-expanded="false" @click="toggleStorageDetails"></button><div class="pe-storage-detail" hidden>{{ ' + desc + '() }}</div></div>' + chr(96) + '));'
+    part = part[:a] + replacement + part[b:]
+anchor = '            methods: {\n                crate(){'
+assert part.count(anchor) == 1
+part = part.replace(anchor, '''            methods: {
+                toggleStorageDetails(event){
+                    const button=event.currentTarget;
+                    const panel=button.nextElementSibling;
+                    panel.hidden=!panel.hidden;
+                    button.setAttribute('aria-expanded',String(!panel.hidden));
+                },
+                crate(){''')
+s = s[:start] + part + s[end:]
+path.write_text(s)

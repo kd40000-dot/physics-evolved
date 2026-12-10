@@ -736,6 +736,32 @@ try {
         assert.equal(await row.locator('.pe-native-disclosure').count(),0);
         await page.locator('#pe-foundry-fixture').evaluate(el=>el.remove());
     }
+    // Native-shaped Storage fixture: actual desktop classes plus the compact
+    // renderer's classes, inside the real pane. Verify narrow and wider widths,
+    // independently of the evolution-stage save's locked storage technologies.
+    {
+        const layout=await page.evaluate(()=>{
+            const previous=document.getElementById('resStorage');
+            if(previous)previous.id='pe-storage-test-original';
+            const host=document.createElement('section');host.id='resStorage';
+            const row=(id,dual=false)=>'<div id="'+id+'" class="market-item pe-storage-row '+(dual?'pe-storage-dual':'')+'"><h3 class="res">Knowledge storage</h3><span class="trade pe-storage-allocation pe-storage-crates"><span>Crates</span><span role="button" class="sub">−</span><span class="current">123</span><span role="button" class="add">+</span></span>'+(dual?'<span class="trade pe-storage-allocation pe-storage-containers"><span>Containers</span><span role="button" class="sub">−</span><span class="current">12</span><span role="button" class="add">+</span></span>':'')+'<button class="pe-storage-toggle" aria-expanded="false"></button><div class="pe-storage-detail" hidden>Capacity 100000</div></div>';
+            host.innerHTML='<div id="createHead" class="storage-header"><div class="pe-storage-build"><button class="button">Build crate</button><button class="pe-storage-toggle"></button><div class="pe-storage-detail" hidden>Cost 10 plywood</div></div></div><div id="crateTotal" class="market-item"><span class="crtTotal"><span>Crates</span><span>123 / 1000</span></span><span class="cntTotal" style="display:none"><span>Containers</span><span>0 / 0</span></span></div>'+row('pe-single-storage')+row('pe-dual-storage',true);
+            document.querySelector('#mainColumn').append(host);
+            try{
+                return [140,220].map(width=>{
+                    host.style.width=width+'px';
+                    const single=host.querySelector('#pe-single-storage'),dual=host.querySelector('#pe-dual-storage');
+                    const title=single.querySelector('h3'),allocation=single.querySelector('.trade');
+                    const bounds=host.getBoundingClientRect();
+                    const inside=[...host.querySelectorAll('button,.trade,.current,h3,.crtTotal')].filter(el=>el.getClientRects().length).every(el=>{const r=el.getBoundingClientRect();return r.left>=bounds.left-1&&r.right<=bounds.right+1;});
+                    const ar=allocation.getBoundingClientRect(),tr=title.getBoundingClientRect();
+                    const dualRows=[...dual.querySelectorAll('.trade')].map(el=>el.getBoundingClientRect());
+                    return {width,inside,noOverflow:host.scrollWidth<=host.clientWidth+1,singleLine:getComputedStyle(title).whiteSpace==='nowrap',sameRow:Math.abs(ar.top-tr.top)<8,dualSeparate:dualRows[1].top>=dualRows[0].bottom-1,lockedHidden:getComputedStyle(host.querySelector('.cntTotal')).display==='none'};
+                });
+            }finally{host.remove();if(previous)previous.id='resStorage';}
+        });
+        assert.deepEqual(layout,[{width:140,inside:true,noOverflow:true,singleLine:true,sameRow:false,dualSeparate:true,lockedHidden:true},{width:220,inside:true,noOverflow:true,singleLine:true,sameRow:true,dualSeparate:true,lockedHidden:true}]);
+    }
     // Reproduce a real restored pet using the native save export format.
     // Native startup calls drawPet(); no synthetic disclosure or mobile hook.
     await page.evaluate(()=>{

@@ -998,3 +998,31 @@ html.pe #topBar .pe-time-reserve > div > span { flex:none; font-variant-numeric:
 html.pe #topBar .pe-time-reserve progress { width:100%; height:5px; accent-color:var(--pe-operating-color); }
 html.pe #topBar .pe-time-reserve button { color:inherit; font:inherit; padding:4px; min-height:30px; border:1px solid #8886; border-radius:3px; background:#8882; }
 html.pe #topBar .pe-time-reserve button:disabled { opacity:.5; }
+
+/* Alpha 13.1 — Storage must fit the actual gameplay pane, not desktop widths. */
+html.pe #resStorage { box-sizing:border-box; width:100%; min-width:0; max-width:100%; container-type:inline-size; }
+html.pe #resStorage > #createHead { width:100%; min-width:0; margin:0 0 5px; padding:0; display:grid; gap:4px; }
+html.pe #resStorage .pe-storage-build { display:grid; grid-template-columns:minmax(0,1fr) 24px; align-items:center; gap:3px; min-width:0; }
+html.pe #resStorage .pe-storage-build > .button { width:100%; min-width:0; max-width:100%; height:auto; min-height:32px; padding:3px; font-size:.72rem; white-space:normal; overflow-wrap:normal; line-height:1.15; }
+html.pe #resStorage > #crateTotal { display:grid; grid-template-columns:minmax(0,1fr); gap:3px; margin:0 0 6px; padding:3px 4px; width:100%; min-width:0; max-width:100%; box-sizing:border-box; }
+html.pe #resStorage #crateTotal > :is(.crtTotal,.cntTotal) { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; column-gap:4px; margin:0; padding:0; min-width:0; font-size:.72rem; }
+html.pe #resStorage #crateTotal > :is(.crtTotal,.cntTotal) > span { width:auto; min-width:0; max-width:100%; margin:0; text-align:left; overflow-wrap:normal; }
+html.pe #resStorage #crateTotal > :is(.crtTotal,.cntTotal) > span:nth-child(2) { white-space:normal; font-variant-numeric:tabular-nums; }
+html.pe #resStorage > .pe-storage-row { display:grid; grid-template-columns:minmax(0,1fr) 24px; align-items:center; gap:3px; box-sizing:border-box; width:100%; max-width:100%; min-width:0; margin:0 0 4px; padding:4px; border:1px solid #8885; border-radius:3px; background:var(--pe-ready-bg); }
+html.pe #resStorage > .pe-storage-row > h3.res { grid-column:1; grid-row:1; display:block; min-width:0; width:auto; max-width:100%; margin:0; padding:0; font-size:.76rem; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; word-break:normal; overflow-wrap:normal; }
+html.pe #resStorage .pe-storage-toggle { grid-column:2; grid-row:1; justify-self:end; display:grid; place-items:center; width:24px; height:28px; padding:0; border:0; background:transparent; color:inherit; }
+html.pe #resStorage .pe-storage-toggle::before { content:""; width:7px; height:7px; border-right:1.5px solid currentColor; border-top:1.5px solid currentColor; transform:rotate(45deg); }
+html.pe #resStorage .pe-storage-toggle[aria-expanded="true"]::before { transform:rotate(135deg); }
+html.pe #resStorage .pe-storage-allocation { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0,1fr) 24px minmax(0,44px) 24px; align-items:center; gap:3px; width:100%; min-width:0; max-width:100%; margin:0; padding:0; font-size:.71rem; white-space:nowrap; }
+html.pe #resStorage .pe-storage-allocation > :first-child { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html.pe #resStorage .pe-storage-allocation > .current { width:auto; min-width:0; max-width:100%; text-align:center; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; }
+html.pe #resStorage .pe-storage-allocation > :is(.add,.sub) { position:static; display:grid; place-items:center; width:24px; height:28px; min-width:0; margin:0; padding:0; line-height:1; border:1px solid #8886; border-radius:3px; background:#8882; cursor:pointer; touch-action:manipulation; box-sizing:border-box; }
+html.pe #resStorage .pe-storage-detail { grid-column:1 / -1; width:100%; min-width:0; border-top:1px solid #8885; padding-top:4px; font-size:.72rem; line-height:1.3; overflow-wrap:anywhere; }
+html.pe #resStorage .pe-storage-detail > div { display:flex; justify-content:space-between; gap:4px; }
+html.pe #resStorage .pe-storage-detail[hidden] { display:none !important; }
+@container (min-width: 180px) {
+    html.pe #resStorage > .pe-storage-row:not(.pe-storage-dual) { grid-template-columns:minmax(0,1fr) 94px 24px; }
+    html.pe #resStorage > .pe-storage-row:not(.pe-storage-dual) > .pe-storage-allocation { grid-column:2; grid-row:1; grid-template-columns:24px minmax(0,1fr) 24px; }
+    html.pe #resStorage > .pe-storage-row:not(.pe-storage-dual) > .pe-storage-allocation > :first-child { display:none; }
+    html.pe #resStorage > .pe-storage-row:not(.pe-storage-dual) > .pe-storage-toggle { grid-column:3; }
+}
