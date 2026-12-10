@@ -324,7 +324,7 @@
             panel=document.createElement('details');panel.className='pe-resource-diagnostics';
             panel.innerHTML='<summary>Analytical simulation diagnostics</summary><p>Read-only comparison with native resource calculations. Keep the game running while sampling.</p><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="start">Sample 200 ticks</button><button type="button" data-pe-diag="stop">Stop</button></div><div class="pe-diagnostic-status" role="status"></div><pre class="pe-diagnostic-reasons"></pre><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="copy">Copy results</button><button type="button" data-pe-diag="export">Export JSON</button></div><textarea class="pe-diagnostic-output" readonly hidden aria-label="Diagnostic JSON"></textarea><p class="pe-diagnostic-feedback" role="status"></p>';
             const output=panel.querySelector('textarea'),feedback=panel.querySelector('.pe-diagnostic-feedback');
-            const json=()=>JSON.stringify({version:'14.6',...api.snapshot()},null,2);
+            const json=()=>JSON.stringify({version:'14.7',...api.snapshot()},null,2);
             panel.querySelector('[data-pe-diag=start]').addEventListener('click',()=>{api.start(200);feedback.textContent='Sampling started.';output.hidden=true;refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=stop]').addEventListener('click',()=>{api.stop();feedback.textContent='Sampling stopped.';refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=copy]').addEventListener('click',async()=>{
@@ -340,7 +340,7 @@
             host.append(panel);
         }
         const report=api.snapshot(),status=panel.querySelector('.pe-diagnostic-status');
-        const text=(report.remaining?'Sampling · '+report.remaining+' remaining':report.sampled?'Sampling finished':'Ready')+'\nSampled: '+report.sampled+'\nMatched: '+report.matched+'\nMismatched: '+report.mismatched+'\nUnsupported: '+report.unsupported;
+        const text=(report.remaining?'Sampling · '+report.remaining+' remaining':report.sampled?'Sampling finished':'Ready')+'\nSampled: '+report.sampled+'\nMatched: '+report.matched+'\nMismatched: '+report.mismatched+'\nUnsupported: '+report.unsupported+'\nPartial matches (included in unsupported): '+(report.partial||0);
         if(status.textContent!==text)status.textContent=text;
         const reasons=Object.entries(report.reasons).map(([name,n])=>name+': '+n).join('\n');
         const details=panel.querySelector('.pe-diagnostic-reasons');if(details.textContent!==reasons)details.textContent=reasons;

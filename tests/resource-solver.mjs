@@ -43,6 +43,9 @@ for(let k=0;k<2000;k++){
     const operations=Array.from({length:1+rand(8)},()=>({id:['A','B','C'][rand(3)],delta:rand(15)-7}));
     compare(resources,operations,1+rand(100));
 }
+assert.equal(compare({Genes:{amount:4,max:-2}},[{id:'Genes',delta:2}],100).amounts.Genes,204);
+assert.equal(compare({Genes:{amount:4,max:-2}},[{id:'Genes',delta:-2}],5).processed,2);
+assert.throws(()=>compileResourceStep({Bad:{amount:0,max:undefined}},[]),/Invalid capacity: Bad/);
 const fast=compileResourceStep({A:{amount:0,max:-1}},[{id:'A',delta:0.25}]).advance(115200);
 assert.equal(fast.amounts.A,28800);assert.equal(fast.analyticalTicks,115200);assert.equal(fast.nativeSteps,0);
 assert.throws(()=>compileResourceStep({A:{amount:0,max:1}},[{id:'B',delta:1}]));

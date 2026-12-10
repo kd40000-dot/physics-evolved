@@ -7,14 +7,16 @@ export function compileResourceStep(resources, operations) {
     const ids=Object.keys(resources);
     const index=new Map(ids.map((id,i)=>[id,i]));
     const caps=ids.map(id=>resources[id].max);
-    if(caps.some(x=>!Number.isFinite(x)||x<0&&x!==-1))throw new RangeError('Invalid capacity');
+    // Native resetResBuffer/modRes and final clamp treat every finite negative
+    // capacity as uncapped; -2 is used for Genes and other special resources.
+    for(let i=0;i<caps.length;i++)if(!Number.isFinite(caps[i]))throw new RangeError('Invalid capacity: '+ids[i]+' ('+String(caps[i])+')');
     const ops=operations.map(({id,delta})=>{
         if(!index.has(id)||!Number.isFinite(delta))throw new RangeError('Invalid operation');
         return {i:index.get(id),delta};
     });
     const initial=ids.map((id,i)=>{
         const x=resources[id].amount;
-        if(!Number.isFinite(x)||x<0||(caps[i]>=0&&x>caps[i]))throw new RangeError('Invalid amount');
+        if(!Number.isFinite(x)||x<0||(caps[i]>=0&&x>caps[i]))throw new RangeError('Invalid amount: '+id+' ('+String(x)+', max '+String(caps[i])+')');
         return x;
     });
     // For each resource, derive a safe interior interval on which all

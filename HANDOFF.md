@@ -245,3 +245,6 @@
 
 ## Alpha 14.6 — Developer diagnostic interface
 - Add collapsible resource diagnostics beside developer speed, 200 native ticks per sample, start/stop, counts, reason summary, clipboard with selectable fallback, JSON export through Android document picker. Stops when developer mode disabled. Reports remain in memory until restart or next sample; no gameplay or save mutations. No analytical acceleration enabled yet. Device: enable developer tools, open diagnostics, sample while running, export JSON and share it. Existing native diagnostics smoke retained; interface device validation pending.
+
+## Alpha 14.7 — Native capacity compatibility
+- User Alpha 14.6 diagnostics: 200/200 Invalid capacity. Pinned upstream vars.js defines Genes max -2, resources.js explicitly renders -1/-2 uncapped, and native modRes/resetResBuffer/final clamp use sign checks. Solver now accepts finite negative caps with native uncapped arithmetic. Report identifies invalid resource IDs, capacity, amount, operation status; inactive unchanged invalid resources allow partial comparisons, counted as unsupported, never full matches. Active invalid resources still reject. Tests cover -2 production/depletion, partial and active invalid values, mismatch classification. No live solver integration. Repeat 200-tick device sample.
