@@ -5,6 +5,10 @@
     root.classList.add('pe');
     let physics = false, expanded = true, wide = false;
     let lastNative = null;
+    const civicPrefKey='physics-evolved.ui.civic-sections.v1';
+    let civicPrefs={civics:'government',diplomacy:'military',mode:'government'};
+    try{const saved=JSON.parse(localStorage.getItem(civicPrefKey)||'null');if(saved&&typeof saved==='object')civicPrefs={...civicPrefs,...saved};}catch(error){}
+    let observedGovIndex=null;
     let screen = 'game', returnTab = null, returnWide = false, returnPhysics = false, returnScroll = 0, returnAnchor = null, logOrigin = 'game', filtersOpen = false;
     const openActions = new Set(), openResources = new Set(), openJobs = new Set();
     // Session-only presentation filter; never changes saved district state.
@@ -125,6 +129,70 @@
         if (right) right.scrollTop = 0;
         schedule();
     }
+    // Virtual sections over the original native govTabs indices. Keep the
+    // engine's existing loadTab/keyboard/unlock and save contracts intact.
+    function civicChoices(state){
+        if(!state)return [];
+        const entries=[{key:'government',index:0,label:'Government',group:'civics'}];
+        for(const [index,key,label] of [[1,'industry','Industry'],[2,'power','Power Grid'],[4,'mech','Mech Lab'],[5,'shipyard','Shipyard'],[6,'psychic','Psychic Powers'],[7,'supernatural','Supernatural']]){
+            if(state.visible[index])entries.push({key,index,label:state.labels?.[index]||label,group:'civics'});
+        }
+        if(state.visible[3]||state.garrison)entries.push({key:'military',index:state.visible[3]?3:0,label:'Military',group:'diplomacy'});
+        if(state.foreign)entries.push({key:'espionage',index:0,label:'Espionage',group:'diplomacy'});
+        return entries;
+    }
+    function rememberCivic(choice){
+        if(!choice)return;
+        if(civicPrefs.mode===choice.key&&civicPrefs[choice.group]===choice.key)return;
+        civicPrefs.mode=choice.key;civicPrefs[choice.group]=choice.key;
+        try{localStorage.setItem(civicPrefKey,JSON.stringify(civicPrefs));}catch(error){}
+    }
+    function currentCivic(state,choices){
+        if(!state)return null;
+        const index=Number(state.index)||0;
+        let choice=choices.find(c=>c.key===civicPrefs.mode&&c.index===index);
+        // An upstream shortcut can change the native index without our UI.
+        if(observedGovIndex!==null&&observedGovIndex!==index||!choice){
+            choice=choices.find(c=>c.index===index&&c.key==='government')||choices.find(c=>c.index===index);
+        }
+        observedGovIndex=index;
+        return choice||choices[0];
+    }
+    function chooseCivic(choice){
+        const native=nativeTabs().find(t=>t.index===2&&t.visible);
+        if(!native||!choice)return;
+        rememberCivic(choice);observedGovIndex=choice.index;
+        root.dataset.peCivicMode=choice.key;
+        openActions.clear();pendingScroll=null;
+        if(screen!=='game'){setWide(false);setScreen('game');}
+        setPhysics(false);
+        // When entering Civics, set its native subtab before loading the
+        // main tab. When already there, use the native loader contract.
+        window.peCivicNav?.select(choice.index);
+        if(!native.li.classList.contains('is-active'))native.anchor.click();
+        scrollRight();schedule();
+    }
+    function syncCivicNav(state,choices,active,choice){
+        const host=document.getElementById('mTabCivic');
+        if(!host||!choice)return;
+        root.dataset.peCivicMode=choice.key;
+        root.dataset.peFullMilitary=String(Boolean(state?.visible[3]));
+        if(active?.index!==2||screen!=='game'||physics)return;
+        rememberCivic(choice);
+        let nav=host.querySelector(':scope > .pe-civic-tabs');
+        if(!nav){nav=document.createElement('nav');nav.className='pe-civic-tabs';nav.setAttribute('aria-label',choice.group==='diplomacy'?'Diplomacy tabs':'Civics tabs');host.prepend(nav);}
+        const entries=choices.filter(c=>c.group===choice.group);
+        const signature=JSON.stringify(entries.map(c=>[c.key,c.label,c.key===choice.key]));
+        if(nav.dataset.signature!==signature){
+            nav.dataset.signature=signature;nav.setAttribute('aria-label',choice.group==='diplomacy'?'Diplomacy tabs':'Civics tabs');
+            nav.replaceChildren(...entries.map(c=>{
+                const b=document.createElement('button');b.type='button';b.dataset.civicTab=c.key;b.textContent=c.label;
+                b.setAttribute('aria-pressed',String(c.key===choice.key));
+                b.addEventListener('click',()=>{const next=civicChoices(window.peCivicNav?.snapshot()).find(x=>x.key===c.key);if(next)chooseCivic(next);});
+                return b;
+            }));
+        }
+    }
     function syncTabs() {
         const tabs = nativeTabs();
         const active = tabs.find(t=>t.li.classList.contains('is-active'));
@@ -138,7 +206,24 @@
         const shown = tabs.filter(t=>t.visible && t.index!==7);
         const hasResearch = Boolean(document.querySelector('#pe-physics [data-investigation]:not([hidden])'));
         if (!hasResearch && physics) setPhysics(false);
-        const items = shown.map(t=>({key:'native-'+t.index,label:label(t),active:screen==='game'&&!physics&&t===active,run:()=>{const current=nativeTabs().find(x=>x.index===t.index&&x.visible);if(current)selectNative(current);}}));
+        const civicState=window.peCivicNav?.snapshot(),choices=civicChoices(civicState);
+        const civicChoice=currentCivic(civicState,choices);
+        syncCivicNav(civicState,choices,active,civicChoice);
+        const inDiplomacy=active?.index===2&&civicChoice?.group==='diplomacy';
+        const items = shown.map(t=>({key:'native-'+t.index,label:label(t),active:screen==='game'&&!physics&&t===active&&!(t.index===2&&inDiplomacy),run:()=>{
+            const current=nativeTabs().find(x=>x.index===t.index&&x.visible);if(!current)return;
+            if(t.index===2&&choices.length){chooseCivic(choices.find(c=>c.group==='civics'&&c.key===civicPrefs.civics)||choices.find(c=>c.group==='civics'));return;}
+            selectNative(current);
+        }}));
+        if(shown.some(t=>t.index===2)&&choices.some(c=>c.group==='diplomacy')){
+            const item={key:'diplomacy',label:'Diplomacy',active:screen==='game'&&!physics&&inDiplomacy,run:()=>{
+                const available=civicChoices(window.peCivicNav?.snapshot()).filter(c=>c.group==='diplomacy');
+                chooseCivic(available.find(c=>c.key===civicPrefs.diplomacy)||available[0]);
+            }};
+            const resourceIndex=items.findIndex(i=>i.key==='native-4');
+            const techIndex=items.findIndex(i=>i.key==='native-3');
+            items.splice(techIndex>=0?techIndex+1:resourceIndex>=0?resourceIndex:items.findIndex(i=>i.key==='native-2')+1,0,item);
+        }
         if (hasResearch) items.push({key:'physics',label:'Research',active:physics,run:()=>{if(screen!=='game'){setWide(false);setScreen('game');}setPhysics(true);schedule();}});
         const queues=window.peQueues?.snapshot().filter(q=>q.enabled)||[];
         if(queues.length)items.push({key:'queue',label:'Queue ('+queues.reduce((sum,q)=>sum+q.used,0)+')',active:screen==='queue',run:openQueue});
@@ -152,7 +237,7 @@
                 b.addEventListener('click',item.run); return b;
             }));
         }
-        const title=(screen==='queue'?'Queue':screen!=='game'?'Menu':physics?'Research':active?label(active):'Sections')+(expanded?' ▾':' ▸');
+        const title=(screen==='queue'?'Queue':screen!=='game'?'Menu':physics?'Research':inDiplomacy?'Diplomacy':active?label(active):'Sections')+(expanded?' ▾':' ▸');
         if (toggle.textContent!==title) toggle.textContent=title;
     }
     function installAbout() {

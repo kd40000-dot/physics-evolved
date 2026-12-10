@@ -1026,3 +1026,16 @@ html.pe #resStorage .pe-storage-detail[hidden] { display:none !important; }
     html.pe #resStorage > .pe-storage-row:not(.pe-storage-dual) > .pe-storage-allocation > :first-child { display:none; }
     html.pe #resStorage > .pe-storage-row:not(.pe-storage-dual) > .pe-storage-toggle { grid-column:3; }
 }
+
+/* Virtual Civics / Diplomacy sections retain native engine tab identities. */
+html.pe #mTabCivic > .resTabs > nav.tabs { display:none !important; }
+html.pe #mTabCivic > .pe-civic-tabs { display:flex; flex-wrap:wrap; width:100%; min-width:0; gap:2px; margin:4px 0 7px; border-bottom:1px solid #8886; }
+html.pe #mTabCivic > .pe-civic-tabs > button { flex:1 1 auto; min-width:0; padding:6px 4px; min-height:34px; border:0; border-bottom:2px solid transparent; background:transparent; color:inherit; font:inherit; font-size:.79rem; white-space:normal; overflow-wrap:normal; }
+html.pe #mTabCivic > .pe-civic-tabs > button[aria-pressed="true"] { border-bottom-color:currentColor; font-weight:700; color:var(--pe-accent,currentColor); }
+html.pe:not([data-pe-civic-mode="espionage"]):not([data-pe-civic-mode="military"]) #civic > :is(#foreign,#c_garrison) { display:none !important; }
+html.pe:is([data-pe-civic-mode="espionage"],[data-pe-civic-mode="military"]) #civic > #civics { display:none !important; }
+html.pe[data-pe-civic-mode="espionage"] #civic > #c_garrison { display:none !important; }
+html.pe[data-pe-civic-mode="military"] #civic > #foreign .tspy,
+html.pe[data-pe-civic-mode="military"] #civic > #foreign .sspy { display:none !important; }
+html.pe[data-pe-civic-mode="espionage"][data-pe-full-military="true"] #foreign .attack { display:none !important; }
+html.pe #civic > :is(#foreign,#c_garrison) { box-sizing:border-box; width:100%; min-width:0; max-width:100%; margin:0; }

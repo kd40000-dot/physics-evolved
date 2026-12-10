@@ -675,3 +675,33 @@ part = part.replace(anchor, '''            methods: {
                 crate(){''')
 s = s[:start] + part + s[end:]
 path.write_text(s)
+
+
+# Presentation-only Civics/Diplomacy grouping. Native govTabs indices, guards,
+# events and saved gameplay data are deliberately left unchanged.
+path = Path(sys.argv[1]) / 'src/civics.js'
+s = path.read_text()
+replace("    $('#r_govern0').append(civ_garrison);", "    $('#civic').append(civ_garrison);")
+replace("        $('#r_govern0').append(foreign);", "        $('#civic').append(foreign);")
+path.write_text(s)
+path = Path(sys.argv[1]) / 'src/index.js'
+s = path.read_text()
+replace('class="resTabs" v-model="s.govTabs" :animated="s.animated" @input="swapTab"', 'class="resTabs" v-model="s.govTabs" :animated="false" @input="swapTab"')
+replace('export function initTabs(){', '''// Read native unlocks even when the Civics DOM is not loaded.
+window.peCivicNav = {
+    snapshot(){
+        const st=global.settings;
+        const garrison=Boolean(global.civic.garrison?.display && global.race.species !== 'protoplasm' && !global.race['start_cataclysm']);
+        const foreign=Boolean(garrison && (!global.tech['world_control'] || global.race['truepath']) && !global.race['cataclysm'] && !global.tech['isolation']);
+        return {index:st.govTabs,visible:[true,st.showIndustry,st.showPowerGrid,st.showMil,st.showMechLab,st.showShipYard,st.showPsychic,st.showWish],garrison,foreign,
+            labels:['Government',tabLabel('tab_industry'),tabLabel('tab_power_grid'),'Military',tabLabel('tab_mech'),tabLabel('tab_shipyard'),tabLabel('tab_psychic'),tabLabel('tab_supernatural')]};
+    },
+    select(index){
+        if(global.settings.govTabs===index)return;
+        global.settings.govTabs=index;
+        // Match upstream's keyboard-navigation behavior when tabs are lazy.
+        if(global.settings.civTabs===2 && !global.settings.tabLoad)loadTab(2);
+    }
+};
+export function initTabs(){''')
+path.write_text(s)

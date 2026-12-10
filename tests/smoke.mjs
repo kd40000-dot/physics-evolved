@@ -736,6 +736,55 @@ try {
         assert.equal(await row.locator('.pe-native-disclosure').count(),0);
         await page.locator('#pe-foundry-fixture').evaluate(el=>el.remove());
     }
+    // The evolution-stage save must not expose Diplomacy before its native
+    // Civics entry unlocks. Exercise the virtual navigation independently
+    // with an isolated native-shaped host; actual military unlocks are a
+    // progressed-save device test.
+    assert.equal(await page.locator('#pe-section-list [data-section=diplomacy]').count(),0);
+    {
+        const fixture=await page.evaluate(()=>{
+            window.peTimeClock.setRunning(false);
+            const nativeNav=document.querySelector('#mainColumn > .content > .b-tabs > .tabs')||document.querySelector('#mainTabs > .tabs');
+            const original=document.getElementById('mTabCivic');
+            if(original)original.id='pe-test-original-civic';
+            const nav=document.createElement('nav');nav.className='tabs';
+            nav.innerHTML='<ul>'+['Evolution','Civilization','Civics','Technology','Resources','Genetics','Stats','Settings'].map((name,i)=>'<li'+(i===2?' class="is-active"':'')+'><a>'+name+'</a></li>').join('')+'</ul>';
+            nativeNav.before(nav);nativeNav.style.display='none';
+            const host=document.createElement('div');host.id='mTabCivic';
+            host.innerHTML='<div class="resTabs"><nav class="tabs">Native tabs</nav><div id="civic"><div id="civics">Domestic</div><div id="c_garrison">Compact garrison</div><div id="foreign"><button class="attack">Attack</button><span class="tspy">Spy</span></div></div></div>';
+            document.querySelector('#mainColumn').append(host);
+            const real=window.peCivicNav;
+            let index=0,unlocked=false;
+            window.peCivicNav={snapshot:()=>({index,visible:[true,true,false,unlocked,false,false,false,false],garrison:unlocked,foreign:unlocked}),select:i=>{index=i;}};
+            window.peCivicFixture={unlock:()=>{unlocked=true;document.dispatchEvent(new Event('pe-action-complete'));},restore:()=>{window.peCivicNav=real;nav.remove();nativeNav.style.removeProperty('display');host.remove();if(original)original.id='mTabCivic';localStorage.removeItem('physics-evolved.ui.civic-sections.v1');}};
+            document.dispatchEvent(new Event('pe-action-complete'));
+            return true;
+        });
+        assert.ok(fixture);
+        await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=government]').waitFor();
+        assert.equal(await page.locator('#pe-section-list [data-section=diplomacy]').count(),0);
+        await page.evaluate(()=>window.peCivicFixture.unlock());
+        const diplomacy=page.locator('#pe-section-list [data-section=diplomacy]');
+        const civics=page.locator('#pe-section-list [data-section=native-2]');
+        await diplomacy.click();
+        await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=military][aria-pressed=true]').waitFor();
+        assert.equal(await diplomacy.getAttribute('aria-current'),'page');
+        await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=espionage]').click();
+        await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=espionage][aria-pressed=true]').waitFor();
+        assert.equal(await page.locator('#mTabCivic #civics').isVisible(),false);
+        assert.equal(await page.locator('#mTabCivic #c_garrison').isVisible(),false);
+        assert.ok(await page.locator('#mTabCivic #foreign').isVisible());
+        await civics.click();
+        await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=industry]').click();
+        await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=industry][aria-pressed=true]').waitFor();
+        await diplomacy.click();
+        await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=espionage][aria-pressed=true]').waitFor();
+        await civics.click();
+        await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=industry][aria-pressed=true]').waitFor();
+        await page.evaluate(()=>window.peCivicFixture.restore());
+        await page.reload();
+        await page.locator('#pe-sections').waitFor();
+    }
     // Native-shaped Storage fixture: actual desktop classes plus the compact
     // renderer's classes, inside the real pane. Verify narrow and wider widths,
     // independently of the evolution-stage save's locked storage technologies.
