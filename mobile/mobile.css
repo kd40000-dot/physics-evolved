@@ -864,11 +864,8 @@ html.pe .pe-foundry-disclosure > summary {
     padding:0; list-style:none; font-size:0;
 }
 html.pe .pe-foundry-disclosure > summary::-webkit-details-marker { display:none; }
-html.pe .pe-foundry-disclosure > summary::before {
-    content:""; display:block; width:7px; height:7px;
-    border-right:1.5px solid currentColor; border-top:1.5px solid currentColor; transform:rotate(45deg);
-}
-html.pe .pe-foundry-disclosure[open] > summary::before { transform:rotate(135deg); }
+/* Foundry chevron uses the shared Game-icons mask below. */
+/* Disclosure icon rotation is defined with the shared Game-icons mask below. */
 
 /* Alpha 12.13 — shared visual foundation. Theme and native font-size
    settings remain authoritative; only the typeface becomes proportional. */
@@ -1008,8 +1005,7 @@ html.pe #resStorage #crateTotal > :is(.crtTotal,.cntTotal) > span:nth-child(2) {
 html.pe #resStorage > .pe-storage-row { display:grid; grid-template-columns:minmax(0,1fr) 24px; align-items:center; gap:3px; box-sizing:border-box; width:100%; max-width:100%; min-width:0; margin:0 0 4px; padding:4px; border:1px solid #8885; border-radius:3px; background:var(--pe-ready-bg); }
 html.pe #resStorage > .pe-storage-row > h3.res { grid-column:1; grid-row:1; display:block; min-width:0; width:auto; max-width:100%; margin:0; padding:0; font-size:.76rem; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; word-break:normal; overflow-wrap:normal; }
 html.pe #resStorage .pe-storage-toggle { grid-column:2; grid-row:1; justify-self:end; display:grid; place-items:center; width:24px; height:28px; padding:0; border:0; background:transparent; color:inherit; }
-html.pe #resStorage .pe-storage-toggle::before { content:""; width:7px; height:7px; border-right:1.5px solid currentColor; border-top:1.5px solid currentColor; transform:rotate(45deg); }
-html.pe #resStorage .pe-storage-toggle[aria-expanded="true"]::before { transform:rotate(135deg); }
+/* Storage chevrons use the shared Game-icons mask below. */
 html.pe #resStorage .pe-storage-allocation { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0,1fr) 24px minmax(0,44px) 24px; align-items:center; gap:3px; width:100%; min-width:0; max-width:100%; margin:0; padding:0; font-size:.71rem; white-space:nowrap; }
 html.pe #resStorage .pe-storage-allocation > :first-child { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 html.pe #resStorage .pe-storage-allocation > .current { width:auto; min-width:0; max-width:100%; text-align:center; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; }
@@ -1108,8 +1104,7 @@ html.pe #foreign > .header > h2 { font-size:.84rem; line-height:1.3; margin:0; f
 html.pe #foreign > .pe-intel-card { box-sizing:border-box; width:100%; min-width:0; max-width:100%; margin:0 0 6px; border:1px solid #8886; border-radius:4px; background:var(--pe-waiting-bg); }
 html.pe #foreign .pe-intel-heading { display:grid; grid-template-columns:minmax(0,1fr) 18px; align-items:center; gap:4px; width:100%; min-width:0; min-height:36px; height:auto; margin:0; padding:6px; text-align:left; font:inherit; font-size:.8rem; font-weight:600; line-height:1.25; background:color-mix(in srgb,currentColor 8%,transparent); border:0; color:inherit; border-radius:3px 3px 0 0; white-space:normal; }
 html.pe #foreign .pe-intel-name { min-width:0; overflow-wrap:normal; word-break:normal; }
-html.pe #foreign .pe-intel-chevron { width:8px; height:8px; justify-self:center; border-right:1.5px solid currentColor; border-top:1.5px solid currentColor; transform:rotate(45deg); }
-html.pe #foreign .pe-intel-heading[aria-expanded="true"] .pe-intel-chevron { transform:rotate(135deg); }
+html.pe #foreign .pe-intel-chevron { justify-self:center; }
 html.pe #foreign .pe-intel-summary { display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; padding:3px 6px 6px; font-size:.69rem; line-height:1.3; background:color-mix(in srgb,currentColor 8%,transparent); }
 html.pe #foreign .pe-intel-summary > span { display:inline-flex; align-items:center; gap:4px; min-width:0; }
 html.pe #foreign .pe-intel-summary svg { width:13px; height:13px; fill:none; stroke:var(--pe-district-rail); stroke-width:1.3; }
@@ -1144,14 +1139,14 @@ html.pe #pe-log-open .pe-game-icon { margin-left:3px; }
 html.pe :is(.pe-foundry-disclosure,.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about) > summary { list-style:none; }
 html.pe :is(.pe-foundry-disclosure,.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about) > summary::-webkit-details-marker { display:none; }
 html.pe :is(.pe-foundry-disclosure,.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about) > summary::before,
-html.pe #resStorage .pe-storage-toggle::before,html.pe .pe-intel-chevron {
+html.pe #resStorage .pe-storage-toggle::before,html.pe :is(#foreign,#garrison,#c_garrison) .pe-intel-chevron {
     content:""; display:inline-block; width:12px; height:12px; border:0;
     background:currentColor; mask:var(--pe-icon-chevron) center / contain no-repeat;
     -webkit-mask:var(--pe-icon-chevron) center / contain no-repeat; transform:none;
 }
 html.pe :is(.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about) > summary::before { margin-right:4px; vertical-align:middle; }
 html.pe :is(.pe-foundry-disclosure,.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about)[open] > summary::before,
-html.pe #resStorage .pe-storage-toggle[aria-expanded="true"]::before,html.pe .pe-intel-heading[aria-expanded="true"] .pe-intel-chevron { transform:rotate(90deg); }
+html.pe #resStorage .pe-storage-toggle[aria-expanded="true"]::before,html.pe :is(#foreign,#garrison,#c_garrison) .pe-intel-heading[aria-expanded="true"] .pe-intel-chevron { transform:rotate(90deg); }
 html.pe .pe-sort-icon { width:12px;height:12px;transform:rotate(90deg); }
 /* Military uses the same hierarchy as foreign power cards. */
 html.pe :is(#garrison,#c_garrison) { box-sizing:border-box; padding:0; margin:0; }

@@ -903,7 +903,7 @@ part = part.replace(anchor, '''    // Separate persistent collapsible garrison, 
         card.append(panel);
         return {card,panel};
     };
-    const troops=makeCard('garrison',loc('civics_garrison'),'military',\x60<div class="pe-intel-summary"><span>${window.peIconMarkup('people')}${soldier_title}: {{ g.workers | hell }} / {{ g.max | s_max }}</span><span>${window.peIconMarkup('health')}${loc('civics_garrison_wounded')}: {{ g.wounded }}</span></div>\x60);
+    const troops=makeCard('garrison',loc('civics_garrison'),'military',\x60<div class="pe-intel-summary"><span>${window.peIconMarkup('people')}${soldier_title}: {{ g.workers | hell }} / {{ g.max | s_max }}</span><span>${window.peIconMarkup('health')}${loc('civics_garrison_wounded')}: <span v-html="$options.filters.wounded(g.wounded)"></span></span></div>\x60);
     const ratings=garrison.children('.header');
     ratings.find('h2').text('Ratings');
     troops.panel.append(ratings,barracks,garrison.children('.training'));
