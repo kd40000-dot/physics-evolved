@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const src=readFileSync(new URL('../engine/pe-resource-solver.js',import.meta.url),'utf8');
-const {compileResourceStep,predictLinearRna,compileIndependentResourceStep}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const {compileResourceStep,predictLinearRna,compileIndependentResourceStep,planTrackedOperation}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 // Independent tick reference for the upstream modRes/resetResBuffer subset.
 // Fixed recipe operation order; no inference from displayed net rates.
 function reference(resources,ops,ticks){
@@ -64,3 +64,7 @@ const split=compileIndependentResourceStep({Full:{amount:10,max:10},Growing:{amo
 assert.equal(split.amounts.Growing,240);assert.equal(split.analyticalResourceTicks,479);assert.equal(split.iterativeResourceSteps,1);
 const stopped=compileIndependentResourceStep({Food:{amount:4,max:10},Growing:{amount:0,max:-1}},[{id:'Food',delta:-2},{id:'Growing',delta:1}]).advance(10);
 assert.equal(stopped.processed,2);assert.equal(stopped.amounts.Growing,2);
+
+assert.deepEqual(planTrackedOperation('Wood',{amount:5,delta:0},10,-7),{amount:0,delta:-7,buffer:3,gen_d:undefined,success:false,mana:false});
+assert.equal(planTrackedOperation('Mana',{amount:5,delta:1,gen_d:2},10,3).gen_d,5);
+assert.equal(planTrackedOperation('Wood',{amount:5,delta:0},undefined,1),null);

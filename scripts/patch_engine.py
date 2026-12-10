@@ -596,8 +596,8 @@ shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-solver
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-trace.js', Path(sys.argv[1]) / 'src/pe-resource-trace.js')
 path = Path(sys.argv[1]) / 'src/functions.js'
 s = path.read_text()
-s = "import { recordResourceOperation } from './pe-resource-trace.js';\n" + s
-replace("export function modRes(res,val,notrack){", "export function modRes(res,val,notrack){\n    recordResourceOperation(res,val,notrack);")
+s = "import { recordResourceOperation, verifyTrackedOperation } from './pe-resource-trace.js';\n" + s
+replace("export function modRes(res,val,notrack){", "export function modRes(res,val,notrack){\n    recordResourceOperation(res,val,notrack);\n    return verifyTrackedOperation(global, tmp_vars.resource, res, val, notrack, () => peNativeModRes(res,val,notrack));\n}\nfunction peNativeModRes(res,val,notrack){")
 start = s.index('export function gameLoop(act){')
 end = s.index('// Computes the relative', start)
 s = s[:start] + """export function gameLoop(act){
@@ -645,7 +645,7 @@ s = s[:start_mid] + mid + s[end_mid:]
 replace("    resourceAlt();\n\n    $(`.costList`).each(function (){", "    if (peReplayQuiet) return; // Remaining mid-loop work is presentation only.\n    resourceAlt();\n\n    $(`.costList`).each(function (){")
 replace("import { enableDebug, updateDebugData } from './debug.js';", "import { enableDebug, updateDebugData } from './debug.js';\nimport { installTimeClock, planLinearEvolutionBatch } from './pe-clock.js';")
 s = "import { createResourceTrace } from './pe-resource-trace.js';\n" + s
-replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nconst peResourceTrace = createResourceTrace();\nwindow.peResourceDiagnostics = { start: count => peResourceTrace.start(count), snapshot: () => peResourceTrace.snapshot(), stop: () => peResourceTrace.stop() };")
+replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nconst peResourceTrace = createResourceTrace();\nwindow.peResourceDiagnostics = { start: count => peResourceTrace.start(count), startExperimental: count => { if(global.settings.expose) peResourceTrace.startExperimental(count); }, snapshot: () => peResourceTrace.snapshot(), stop: () => peResourceTrace.stop() };")
 replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(global, loopTick, webWorker.midRatio, webWorker.longRatio);\n            try { fastLoop(); }\n            finally { peResourceTrace.end(global); }\n        }")
 
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')

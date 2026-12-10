@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const data=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64');
 const solver=data(readFileSync(new URL('../engine/pe-resource-solver.js',import.meta.url),'utf8'));
 const source=readFileSync(new URL('../engine/pe-resource-trace.js',import.meta.url),'utf8').replace('./pe-resource-solver.js',solver);
-const {createResourceTrace,recordResourceOperation}=await import(data(source));
+const {createResourceTrace,recordResourceOperation,verifyTrackedOperation}=await import(data(source));
 const trace=createResourceTrace();
 const g={resource:{Genes:{amount:2,max:-2},Wood:{amount:5,max:100}}};
 trace.start(1);trace.begin(g);recordResourceOperation('Wood',2,false);g.resource.Wood.amount+=2;trace.end(g);
@@ -58,3 +58,18 @@ trace.start(1);trace.begin(segment);trace.markProduction(segment,()=>({Wood:140}
 assert.equal(trace.snapshot().production.reasons['invalid-active-segment-buffer'],1);
 trace.start(4);for(let i=1;i<=4;i++){trace.begin(stable,i,4,20);const d=i===1?2:3;recordResourceOperation('Wood',d,false);stable.resource.Wood.amount+=d;trace.end(stable);}
 p=trace.snapshot().predictions[4];assert.equal(p.operationChanges.Wood,1);assert.deepEqual(p.examples[0].operationChanges[0].initial,[2]);assert.equal(p.efficiency.evaluated,1);assert.equal(p.efficiency.independentDisagreements,0);
+
+segment.resource.RNA={amount:12,max:20};delete segment.resource.Inactive;
+trace.start(1);trace.begin(segment);trace.markProduction(segment,()=>({Wood:140}));recordResourceOperation('Wood',5,false);segment.resource.Wood.amount+=5;trace.markProductionEnd(segment);trace.end(segment);
+assert.equal(trace.snapshot().production.matched,1);
+const ex={settings:{expose:true},resource:{Wood:{amount:10,max:100,delta:0}}};
+const buffers={Wood:{temp_max:110}};
+trace.startExperimental(1);trace.begin(ex);trace.markProduction(ex,()=>({Wood:110}));
+recordResourceOperation('Wood',-2,false);
+assert.equal(verifyTrackedOperation(ex,buffers,'Wood',-2,false,()=>{ex.resource.Wood.amount-=2;ex.resource.Wood.delta-=2;buffers.Wood.temp_max-=2;return true;}),true);
+trace.markProductionEnd(ex);trace.end(ex);assert.equal(trace.snapshot().experimental.checked,1);assert.equal(trace.snapshot().experimental.applied,1);assert.equal(trace.snapshot().experimental.mismatched,0);
+trace.startExperimental(1);trace.begin(ex);trace.markProduction(ex,()=>({Wood:108}));
+verifyTrackedOperation(ex,buffers,'Wood',1,false,()=>{ex.resource.Wood.amount+=2;return true;});
+assert.equal(trace.snapshot().experimental.mismatched,1);assert.equal(trace.snapshot().experimental.enabled,false);trace.stop();
+trace.start(4);for(let i=1;i<=4;i++){trace.begin(stable,i,4,20);const d=i===1?2:i===2?3:i===3?1:2;recordResourceOperation('Wood',d,false);stable.resource.Wood.amount+=d;trace.end(stable);}
+p=trace.snapshot().predictions[4];assert.equal(p.matched,1);assert.equal(p.changeExamples.length,1);

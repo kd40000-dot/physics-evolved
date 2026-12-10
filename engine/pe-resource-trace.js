@@ -1,17 +1,39 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-import { compileResourceStep, compileIndependentResourceStep } from './pe-resource-solver.js';
+import { compileResourceStep, compileIndependentResourceStep, planTrackedOperation } from './pe-resource-solver.js';
 // One synchronous native fast tick at a time; no persistence or state writes.
 let active=null;
+const retired=new Set(['RNA','DNA','protoplasm']);
 export function recordResourceOperation(id,delta,notrack){
     if(!active)return;
     if(active.ops.length>=4096){active.unsupported='operation-limit';return;}
     if(notrack||!Number.isFinite(delta)){active.unsupported='untracked-or-nonfinite';return;}
     active.ops.push({id,delta});
 }
+// Compare the pure candidate against the actual native operation on the
+// live state before allowing the equivalent candidate values to be applied.
+// Native execution happens exactly once, including all accounting and effects.
+export function verifyTrackedOperation(g,buffers,id,delta,notrack,native){
+    const e=active?.experiment;
+    if(!e||!active.production||active.production.end!==undefined||!g.settings?.expose)return native();
+    const r=g.resource?.[id],b=buffers?.[id];
+    const plan=!notrack&&!(id==='Food'&&g.race?.fasting)?planTrackedOperation(id,r,b?.temp_max,delta):null;
+    const result=native();
+    if(!plan){e.fallback++;return result;}
+    e.checked++;
+    const same=Object.is(r.amount,plan.amount)&&Object.is(r.delta,plan.delta)&&Object.is(b.temp_max,plan.buffer)&&Object.is(r.gen_d,plan.gen_d)&&result===plan.success;
+    if(!same){
+        e.mismatched++;e.enabled=false;active.experiment=null;
+        if(e.examples.length<4)e.examples.push({id,requested:delta,predicted:plan,actual:{amount:r.amount,delta:r.delta,buffer:b.temp_max,gen_d:r.gen_d,success:result}});
+        return result;
+    }
+    // Candidate is bit-for-bit equal; avoid redundant writes to reactive state.
+    e.applied++;
+    return plan.success;
+}
 const amounts=g=>Object.fromEntries(Object.entries(g.resource||{}).map(([id,r])=>[id,{amount:r?.amount,max:r?.max}]));
 const diagnosticValue=v=>Number.isFinite(v)?v:String(v);
 const horizons=[4,20,60,240];
-const freshReport=()=>({sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,reasons:{},examples:[],production:{sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,operations:0,reasons:{},missingBuffers:{},examples:[]},predictions:Object.fromEntries(horizons.map(n=>[n,{ticks:n,matched:0,mismatched:0,unsupported:0,reasons:{},examples:[],efficiency:{evaluated:0,analyticalTicks:0,iterativeSteps:0,resourceTicks:0,analyticalResourceTicks:0,iterativeResourceSteps:0,attemptedIterativeResourceSteps:0,independentDisagreements:0,blockers:{}},operationChanges:{}}]))});
+const freshReport=()=>({experimental:{enabled:false,checked:0,applied:0,fallback:0,mismatched:0,reasons:{},examples:[]},sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,reasons:{},examples:[],production:{sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,operations:0,reasons:{},missingBuffers:{},examples:[]},predictions:Object.fromEntries(horizons.map(n=>[n,{ticks:n,matched:0,mismatched:0,unsupported:0,reasons:{},examples:[],efficiency:{evaluated:0,analyticalTicks:0,iterativeSteps:0,resourceTicks:0,analyticalResourceTicks:0,iterativeResourceSteps:0,attemptedIterativeResourceSteps:0,independentDisagreements:0,blockers:{}},operationChanges:{},changeExamples:[]}]))});
 const sameSchema=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(id=>Object.hasOwn(b,id)&&Object.is(a[id].max,b[id].max));
 const equalAmount=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(b));
 const sameOps=(a,b)=>a.length===b.length&&a.every((op,i)=>op.id===b[i].id&&equalAmount(op.delta,b[i].delta));
@@ -81,6 +103,7 @@ export function createResourceTrace(){
             }catch(e){reason=String(e.message||e);}
             result[outcome]++;
             if(reason){result.reasons[reason]=(result.reasons[reason]||0)+1;}
+            if(w.operationChanges?.length&&result.changeExamples.length<4)result.changeExamples.push({startPhase:w.phase,rateChangeAt:w.rateChangeAt,outcome,operations:w.operationChanges});
             if(outcome!=='matched'&&result.examples.length<4)result.examples.push({...example,reason});
         }
     }
@@ -121,21 +144,23 @@ export function createResourceTrace(){
         if(mismatch.length){
             p.mismatched++;
             if(p.examples.length<4)p.examples.push({resources:mismatch.slice(0,10).map(id=>({id,native:diagnosticValue(segment.after[id].amount),predicted:diagnosticValue(a[id])})),operations:ops.length});
-        }else if(invalid.length){p.partial++;reject('partial-match-inactive-invalid-buffer',details);}else p.matched++;
+        }else if(invalid.some(([id,r])=>!retired.has(id)||!Number.isFinite(r.amount)||!Number.isFinite(r.max)||segment.buffers?.[id]!==undefined)){p.partial++;reject('partial-match-inactive-invalid-buffer',details);}else p.matched++;
     }
     return {
+        experimentalEnabled(){return report.experimental.enabled;},
+        startExperimental(count=480){this.start(count);report.experimental.enabled=true;},
         markProduction(g,getBuffers){if(active)active.production={before:amounts(g),buffers:getBuffers(),start:active.ops.length};},
         markProductionEnd(g){if(active?.production){active.production.end=active.ops.length;active.production.after=amounts(g);}},
         start(count=100){remaining=Math.max(0,Math.min(2000,Math.floor(Number(count)||0)));active=null;report=freshReport();windows.clear();},
-        stop(){remaining=0;active=null;windows.clear();},
+        stop(){remaining=0;active=null;windows.clear();report.experimental.enabled=false;},
         snapshot(){return structuredClone({...report,remaining});},
         begin(g,phase=null,midRatio=0,longRatio=0){
             if(!remaining)return;
-            active={before:amounts(g),ops:[],phase,midRatio,longRatio,unsupported:g.race?.fasting?'fasting':null};
+            active={before:amounts(g),ops:[],experiment:report.experimental.enabled?report.experimental:null,phase,midRatio,longRatio,unsupported:g.race?.fasting?'fasting':null};
         },
         end(g){
             if(!active)return;
-            const trace=active;active=null;remaining--;report.sampled++;
+            const trace=active;active=null;remaining--;report.sampled++;if(!remaining)report.experimental.enabled=false;
             const after=amounts(g);
             observeProduction(trace);
             observe(trace,after,trace.phase,trace.midRatio,trace.longRatio);

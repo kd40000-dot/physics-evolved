@@ -125,3 +125,19 @@ export function compileIndependentResourceStep(resources,operations){
             blockers:aligned.filter(r=>r.nativeSteps>0).sort((a,b)=>b.nativeSteps-a.nativeSteps).slice(0,12).map(r=>({id:r.id,analyticalTicks:r.analyticalTicks,iterativeSteps:r.nativeSteps}))};
     }};
 }
+
+// Exact arithmetic for one tracked native modRes call. No rate caching,
+// batching, direct state writes or implicit rounding.
+export function planTrackedOperation(id,resource,buffer,delta){
+    if(!resource||!Number.isFinite(resource.amount)||!Number.isFinite(resource.delta)||!Number.isFinite(buffer)||!Number.isFinite(delta))return null;
+    const mana=id==='Mana'&&delta>0;
+    if(mana&&!Number.isFinite(resource.gen_d))return null;
+    let amount=resource.amount+delta,success=true;
+    if(amount>buffer&&buffer>=0)amount=buffer;
+    else if(amount<0){amount=0;success=false;}
+    const accounting=resource.delta+delta;
+    const nextBuffer=!mana&&delta<0&&buffer>=0?Math.max(0,buffer+delta):buffer;
+    const generation=mana?resource.gen_d+delta:resource.gen_d;
+    if(!Number.isFinite(amount)||!Number.isFinite(accounting)||!Number.isFinite(nextBuffer)||(mana&&!Number.isFinite(generation)))return null;
+    return {amount,delta:accounting,buffer:nextBuffer,gen_d:generation,success,mana};
+}
