@@ -73,3 +73,22 @@ verifyTrackedOperation(ex,buffers,'Wood',1,false,()=>{ex.resource.Wood.amount+=2
 assert.equal(trace.snapshot().experimental.mismatched,1);assert.equal(trace.snapshot().experimental.enabled,false);trace.stop();
 trace.start(4);for(let i=1;i<=4;i++){trace.begin(stable,i,4,20);const d=i===1?2:i===2?3:i===3?1:2;recordResourceOperation('Wood',d,false);stable.resource.Wood.amount+=d;trace.end(stable);}
 p=trace.snapshot().predictions[4];assert.equal(p.matched,1);assert.equal(p.changeExamples.length,1);
+
+const live={settings:{expose:true},resource:{Wood:{amount:10,max:100,delta:0}}};
+const liveBuffers={Wood:{temp_max:110}};
+trace.startExperimental(2,true);
+let nativeCalls=0;
+for(let i=1;i<=2;i++){
+    trace.begin(live,i,4,20);trace.startTiming();trace.markProduction(live,()=>({Wood:liveBuffers.Wood.temp_max}));
+    recordResourceOperation('Wood',-2,false);
+    assert.equal(verifyTrackedOperation(live,liveBuffers,'Wood',-2,false,()=>{nativeCalls++;live.resource.Wood.amount-=2;live.resource.Wood.delta-=2;liveBuffers.Wood.temp_max-=2;return true;}),true);
+    trace.markProductionEnd(live);trace.end(live);
+}
+assert.equal(nativeCalls,1);assert.equal(live.resource.Wood.amount,6);assert.equal(live.resource.Wood.delta,-4);assert.equal(liveBuffers.Wood.temp_max,106);
+assert.equal(trace.snapshot().experimental.replaced,1);assert.equal(trace.snapshot().experimental.checked,1);
+assert.equal(trace.snapshot().timing.replacement.ticks,1);
+trace.start(8);
+for(let i=1;i<=8;i++){trace.begin(stable,i,4,20);const d=i<=4?2:3;recordResourceOperation('Wood',d,false);stable.resource.Wood.amount+=d;trace.end(stable);}
+assert.equal(trace.snapshot().events.matched,2);assert.equal(trace.snapshot().events.unexpectedRateChanges,0);
+trace.start(4);for(let i=1;i<=4;i++){trace.begin(stable,i,4,20);const d=i===2?3:2;recordResourceOperation('Wood',d,false);stable.resource.Wood.amount+=d;trace.end(stable);}
+assert.equal(trace.snapshot().events.mismatched,1);assert.ok(trace.snapshot().events.unexpectedRateChanges>0);

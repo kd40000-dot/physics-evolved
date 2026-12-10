@@ -645,8 +645,8 @@ s = s[:start_mid] + mid + s[end_mid:]
 replace("    resourceAlt();\n\n    $(`.costList`).each(function (){", "    if (peReplayQuiet) return; // Remaining mid-loop work is presentation only.\n    resourceAlt();\n\n    $(`.costList`).each(function (){")
 replace("import { enableDebug, updateDebugData } from './debug.js';", "import { enableDebug, updateDebugData } from './debug.js';\nimport { installTimeClock, planLinearEvolutionBatch } from './pe-clock.js';")
 s = "import { createResourceTrace } from './pe-resource-trace.js';\n" + s
-replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nconst peResourceTrace = createResourceTrace();\nwindow.peResourceDiagnostics = { start: count => peResourceTrace.start(count), startExperimental: count => { if(global.settings.expose) peResourceTrace.startExperimental(count); }, snapshot: () => peResourceTrace.snapshot(), stop: () => peResourceTrace.stop() };")
-replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(global, loopTick, webWorker.midRatio, webWorker.longRatio);\n            try { fastLoop(); }\n            finally { peResourceTrace.end(global); }\n        }")
+replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nconst peResourceTrace = createResourceTrace();\nwindow.peResourceDiagnostics = { start: count => peResourceTrace.start(count), startExperimental: (count, replace = false) => { if(global.settings.expose) peResourceTrace.startExperimental(count, replace); }, snapshot: () => peResourceTrace.snapshot(), stop: () => peResourceTrace.stop() };")
+replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(global, loopTick, webWorker.midRatio, webWorker.longRatio);\n            peResourceTrace.startTiming();\n            try { fastLoop(); }\n            finally { peResourceTrace.end(global); }\n        }")
 
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
@@ -678,7 +678,7 @@ unlock_anchor = "        // Detect new unlocks\n        if (!global.settings.sho
 assert fast.count(income_anchor) == 1, 'Expected one civilization income anchor in fastLoop'
 assert fast.count(unlock_anchor) == 1, 'Expected one civilization unlock anchor in fastLoop'
 assert fast.index(income_anchor) < fast.index(unlock_anchor)
-fast = fast.replace(income_anchor, "        peResourceTrace.markProduction(global, () => Object.fromEntries(Object.entries(tmp_vars.resource).map(([id,r]) => [id,r.temp_max])));\n" + income_anchor, 1)
+fast = fast.replace(income_anchor, "        peResourceTrace.markProduction(global, () => Object.fromEntries(Object.entries(tmp_vars.resource).map(([id,r]) => [id,r.temp_max])), () => ({multiplier:global_multiplier, morale:global.city.morale.current, quarantine:q_multiplier, fed, weather:global.city.calendar.weather, temp:global.city.calendar.temp, season:global.city.calendar.season}));\n" + income_anchor, 1)
 fast = fast.replace(unlock_anchor, "        peResourceTrace.markProductionEnd(global);\n" + unlock_anchor, 1)
 assert fast.count('peResourceTrace.markProduction(') == 1
 assert fast.count('peResourceTrace.markProductionEnd(') == 1
