@@ -130,10 +130,12 @@ try {
     const overview=resource.locator('.pe-resource-overview');
     assert.ok(await overview.isVisible());
     assert.ok(await overview.locator('.pe-resource-icon').count()>=2);
-    assert.ok(await overview.evaluate(el=>{
-        const lines=[...el.querySelectorAll('.pe-resource-line')].map(n=>n.getBoundingClientRect());
-        return lines.every((r,i)=>i===0||r.top>=lines[i-1].bottom-1);
-    }),'Overview must be vertically stacked, not a tile grid');
+    const overviewLayout=await overview.evaluate(el=>{
+        const lines=[...el.querySelectorAll('.pe-resource-line')].map(n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width};});
+        return {direction:getComputedStyle(el).flexDirection,lines,stacked:lines.every((r,i)=>i===0||r.top>=lines[i-1].bottom-1)};
+    });
+    assert.equal(overviewLayout.direction,'column',JSON.stringify(overviewLayout));
+    assert.ok(overviewLayout.stacked,'Overview must be vertically stacked, not a tile grid: '+JSON.stringify(overviewLayout));
     await resource.locator('.count').dispatchEvent('mouseover');
     assert.equal(await page.locator('#popper').isVisible(),false);
     await resource.dispatchEvent('mouseover');
