@@ -11,7 +11,7 @@ export function recordResourceOperation(id,delta,notrack){
 const amounts=g=>Object.fromEntries(Object.entries(g.resource||{}).map(([id,r])=>[id,{amount:r?.amount,max:r?.max}]));
 const diagnosticValue=v=>Number.isFinite(v)?v:String(v);
 const horizons=[4,20,60,240];
-const freshReport=()=>({sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,reasons:{},examples:[],predictions:Object.fromEntries(horizons.map(n=>[n,{ticks:n,matched:0,mismatched:0,unsupported:0,reasons:{},examples:[]}]))});
+const freshReport=()=>({sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,reasons:{},examples:[],production:{sampled:0,matched:0,mismatched:0,unsupported:0,operations:0,reasons:{},examples:[]},predictions:Object.fromEntries(horizons.map(n=>[n,{ticks:n,matched:0,mismatched:0,unsupported:0,reasons:{},examples:[]}]))});
 const sameSchema=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(id=>Object.hasOwn(b,id)&&Object.is(a[id].max,b[id].max));
 const equalAmount=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(b));
 const sameOps=(a,b)=>a.length===b.length&&a.every((op,i)=>op.id===b[i].id&&equalAmount(op.delta,b[i].delta));
@@ -65,7 +65,41 @@ export function createResourceTrace(){
             if(outcome!=='matched'&&result.examples.length<4)result.examples.push({...example,reason});
         }
     }
+    // The audited income/crafting interval is contiguous, but not assumed
+    // pure: native functions can read/change resources or other state.
+    // Compare using the interval's actual temporary buffers, not reset caps.
+    function observeProduction(trace){
+        if(!trace.production)return;
+        const p=report.production;p.sampled++;
+        const segment=trace.production;
+        const ops=trace.ops.slice(segment.start,segment.end);
+        p.operations+=ops.length;
+        let reason=null;
+        if(segment.end===undefined||!segment.after)reason='incomplete-segment';
+        else if(trace.unsupported)reason=trace.unsupported;
+        else if(!sameSchema(segment.before,segment.after))reason='resource-schema-or-cap-change';
+        else if(!segment.buffers||Object.keys(segment.before).some(id=>!Number.isFinite(segment.before[id].amount)||!Number.isFinite(segment.before[id].max)||!Number.isFinite(segment.buffers[id])))reason='invalid-segment-buffer';
+        if(reason){p.unsupported++;p.reasons[reason]=(p.reasons[reason]||0)+1;return;}
+        const a=Object.fromEntries(Object.entries(segment.before).map(([id,r])=>[id,r.amount]));
+        const cap={...segment.buffers};
+        for(const {id,delta} of ops){
+            if(!Object.hasOwn(a,id)){reason='unknown-operation';break;}
+            let next=a[id]+delta;
+            if(cap[id]>=0&&next>cap[id])next=cap[id];
+            else if(next<0)next=0;
+            a[id]=next;
+            if(delta<0&&cap[id]>=0)cap[id]=Math.max(0,cap[id]+delta);
+        }
+        if(reason){p.unsupported++;p.reasons[reason]=(p.reasons[reason]||0)+1;return;}
+        const mismatch=Object.keys(a).filter(id=>!equalAmount(a[id],segment.after[id].amount));
+        if(mismatch.length){
+            p.mismatched++;
+            if(p.examples.length<4)p.examples.push({resources:mismatch.slice(0,10).map(id=>({id,native:diagnosticValue(segment.after[id].amount),predicted:diagnosticValue(a[id])})),operations:ops.length});
+        }else p.matched++;
+    }
     return {
+        markProduction(g,getBuffers){if(active)active.production={before:amounts(g),buffers:getBuffers(),start:active.ops.length};},
+        markProductionEnd(g){if(active?.production){active.production.end=active.ops.length;active.production.after=amounts(g);}},
         start(count=100){remaining=Math.max(0,Math.min(2000,Math.floor(Number(count)||0)));active=null;report=freshReport();windows.clear();},
         stop(){remaining=0;active=null;windows.clear();},
         snapshot(){return structuredClone({...report,remaining});},
@@ -77,6 +111,7 @@ export function createResourceTrace(){
             if(!active)return;
             const trace=active;active=null;remaining--;report.sampled++;
             const after=amounts(g);
+            observeProduction(trace);
             observe(trace,after,trace.phase,trace.midRatio,trace.longRatio);
             try{
                 if(trace.unsupported)throw Error(trace.unsupported);

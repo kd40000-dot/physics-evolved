@@ -35,3 +35,17 @@ for(let i=1;i<=4;i++){trace.begin(stable,i,4,20);if(i===3)stable.resource.Wood.m
 assert.equal(trace.snapshot().predictions[4].unsupported,1);
 trace.start(3);for(let i=0;i<3;i++){trace.begin(stable);trace.end(stable);}assert.equal(trace.snapshot().predictions[4].matched,0);
 console.log('Multi-tick prediction windows, rate changes, inter-tick changes and capacity boundaries passed');
+
+const segment={resource:{Wood:{amount:50,max:100}}};
+trace.start(1);trace.begin(segment);
+recordResourceOperation('Wood',-10,false);segment.resource.Wood.amount-=10;
+trace.markProduction(segment,()=>({Wood:140}));
+recordResourceOperation('Wood',5,false);segment.resource.Wood.amount+=5;
+trace.markProductionEnd(segment);trace.end(segment);
+assert.equal(trace.snapshot().production.matched,1);
+assert.equal(trace.snapshot().production.operations,1);
+trace.start(1);trace.begin(segment);trace.markProduction(segment,()=>({Wood:140}));
+recordResourceOperation('Wood',5,false);segment.resource.Wood.amount+=6;trace.markProductionEnd(segment);trace.end(segment);
+assert.equal(trace.snapshot().production.mismatched,1);
+trace.start(1);trace.begin(segment);trace.markProduction(segment,()=>({}));trace.markProductionEnd(segment);trace.end(segment);
+assert.equal(trace.snapshot().production.unsupported,1);

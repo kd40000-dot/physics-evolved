@@ -658,6 +658,19 @@ start = s.index('    if (global.settings.pause && webWorker.s){', start)
 end = s.index('\n}\n\nfunction buildGene', start)
 s = s[:start] + s[end:]
 replace("            if (!global.settings.pause && !webWorker.s){\n                gameLoop('start');\n            }", "            if (global.settings.pause) gameLoop('stop');\n            else gameLoop('start');")
+# Separate the audited independent tail from the mixed civilization body.
+# Keep the original calls in their original order, at the same tick frequency.
+fast_start = s.index('function fastLoop(periods = 1){')
+tail_start = s.index("    if (global.civic['garrison'] && global.civic.garrison.workers < global.civic.garrison.max){", fast_start)
+tail_end = s.index('    // main resource delta tracking', tail_start)
+tail = s[tail_start:tail_end]
+assert '// carport repair' in tail
+s = s[:tail_start] + '    peFastDiscreteTail(time_multiplier);\\n\\n' + s[tail_end:]
+fast_end = s.index('function midLoop(){', fast_start)
+s = s[:fast_end] + 'function peFastDiscreteTail(time_multiplier){\\n' + tail + '}\\n\\n' + s[fast_end:]
+# Mark operation boundaries for shadow reports; the markers never change gameplay.
+replace("        // Resource Income\\n", "        peResourceTrace.markProduction(global, () => Object.fromEntries(Object.entries(tmp_vars.resource).map(([id,r]) => [id,r.temp_max])));\\n        // Resource Income\\n")
+replace("        // Detect new unlocks\\n        if (!global.settings.showResearch", "        peResourceTrace.markProductionEnd(global);\\n        // Detect new unlocks\\n        if (!global.settings.showResearch")
 path.write_text(s)
 path = Path(sys.argv[1]) / 'src/index.js'
 s = path.read_text()
