@@ -329,6 +329,7 @@
             if(cls)amount.classList.add(cls);row.append(label,amount);return row;
         };
         section.append(line('Time away',reserveTime(report.away)),line('Time processed',reserveTime(report.processed)));
+        if(Number.isFinite(report.processingMs))section.append(line('Processing duration',(report.processingMs/1000).toFixed(2)+' s'));
         if(report.credited<report.away) section.append(line('Offline cap','8h'));
         const details=document.createElement('details');details.className='pe-offline-changes';
         const summary=document.createElement('summary');summary.textContent='Resource changes';details.append(summary);
@@ -1169,7 +1170,13 @@
     // A user action repaints its state immediately; background progress follows
     // the simulation without running additional simulation ticks.
     document.addEventListener('pe-action-complete',()=>{refreshVisible();schedule();});
-    document.addEventListener('pe-time-change',()=>refreshTimeUI(document.getElementById('topBar')));
+    let wasCatchingUp=Boolean(window.peTimeClock?.snapshot().catchingUp);
+    document.addEventListener('pe-time-change',()=>{
+        const catchingUp=Boolean(window.peTimeClock?.snapshot().catchingUp);
+        refreshTimeUI(document.getElementById('topBar'));
+        if(wasCatchingUp&&!catchingUp){refreshVisible();schedule();}
+        wasCatchingUp=catchingUp;
+    });
     refreshTimeUI(document.getElementById('topBar'));
     setInterval(refreshVisible,500);
     document.addEventListener('pointerup',e=>{
@@ -1181,11 +1188,12 @@
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshVisible();schedule();}});
     let pending=false;
     function schedule(){
-        if(pending) return;
+        if(pending||window.peTimeClock?.snapshot().catchingUp) return;
         pending=true;
-        requestAnimationFrame(()=>{pending=false;install();});
+        requestAnimationFrame(()=>{pending=false;if(!window.peTimeClock?.snapshot().catchingUp)install();});
     }
     new MutationObserver(records=>{
+        if(window.peTimeClock?.snapshot().catchingUp)return;
         if(records.some(r=>{
             const el=r.target.nodeType===1?r.target:r.target.parentElement;
             if(!el || el.closest('.pe-action-panel,.pe-affordability,.pe-resource-panel,#pe-sections,#pe-title,#msgQueue')) return false;

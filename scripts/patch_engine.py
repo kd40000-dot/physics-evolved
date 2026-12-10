@@ -581,6 +581,12 @@ s=s.replace(old,new)
 s=s.replace('</span> - <span class="soldierRating">','</span><span class="soldierRating">')
 path.write_text(s)
 
+# Export only the callback queue's occupancy for the guarded analytical path.
+path = Path(sys.argv[1]) / 'src/actions.js'
+s = path.read_text()
+replace("export function doCallbacks(){", "export function peHasCallbacks(){ return callback_queue.size > 0 || callback_repeat.size > 0; }\nexport function doCallbacks(){")
+path.write_text(s)
+
 # Physics Evolved conserved offline reserve: keep the native loop dispatcher,
 # replace only scheduling, legacy accelerated-time accounting and lifecycle saves.
 import shutil
@@ -608,10 +614,18 @@ path.write_text(s)
 path = Path(sys.argv[1]) / 'src/main.js'
 s = path.read_text()
 # Preserve the original dependency initialization order of the cyclic engine.
-replace("import { enableDebug, updateDebugData } from './debug.js';", "import { enableDebug, updateDebugData } from './debug.js';\nimport { installTimeClock } from './pe-clock.js';")
+replace("import { actions, updateDesc,", "import { peHasCallbacks, actions, updateDesc,")
+replace("function execGameLoops(periods = 1){", "let peReplayQuiet = false;\nfunction peRunClock(periods, quiet = false, linear = false){\n    peReplayQuiet = quiet;\n    try { execGameLoops(periods, linear); }\n    finally { peReplayQuiet = false; }\n}\nfunction execGameLoops(periods = 1, linear = false){")
+replace("    while (webWorker.s && periods--){\n        ++loopTick;", "    const step = linear ? periods : 1;\n    while (webWorker.s && periods > 0){\n        periods -= step;\n        loopTick += step;")
+replace("        fastLoop();\n        if (doMid){ midLoop(); }", "        if (step > 1){\n            const period = webWorker.mt;\n            try { webWorker.mt = period * step; fastLoop(step); }\n            finally { webWorker.mt = period; }\n        } else { fastLoop(); }\n        if (doMid){ midLoop(); }")
+replace("function fastLoop(){\n    if (!global.race['no_craft']){", "function fastLoop(periods = 1){\n    if (!peReplayQuiet && !global.race['no_craft']){")
+replace("    var time_multiplier = 0.25;", "    var time_multiplier = 0.25 * periods;")
+replace("    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){", "    if (peReplayQuiet) return; // Numeric rates above remain authoritative.\n    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){")
+replace("    resourceAlt();\n\n    $(`.costList`).each(function (){", "    if (peReplayQuiet) return; // Remaining mid-loop work is presentation only.\n    resourceAlt();\n\n    $(`.costList`).each(function (){")
+replace("import { enableDebug, updateDebugData } from './debug.js';", "import { enableDebug, updateDebugData } from './debug.js';\nimport { installTimeClock, planLinearEvolutionBatch } from './pe-clock.js';")
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
-s = s[:start] + "installTimeClock(execGameLoops, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
+s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, planBatch: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
 start = s.index('    const currentTimestamp = date.valueOf();')
 end = s.index("    if (global.race.species !== 'protoplasm' && (global.stats.days + global.stats.tdays)", start)
 s = s[:start] + "    // The reserve clock checkpoints complete ticks at real-time intervals.\n" + s[end:]

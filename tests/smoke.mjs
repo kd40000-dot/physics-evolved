@@ -950,10 +950,13 @@ try {
         await page.waitForFunction(()=>window.peTimeClock?.snapshot().report?.processed>=6000&&!window.peTimeClock.snapshot().catchingUp);
         const initial=await page.evaluate(()=>window.peTimeClock.snapshot());
         assert.equal(initial.speed,1);assert.ok(initial.bank<250);
+        assert.ok(Number.isFinite(initial.report.processingMs)&&initial.report.processingMs>=0);
+        assert.ok(initial.report.nativeCalls>0);
         assert.ok(initial.report.processed>=6000&&initial.report.processed<15000);
         assert.equal(await page.locator('#pe-offline-catchup').count(),0);
         await page.locator('#topBar .pe-calendar-toggle').click();
         assert.match(await page.locator('.pe-offline-report').innerText(),/Time processed/);
+        assert.match(await page.locator('.pe-offline-report').innerText(),/Processing duration/);
         assert.equal(await page.locator('.pe-time-speed,.pe-time-reserve').count(),0);
         await page.locator('#topBar .pe-calendar-toggle').click();
         await page.evaluate(()=>window.peSetForeground(false));

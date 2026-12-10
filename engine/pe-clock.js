@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-// Pending time is replayed through the original native dispatcher, never
-// used as a live speed multiplier. Save state and replay debit atomically.
+// Offline time uses guarded analytical batches where supported and native
+// dispatcher replay elsewhere. Save the game and elapsed-time debit atomically.
 export const CAP=28800000;
 const finite=v=>Number.isFinite(v)?v:0;
 export const clampBank=v=>Math.max(0,Math.min(CAP,finite(v)));
@@ -29,19 +29,45 @@ export function finishReport(s,after,now){
         const before=session.before[id],delta=v.amount-(before?.amount||0);
         if(Number.isFinite(delta)&&Math.abs(delta)>1e-8&&(v.display||before?.display))changes.push({id,name:v.name,delta});
     }
-    s.report={away:session.away,credited:session.credited,processed:session.processed,endedAt:now,changes};
+    s.report={away:session.away,credited:session.credited,processed:session.processed,endedAt:now,changes,
+        processingMs:finite(session.processingMs),nativeCalls:finite(session.nativeCalls),analyticalTicks:finite(session.analyticalTicks)};
     s.session=null;return s.report;
 }
-export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers,getPhase=()=>0,setPhase=()=>{},onComplete=()=>{}}){
+// The only analytical path currently supported is the initial RNA-only
+// evolution phase. No queued callbacks, unlocks, coupled DNA consumption,
+// or periodic engine boundaries may be skipped. All other states replay.
+export function planLinearEvolutionBatch(g,phase,midRatio,longRatio,limit,hasCallbacks=false){
+    if(hasCallbacks||g.race?.species!=='protoplasm'||g.sim||g.stats?.feat?.novice||
+       g.race?.fasting||g.city?.firestorm>0||g.portal?.carport||g.civic?.garrison||
+       !Number.isInteger(phase)||phase<0||!Number.isInteger(midRatio)||midRatio<1||
+       !Number.isInteger(longRatio)||longRatio<1)return 1;
+    const e=g.evolution||{},r=g.resource||{},rna=r.RNA,dna=r.DNA;
+    if(!rna||!dna||!Number.isFinite(rna.amount)||!Number.isFinite(rna.max)||
+       rna.max<0||rna.amount<0||rna.amount>rna.max||!(rna.rate>0)||
+       !Number.isFinite(dna.amount)||!Number.isFinite(dna.max)||
+       !e.dna||!e.membrane||(!e.organelles&&dna.amount>=4)||
+       (e.organelles?.count>=2&&!e.nucleus)||(e.nucleus?.count||0)!==0||
+       (e.eukaryotic_cell?.count>=1&&!e.mitochondria)||(e.mitochondria&&!g.tech?.evo))return 1;
+    // Do not aggregate residual deltas from manual actions or slower loops,
+    // or the first correction of a resource outside its storage bounds.
+    for(const v of Object.values(r)){
+        if(!v||!Number.isFinite(v.amount)||!Number.isFinite(v.max)||
+           v.amount<0||(v.max>=0&&v.amount>v.max)||
+           (v.delta!==undefined&&v.delta!==0)||(v.gen_d!==undefined&&v.gen_d!==0))return 1;
+    }
+    const toMid=midRatio-phase%midRatio,toLong=longRatio-phase%longRatio;
+    return Math.max(1,Math.min(Math.floor(limit),toMid,toLong));
+}
+export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers,getPhase=()=>0,setPhase=()=>{},onComplete=()=>{},planBatch=()=>1}){
     const global=getGlobal();
-    let timer=null,lastMono=performance.now(),budget=0,lastSave=0,lastNotify=0;
+    let timer=null,lastMono=performance.now(),budget=0,lastSave=0,lastNotify=0,replayMono=null;
     let awaySince=null,awayEligible=false,nativeForeground=true,wanted=true,installed=true,catchingUp=false,failed=false;
     const state=newOffline(global.settings.peTime,global.settings.at,loopTimers().baseLongTimer);
     global.settings.peTime=state;global.settings.at=0;atrack.t=0;
     setPhase(state.phase % Math.max(1,webWorker.longRatio||20));
     const base=()=>Math.max(1,loopTimers().webWorkerMainTimer);
     function beginSession(){
-        if(!state.session)state.session={before:snapshotResources(global),processed:0,away:0,credited:state.bank};
+        if(!state.session)state.session={before:snapshotResources(global),processed:0,away:0,credited:state.bank,processingMs:0,nativeCalls:0,analyticalTicks:0};
         return state.session;
     }
     function addAway(elapsed){
@@ -57,6 +83,7 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
         if(!installed||getGlobal()!==global||!global?.settings||!global.stats||failed)return;
         const wall=Date.now(),mono=performance.now();
         if(!force&&mono-lastSave<5000)return;
+        accountReplayTime();
         state.phase=getPhase();global.stats.current=awaySince===null?wall:awaySince;
         global.settings.peTime=state;global.settings.at=0;
         if(!global.race.hasOwnProperty('geck'))save.setItem('evolved',LZString.compressToUTF16(JSON.stringify(global)));
@@ -66,7 +93,15 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
         const now=performance.now();if(!force&&now-lastNotify<200)return;
         lastNotify=now;document.dispatchEvent(new Event('pe-time-change'));
     }
+    function accountReplayTime(){
+        if(replayMono===null)return;
+        const mono=performance.now();
+        if(state.session)state.session.processingMs=finite(state.session.processingMs)+Math.max(0,mono-replayMono);
+        replayMono=mono;
+    }
     function setCatchup(value){
+        if(value&&!catchingUp)replayMono=performance.now();
+        if(!value&&catchingUp){accountReplayTime();replayMono=null;}
         catchingUp=value;document.documentElement.toggleAttribute('data-pe-catching-up',value);
     }
     function stop(){
@@ -77,9 +112,10 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
         return installed&&!failed&&wanted&&getGlobal()===global&&!global.settings.pause&&awaySince===null&&nativeForeground&&!document.hidden;
     }
     function complete(){
+        setCatchup(false);
         const report=finishReport(state,snapshotResources(global),Date.now());
         if(report&&report.processed>0)onComplete(report);
-        setCatchup(false);budget=0;lastMono=performance.now();checkpoint();notify();
+        budget=0;lastMono=performance.now();checkpoint();notify();
     }
     function start(){
         if(timer!==null||!eligible())return;
@@ -90,14 +126,23 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
     }
     function pulse(){
         timer=null;if(!eligible()){stop();return;}
-        const mono=performance.now(),deadline=mono+12;
+        const mono=performance.now(),deadline=mono+(catchingUp?28:12);
         try{
             if(catchingUp){
-                for(let i=0;i<128&&eligible()&&webWorker.s;i++){
+                for(let i=0;i<512&&eligible()&&webWorker.s;i++){
                     const duration=base();if(state.bank<duration)break;
-                    webWorker.mt=duration;run(1);
+                    const available=Math.floor(state.bank/duration);
+                    const proposed=planBatch(available);
+                    const ticks=Number.isInteger(proposed)?Math.max(1,Math.min(available,proposed)):1;
+                    // Present the last tick normally; the rest need no layout.
+                    const quiet=state.bank-ticks*duration>=duration;
+                    webWorker.mt=duration;run(ticks,quiet,ticks>1);
                     if(!installed||getGlobal()!==global)return;
-                    consume(state,duration);
+                    consume(state,ticks*duration);
+                    if(state.session){
+                        state.session.nativeCalls=finite(state.session.nativeCalls)+1;
+                        state.session.analyticalTicks=finite(state.session.analyticalTicks)+ticks-1;
+                    }
                     if(performance.now()>=deadline)break;
                 }
                 if(!eligible()||!webWorker.s){checkpoint();stop();notify();return;}

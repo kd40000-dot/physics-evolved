@@ -1,8 +1,25 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../engine/pe-clock.js',import.meta.url),'utf8');
-const {CAP,newOffline,credit,consume,snapshotResources,finishReport,installTimeClock}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {CAP,newOffline,credit,consume,snapshotResources,finishReport,installTimeClock,planLinearEvolutionBatch}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 assert.equal(CAP,28800000);
+const evo={race:{species:'protoplasm'},stats:{feat:{}},city:{},portal:{},civic:{},
+    evolution:{dna:1,membrane:{count:1},organelles:{count:1}},
+    tech:{},resource:{RNA:{amount:50,max:105,rate:1,delta:0},DNA:{amount:4,max:100,delta:0}}};
+assert.equal(planLinearEvolutionBatch(evo,0,4,20,20),4);
+assert.equal(planLinearEvolutionBatch(evo,3,4,20,20),1);
+assert.equal(planLinearEvolutionBatch(evo,18,4,20,20),2);
+assert.equal(planLinearEvolutionBatch(evo,0,4,20,2),2);
+assert.equal(planLinearEvolutionBatch(evo,0,4,20,20,true),1);
+for(const mutate of [
+    g=>g.race.species='human',g=>g.evolution.nucleus={count:1},
+    g=>delete g.evolution.membrane,g=>g.evolution.organelles.count=2,
+    g=>g.resource.RNA.delta=3,g=>g.resource.RNA.amount=200,
+    g=>g.stats.feat.novice=1,g=>g.city.firestorm=1,g=>g.civic.garrison={workers:0}
+]){
+    const copy=structuredClone(evo);mutate(copy);
+    assert.equal(planLinearEvolutionBatch(copy,0,4,20,20),1);
+}
 for(const minutes of [0,5,30,120,210,480,1000]){
     const s=newOffline(null,0,5000);
     assert.equal(credit(s,minutes*60000),Math.min(CAP,minutes*60000));
@@ -30,13 +47,17 @@ globalThis.document=Object.assign(new EventTarget(),{hidden:false,documentElemen
 globalThis.window=new EventTarget();
 globalThis.LZString={compressToUTF16:s=>s};
 const g={settings:{pause:false,at:0,peTime:{version:1,bank:750,suspended:true}},stats:{current:now-1250},race:{},resource:{Food:{name:'Food',amount:0,display:true}}};
-const worker={s:false,longRatio:20},run=()=>{count++;phase=(phase+1)%20;g.resource.Food.amount++;};
-const clock=installTimeClock(run,{getGlobal:()=>g,save:{setItem:(k,v)=>{saved=JSON.parse(v);}},webWorker:worker,atrack:{t:0},loopTimers:()=>({baseLongTimer:5000,webWorkerMainTimer:250}),getPhase:()=>phase,setPhase:p=>{phase=p;}});
+const worker={s:false,longRatio:20};let runCalls=0,quietCalls=0;
+const run=(ticks,quiet,linear)=>{runCalls++;if(quiet)quietCalls++;assert.equal(linear,ticks>1);count+=ticks;phase=(phase+ticks)%20;g.resource.Food.amount+=ticks;};
+const clock=installTimeClock(run,{getGlobal:()=>g,save:{setItem:(k,v)=>{saved=JSON.parse(v);}},webWorker:worker,atrack:{t:0},loopTimers:()=>({baseLongTimer:5000,webWorkerMainTimer:250}),getPhase:()=>phase,setPhase:p=>{phase=p;},planBatch:limit=>Math.min(limit,4-phase%4)});
 const step=()=>{const [id,fn]=callbacks.entries().next().value;callbacks.delete(id);fn();};
 assert.equal(clock.snapshot().bank,2000);assert.equal(clock.snapshot().catchingUp,true);
 while(clock.snapshot().catchingUp)step();
 assert.equal(count,8);assert.equal(clock.snapshot().speed,1);assert.equal(clock.snapshot().report.processed,2000);assert.equal(clock.snapshot().bank,0);
 assert.equal(saved.settings.peTime.phase,8);
+assert.equal(runCalls,2);assert.equal(quietCalls,1);
+assert.equal(clock.snapshot().report.nativeCalls,2);assert.equal(clock.snapshot().report.analyticalTicks,6);
+assert.ok(clock.snapshot().report.processingMs>=0);
 clock.foreground(false);clock.foreground(false);now+=2000;assert.equal(callbacks.size,0);
 clock.foreground(true);clock.foreground(true);assert.equal(clock.snapshot().bank,2000);
 clock.foreground(false);now+=500;clock.foreground(true);assert.equal(clock.snapshot().bank,2500);
@@ -45,4 +66,4 @@ assert.equal(count,18);assert.equal(clock.snapshot().report.processed,2500);
 g.settings.pause=true;clock.setRunning(false);clock.foreground(false);now+=10000;clock.foreground(true);
 assert.equal(clock.snapshot().bank,0);assert.equal(callbacks.size,0);
 clock.shutdown();Date.now=realNow;globalThis.setTimeout=realSet;globalThis.clearTimeout=realClear;
-console.log('Offline cap, legacy migration, exact replay debit, reports, lifecycle, pause and 1x return passed');
+console.log('Offline cap, migration, guarded batch boundaries, exact elapsed debit, presentation flags, reports, lifecycle, pause and 1x return passed');
