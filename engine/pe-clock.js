@@ -2,6 +2,7 @@
 // Offline time uses guarded analytical batches where supported and native
 // dispatcher replay elsewhere. Save the game and elapsed-time debit atomically.
 export const CAP=28800000;
+export const developerMultiplier=v=>Number.isFinite(Number(v))?Math.max(1,Math.min(100,Math.round(Number(v)))):1;
 const finite=v=>Number.isFinite(v)?v:0;
 export const clampBank=v=>Math.max(0,Math.min(CAP,finite(v)));
 export function newOffline(old,legacyDays,baseLong){
@@ -60,7 +61,8 @@ export function planLinearEvolutionBatch(g,phase,midRatio,longRatio,limit,hasCal
 }
 export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers,getPhase=()=>0,setPhase=()=>{},onComplete=()=>{},planBatch=()=>1}){
     const global=getGlobal();
-    let timer=null,lastMono=performance.now(),budget=0,lastSave=0,lastNotify=0,replayMono=null;
+    let timer=null,lastMono=performance.now(),budget=0,lastSave=0,lastNotify=0,replayMono=null,developerSpeed=1;
+    function speed(){if(!global.settings.expose && developerSpeed!==1){developerSpeed=1;budget=0;lastMono=performance.now();}return developerSpeed;}
     let awaySince=null,awayEligible=false,nativeForeground=true,wanted=true,installed=true,catchingUp=false,failed=false;
     const state=newOffline(global.settings.peTime,global.settings.at,loopTimers().baseLongTimer);
     global.settings.peTime=state;global.settings.at=0;atrack.t=0;
@@ -151,15 +153,16 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
                 if(eligible())timer=setTimeout(pulse,0);
                 return;
             }
-            budget=Math.min(1000,budget+Math.max(0,mono-lastMono));lastMono=mono;
-            for(let i=0;i<8&&eligible()&&webWorker.s;i++){
+            const multiplier=speed();
+            budget=Math.min(1000*multiplier,budget+Math.max(0,mono-lastMono)*multiplier);lastMono=mono;
+            for(let i=0;i<(multiplier===1?8:256)&&eligible()&&webWorker.s;i++){
                 const duration=base();if(budget+1e-8<duration)break;
                 budget-=duration;webWorker.mt=duration;run(1);
                 if(!installed||getGlobal()!==global)return;
                 if(performance.now()>=deadline)break;
             }
             checkpoint(false);
-            if(eligible()&&webWorker.s)timer=setTimeout(pulse,Math.max(0,Math.min(250,base()-budget)));
+            if(eligible()&&webWorker.s)timer=setTimeout(pulse,Math.max(0,Math.min(250,(base()-budget)/multiplier)));
         }catch(error){
             failed=true;stop();notify();console.error('Physics Evolved clock stopped:',error);
         }
@@ -178,8 +181,12 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
         if(global.settings.pause||!wanted)stop();else start();
     }
     const api={
-        snapshot(){return {bank:state.bank,cap:CAP,speed:1,catchingUp,paused:Boolean(global.settings.pause),failed,
+        snapshot(){return {bank:state.bank,cap:CAP,speed:speed(),developerEnabled:Boolean(global.settings.expose),catchingUp,paused:Boolean(global.settings.pause),failed,
             session:state.session?{away:state.session.away,credited:state.session.credited,processed:state.session.processed}:null,report:state.report};},
+        setDeveloperSpeed(value){
+            developerSpeed=global.settings.expose?developerMultiplier(value):1;
+            budget=0;lastMono=performance.now();notify();return developerSpeed;
+        },
         setRunning(value){wanted=Boolean(value);if(!wanted||global.settings.pause){stop();checkpoint();}else reconcile();notify();},
         foreground(value){nativeForeground=Boolean(value);reconcile();},
         shutdown(){installed=false;stop();notify();},

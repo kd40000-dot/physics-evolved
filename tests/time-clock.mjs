@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../engine/pe-clock.js',import.meta.url),'utf8');
-const {CAP,newOffline,credit,consume,snapshotResources,finishReport,installTimeClock,planLinearEvolutionBatch}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {CAP,developerMultiplier,newOffline,credit,consume,snapshotResources,finishReport,installTimeClock,planLinearEvolutionBatch}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 assert.equal(CAP,28800000);
+assert.deepEqual([0,1,25.4,100,101,NaN].map(developerMultiplier),[1,1,25,100,100,1]);
 const evo={race:{species:'protoplasm'},stats:{feat:{}},city:{},portal:{},civic:{},
     evolution:{dna:1,membrane:{count:1},organelles:{count:1}},
     tech:{},resource:{RNA:{amount:50,max:105,rate:1,delta:0},DNA:{amount:4,max:100,delta:0}}};
@@ -38,7 +39,8 @@ const report=finishReport(migrated,snapshotResources(global),123);
 assert.deepEqual(report.changes.map(x=>[x.id,x.delta]),[['Food',4],['Wood',-4]]);
 assert.equal(report.processed,123250);assert.equal(migrated.session,null);
 assert.deepEqual(newOffline(JSON.parse(JSON.stringify(migrated)),0,5000),migrated);
-const realNow=Date.now,realSet=globalThis.setTimeout,realClear=globalThis.clearTimeout;
+const realNow=Date.now,realSet=globalThis.setTimeout,realClear=globalThis.clearTimeout,realPerf=globalThis.performance;
+let mono=0;Object.defineProperty(globalThis,'performance',{configurable:true,writable:true,value:{now:()=>mono}});
 let now=1000000,sequence=0,callbacks=new Map(),phase=0,count=0,saved=null;
 Date.now=()=>now;
 globalThis.setTimeout=fn=>{const id=++sequence;callbacks.set(id,fn);return id;};
@@ -65,5 +67,14 @@ while(clock.snapshot().catchingUp)step();
 assert.equal(count,18);assert.equal(clock.snapshot().report.processed,2500);
 g.settings.pause=true;clock.setRunning(false);clock.foreground(false);now+=10000;clock.foreground(true);
 assert.equal(clock.snapshot().bank,0);assert.equal(callbacks.size,0);
-clock.shutdown();Date.now=realNow;globalThis.setTimeout=realSet;globalThis.clearTimeout=realClear;
+assert.equal(clock.setDeveloperSpeed(100),1);
+g.settings.expose=true;assert.equal(clock.setDeveloperSpeed(100),100);assert.equal(clock.snapshot().speed,100);
+g.settings.expose=false;assert.equal(clock.snapshot().speed,1);
+g.settings.expose=true;assert.equal(clock.snapshot().speed,1);
+g.settings.pause=false;clock.setRunning(true);
+clock.setDeveloperSpeed(100);const before=count;mono+=250;step();assert.equal(count-before,100);
+clock.foreground(false);now+=1000;clock.foreground(true);assert.equal(clock.snapshot().bank,1000);
+const beforeOffline=count;while(clock.snapshot().catchingUp)step();assert.equal(count-beforeOffline,4);
+clock.setDeveloperSpeed(1);mono+=250;const beforeNormal=count;step();assert.equal(count-beforeNormal,1);
+clock.shutdown();Object.defineProperty(globalThis,'performance',{configurable:true,writable:true,value:realPerf});Date.now=realNow;globalThis.setTimeout=realSet;globalThis.clearTimeout=realClear;
 console.log('Offline cap, migration, guarded batch boundaries, exact elapsed debit, presentation flags, reports, lifecycle, pause and 1x return passed');

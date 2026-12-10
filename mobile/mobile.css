@@ -1189,3 +1189,11 @@ html.pe #topBar .pe-offline-line > span:last-child { margin-left:auto; text-alig
 html.pe #topBar .pe-offline-changes { border:1px solid #8885; border-radius:4px; padding:4px; min-width:0; }
 html.pe #topBar .pe-offline-changes > .pe-offline-line { border-top:1px solid #8883; padding:3px 0; }
 html.pe #topBar .pe-offline-report small { font-size:.66rem; opacity:.8; }
+
+/* Developer speed is temporary and independent of offline credit. */
+.pe-developer-speed { display:grid; gap:8px; padding:8px; border:1px solid #8885; border-radius:4px; }
+.pe-developer-speed label { display:flex; justify-content:space-between; }
+.pe-developer-speed input { width:100%; min-width:0; }
+.pe-speed-presets { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+.pe-speed-presets button { min-height:32px; padding:2px; color:inherit; background:transparent; border:1px solid #8888; border-radius:4px; }
+.pe-developer-indicator { color:#d5a545; font-weight:bold; font-variant-numeric:tabular-nums; }

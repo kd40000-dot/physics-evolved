@@ -636,6 +636,10 @@ replace("            if (!global.settings.pause && !webWorker.s){\n             
 path.write_text(s)
 path = Path(sys.argv[1]) / 'src/index.js'
 s = path.read_text()
+anchor = '<b-switch class="setting" v-model="s.expose">'
+start = s.index(anchor)
+end = s.index('</b-switch>',start)+len('</b-switch>')
+s=s[:end]+'\n        <div v-if="s.expose" class="pe-developer-speed"></div>'+s[end:]
 replace("                if (!global.settings.pause && !webWorker.s){\n                    gameLoop('start');\n                }", "                if (global.settings.pause) gameLoop('stop');\n                else gameLoop('start');")
 path.write_text(s)
 path = Path(sys.argv[1]) / 'src/vars.js'

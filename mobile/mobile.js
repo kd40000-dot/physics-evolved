@@ -313,9 +313,38 @@
         overlay.querySelector('.pe-offline-progress').textContent=reserveTime(session.processed)+' / '+reserveTime(total);
         overlay.querySelector('button').hidden=!state.failed;
     }
+    function refreshDeveloperSpeed(state,bar){
+        const host=document.querySelector('.pe-developer-speed');
+        if(host && state.developerEnabled){
+            if(!host.querySelector('input')){
+                const label=document.createElement('label');label.textContent='Game speed';
+                const value=document.createElement('strong');value.className='pe-speed-value';
+                const slider=document.createElement('input');slider.type='range';slider.min='1';slider.max='100';slider.step='1';
+                slider.setAttribute('aria-label','Developer game speed');
+                slider.addEventListener('input',()=>window.peTimeClock.setDeveloperSpeed(Number(slider.value)));
+                const presets=document.createElement('div');presets.className='pe-speed-presets';
+                for(const n of [1,5,10,50,100]){
+                    const btn=document.createElement('button');btn.type='button';btn.textContent=n+'×';
+                    btn.addEventListener('click',()=>window.peTimeClock.setDeveloperSpeed(n));presets.append(btn);
+                }
+                label.append(value);host.append(label,slider,presets);
+            }
+            const slider=host.querySelector('input'),value=host.querySelector('.pe-speed-value');
+            if(Number(slider.value)!==state.speed)slider.value=String(state.speed);
+            if(value.textContent!==state.speed+'×')value.textContent=state.speed+'×';
+        }
+        if(bar){
+            let indicator=bar.querySelector('.pe-developer-indicator');
+            if(state.speed>1){
+                if(!indicator){indicator=document.createElement('span');indicator.className='pe-developer-indicator';bar.insertBefore(indicator,bar.querySelector('.pe-calendar-toggle'));}
+                if(indicator.textContent!==state.speed+'×')indicator.textContent=state.speed+'×';
+            }else if(indicator)indicator.remove();
+        }
+    }
     function refreshTimeUI(bar){
         const state=window.peTimeClock?.snapshot();if(!state)return;
         refreshCatchupUI(state);
+        refreshDeveloperSpeed(state,bar);
         if(!bar)return;
         const section=bar.querySelector('.pe-offline-report');if(!section||section.parentElement.hidden)return;
         const report=state.report,signature=JSON.stringify(report);
