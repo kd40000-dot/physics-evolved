@@ -611,7 +611,7 @@ s = path.read_text()
 replace("import { enableDebug, updateDebugData } from './debug.js';", "import { enableDebug, updateDebugData } from './debug.js';\nimport { installTimeClock } from './pe-clock.js';")
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
-s = s[:start] + "installTimeClock(execGameLoops, { getGlobal: () => global, save, webWorker, atrack, loopTimers });\n\n" + s[end:]
+s = s[:start] + "installTimeClock(execGameLoops, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
 start = s.index('    const currentTimestamp = date.valueOf();')
 end = s.index("    if (global.race.species !== 'protoplasm' && (global.stats.days + global.stats.tdays)", start)
 s = s[:start] + "    // The reserve clock checkpoints complete ticks at real-time intervals.\n" + s[end:]

@@ -1,18 +1,48 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-// Load the dependency-free production module itself.
 const source=readFileSync(new URL('../engine/pe-clock.js',import.meta.url),'utf8');
-const {CAP,TARGET,MAX_SPEED,targetSpeed,newReserve,credit,tickCost,consume}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
-assert.equal(MAX_SPEED,15);assert.equal(TARGET,900000);assert.equal(CAP,28800000);
-for(const [minutes,speed] of [[0,1],[5,1+5/15],[30,3],[120,9],[210,15],[480,15],[1000,15]]){
-    const r=newReserve(null,0,5000);credit(r,minutes*60000);assert.equal(r.bank,Math.min(CAP,minutes*60000));assert.ok(Math.abs(r.speed-speed)<1e-9);
+const {CAP,newOffline,credit,consume,snapshotResources,finishReport,installTimeClock}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+assert.equal(CAP,28800000);
+for(const minutes of [0,5,30,120,210,480,1000]){
+    const s=newOffline(null,0,5000);
+    assert.equal(credit(s,minutes*60000),Math.min(CAP,minutes*60000));
+    assert.equal(s.bank,Math.min(CAP,minutes*60000));
 }
-const r=newReserve(null,11520,5000);assert.equal(r.bank,CAP);assert.equal(r.speed,15);
-assert.equal(credit(r,-50000),0);
-const r2=newReserve(null,0,5000);credit(r2,1800000);let wall=0,sim=0;
-while(r2.bank>0){const c=tickCost(r2,250);wall+=c.wall;sim+=250;consume(r2,c.extra);}
-assert.ok(Math.abs(wall-TARGET)<250);assert.ok(Math.abs(sim-wall-1800000)<.001);
-credit(r2,600000);r2.suspended=true;assert.deepEqual(tickCost(r2,250),{wall:250,extra:0});
-const restored=newReserve(JSON.parse(JSON.stringify(r2)),100,5000);assert.deepEqual(restored,r2);
-restored.suspended=false;const before=restored.bank;consume(restored,tickCost(restored,250).extra);assert.ok(restored.bank<before);
-console.log('Reserve formula, cap, migration, conservation and suspension passed');
+assert.equal(newOffline(null,11520,5000).bank,CAP);
+const migrated=newOffline({version:1,bank:123456,speed:15,suspended:true},99,5000);
+assert.equal(migrated.bank,123456);assert.equal(migrated.version,2);assert.equal('speed' in migrated,false);
+assert.equal(credit(migrated,-5000),0);
+const global={resource:{Food:{name:'Food',amount:3,display:true},Wood:{name:'Wood',amount:10,display:true}}};
+migrated.session={before:snapshotResources(global),processed:0,credited:migrated.bank,away:0};
+let ticks=0;while(consume(migrated,250))ticks++;
+assert.equal(ticks,493);assert.equal(migrated.bank,206);assert.equal(migrated.session.processed,123250);
+global.resource.Food.amount=7;global.resource.Wood.amount=6;
+const report=finishReport(migrated,snapshotResources(global),123);
+assert.deepEqual(report.changes.map(x=>[x.id,x.delta]),[['Food',4],['Wood',-4]]);
+assert.equal(report.processed,123250);assert.equal(migrated.session,null);
+assert.deepEqual(newOffline(JSON.parse(JSON.stringify(migrated)),0,5000),migrated);
+const realNow=Date.now,realSet=globalThis.setTimeout,realClear=globalThis.clearTimeout;
+let now=1000000,sequence=0,callbacks=new Map(),phase=0,count=0,saved=null;
+Date.now=()=>now;
+globalThis.setTimeout=fn=>{const id=++sequence;callbacks.set(id,fn);return id;};
+globalThis.clearTimeout=id=>callbacks.delete(id);
+globalThis.document=Object.assign(new EventTarget(),{hidden:false,documentElement:{toggleAttribute(){}}});
+globalThis.window=new EventTarget();
+globalThis.LZString={compressToUTF16:s=>s};
+const g={settings:{pause:false,at:0,peTime:{version:1,bank:750,suspended:true}},stats:{current:now-1250},race:{},resource:{Food:{name:'Food',amount:0,display:true}}};
+const worker={s:false,longRatio:20},run=()=>{count++;phase=(phase+1)%20;g.resource.Food.amount++;};
+const clock=installTimeClock(run,{getGlobal:()=>g,save:{setItem:(k,v)=>{saved=JSON.parse(v);}},webWorker:worker,atrack:{t:0},loopTimers:()=>({baseLongTimer:5000,webWorkerMainTimer:250}),getPhase:()=>phase,setPhase:p=>{phase=p;}});
+const step=()=>{const [id,fn]=callbacks.entries().next().value;callbacks.delete(id);fn();};
+assert.equal(clock.snapshot().bank,2000);assert.equal(clock.snapshot().catchingUp,true);
+while(clock.snapshot().catchingUp)step();
+assert.equal(count,8);assert.equal(clock.snapshot().speed,1);assert.equal(clock.snapshot().report.processed,2000);assert.equal(clock.snapshot().bank,0);
+assert.equal(saved.settings.peTime.phase,8);
+clock.foreground(false);clock.foreground(false);now+=2000;assert.equal(callbacks.size,0);
+clock.foreground(true);clock.foreground(true);assert.equal(clock.snapshot().bank,2000);
+clock.foreground(false);now+=500;clock.foreground(true);assert.equal(clock.snapshot().bank,2500);
+while(clock.snapshot().catchingUp)step();
+assert.equal(count,18);assert.equal(clock.snapshot().report.processed,2500);
+g.settings.pause=true;clock.setRunning(false);clock.foreground(false);now+=10000;clock.foreground(true);
+assert.equal(clock.snapshot().bank,0);assert.equal(callbacks.size,0);
+clock.shutdown();Date.now=realNow;globalThis.setTimeout=realSet;globalThis.clearTimeout=realClear;
+console.log('Offline cap, legacy migration, exact replay debit, reports, lifecycle, pause and 1x return passed');

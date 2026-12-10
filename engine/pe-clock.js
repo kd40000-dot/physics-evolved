@@ -1,127 +1,149 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-// All reserve units are milliseconds of normal-speed play, not game days.
-// Deliberately dependency-free: the cyclic Evolve modules initialize in
-// their original order, then supply the runtime dependencies explicitly.
-
-export const CAP=8*60*60*1000, TARGET=15*60*1000, MAX_SPEED=15;
-const finite=value=>Number.isFinite(value)?value:0;
-export const clampBank=value=>Math.max(0,Math.min(CAP,finite(value)));
-export const targetSpeed=bank=>Math.min(MAX_SPEED,1+clampBank(bank)/TARGET);
-export function newReserve(old,legacyDays,baseLong){
-    if(old?.version===1){
-        const bank=clampBank(old.bank);
-        return {version:1,bank,speed:bank?Math.min(MAX_SPEED,Math.max(1,finite(old.speed)||targetSpeed(bank))):1,suspended:old.suspended===true};
+// Pending time is replayed through the original native dispatcher, never
+// used as a live speed multiplier. Save state and replay debit atomically.
+export const CAP=28800000;
+const finite=v=>Number.isFinite(v)?v:0;
+export const clampBank=v=>Math.max(0,Math.min(CAP,finite(v)));
+export function newOffline(old,legacyDays,baseLong){
+    return {version:2,bank:old?.version===1||old?.version===2?clampBank(old.bank):clampBank(finite(legacyDays)*baseLong/2),
+        phase:old?.version===2?Math.max(0,Math.floor(finite(old.phase))):0,
+        session:old?.version===2&&old.session&&Number.isFinite(old.session.processed)&&old.session.before?old.session:null,
+        report:old?.version===2&&old.report&&Number.isFinite(old.report.processed)&&Array.isArray(old.report.changes)?old.report:null};
+}
+export function credit(s,elapsed){
+    const gain=Math.min(CAP-s.bank,Math.max(0,finite(elapsed)));s.bank+=gain;return gain;
+}
+export function consume(s,base){
+    if(s.bank<base)return false;
+    s.bank-=base;if(s.session)s.session.processed+=base;return true;
+}
+export function snapshotResources(g){
+    const result={};
+    for(const [id,r] of Object.entries(g.resource||{}))if(Number.isFinite(r?.amount))result[id]={name:String(r.name||id),amount:r.amount,display:Boolean(r.display)};
+    return result;
+}
+export function finishReport(s,after,now){
+    const session=s.session;if(!session)return null;
+    const changes=[];
+    for(const [id,v] of Object.entries(after)){
+        const before=session.before[id],delta=v.amount-(before?.amount||0);
+        if(Number.isFinite(delta)&&Math.abs(delta)>1e-8&&(v.display||before?.display))changes.push({id,name:v.name,delta});
     }
-    // Legacy 2x reserve: each accelerated game day saved half its base duration.
-    const bank=clampBank(finite(legacyDays)*baseLong/2);
-    return {version:1,bank,speed:targetSpeed(bank),suspended:false};
+    s.report={away:session.away,credited:session.credited,processed:session.processed,endedAt:now,changes};
+    s.session=null;return s.report;
 }
-export function credit(reserve,elapsed){
-    const gain=Math.min(CAP-reserve.bank,Math.max(0,finite(elapsed)));
-    if(gain>0){reserve.bank+=gain;reserve.speed=targetSpeed(reserve.bank);}
-    return gain;
-}
-export function tickCost(reserve,base){
-    const speed=reserve.suspended?1:Math.max(1,reserve.speed);
-    // Final tick may use less bonus than a full accelerated tick.
-    const extra=Math.min(reserve.bank,base*(1-1/speed));
-    return {wall:base-extra,extra};
-}
-export function consume(reserve,extra){
-    reserve.bank=Math.max(0,reserve.bank-Math.max(0,finite(extra)));
-    if(reserve.bank<0.000001){reserve.bank=0;reserve.speed=1;}
-}
-export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers}){
+export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers,getPhase=()=>0,setPhase=()=>{},onComplete=()=>{}}){
     const global=getGlobal();
-    let timer=null, lastMono=performance.now(), budget=0, lastSave=0;
-    let awaySince=null, nativeForeground=true, wanted=true, installed=true;
-    let reserve=newReserve(global.settings.peTime,global.settings.at,loopTimers().baseLongTimer);
-    global.settings.peTime=reserve;
-    global.settings.at=0;atrack.t=0;
-    const savedAt=Number(global.stats.current);
-    const now=Date.now();
-    if(!global.settings.pause&&Number.isFinite(savedAt)&&savedAt>0)credit(reserve,now-savedAt);
+    let timer=null,lastMono=performance.now(),budget=0,lastSave=0,lastNotify=0;
+    let awaySince=null,awayEligible=false,nativeForeground=true,wanted=true,installed=true,catchingUp=false,failed=false;
+    const state=newOffline(global.settings.peTime,global.settings.at,loopTimers().baseLongTimer);
+    global.settings.peTime=state;global.settings.at=0;atrack.t=0;
+    setPhase(state.phase % Math.max(1,webWorker.longRatio||20));
+    const base=()=>Math.max(1,loopTimers().webWorkerMainTimer);
+    function beginSession(){
+        if(!state.session)state.session={before:snapshotResources(global),processed:0,away:0,credited:state.bank};
+        return state.session;
+    }
+    function addAway(elapsed){
+        const away=Math.max(0,finite(elapsed));
+        if(!state.session&&state.bank+away<base()){credit(state,away);return;}
+        const session=beginSession();
+        session.away+=away;session.credited+=credit(state,away);
+    }
+    const now=Date.now(),savedAt=Number(global.stats.current);
+    if(!global.settings.pause&&Number.isFinite(savedAt)&&savedAt>0)addAway(now-savedAt);
+    else if(state.bank>=base())beginSession();
     function checkpoint(force=true){
-        if(!installed||getGlobal()!==global||!global?.settings||!global.stats)return;
+        if(!installed||getGlobal()!==global||!global?.settings||!global.stats||failed)return;
         const wall=Date.now(),mono=performance.now();
         if(!force&&mono-lastSave<5000)return;
-        global.stats.current=awaySince===null?wall:awaySince;
-        global.settings.peTime=reserve;
-        global.settings.at=0;
+        state.phase=getPhase();global.stats.current=awaySince===null?wall:awaySince;
+        global.settings.peTime=state;global.settings.at=0;
         if(!global.race.hasOwnProperty('geck'))save.setItem('evolved',LZString.compressToUTF16(JSON.stringify(global)));
         lastSave=mono;
     }
-    function notify(){document.dispatchEvent(new Event('pe-time-change'));}
+    function notify(force=true){
+        const now=performance.now();if(!force&&now-lastNotify<200)return;
+        lastNotify=now;document.dispatchEvent(new Event('pe-time-change'));
+    }
+    function setCatchup(value){
+        catchingUp=value;document.documentElement.toggleAttribute('data-pe-catching-up',value);
+    }
     function stop(){
         if(timer!==null)clearTimeout(timer);
-        timer=null;webWorker.s=false;budget=0;lastMono=performance.now();
+        timer=null;webWorker.s=false;budget=0;lastMono=performance.now();setCatchup(false);
+    }
+    function eligible(){
+        return installed&&!failed&&wanted&&getGlobal()===global&&!global.settings.pause&&awaySince===null&&nativeForeground&&!document.hidden;
+    }
+    function complete(){
+        const report=finishReport(state,snapshotResources(global),Date.now());
+        if(report&&report.processed>0)onComplete(report);
+        setCatchup(false);budget=0;lastMono=performance.now();checkpoint();notify();
     }
     function start(){
-        if(!installed||timer!==null||!wanted||global.settings.pause||awaySince!==null)return;
+        if(timer!==null||!eligible())return;
         webWorker.s=true;lastMono=performance.now();budget=0;
+        if(state.bank>=base()){beginSession();setCatchup(true);notify();}
+        else if(state.session){complete();}
         timer=setTimeout(pulse,0);
     }
     function pulse(){
-        timer=null;
-        if(!installed||!wanted||!global?.settings||global.settings.pause||awaySince!==null||!nativeForeground||document.hidden){stop();return;}
-        const mono=performance.now();
-        // Bound pending work after a stalled UI; never replay a background
-        // timer queue. Unused reserve is conserved when hardware is slower.
-        budget=Math.min(1000,budget+Math.max(0,mono-lastMono));lastMono=mono;
-        const deadline=mono+10;
-        for(let i=0;i<8&&webWorker.s;i++){
-            const base=Math.max(1,loopTimers().webWorkerMainTimer);
-            const cost=tickCost(reserve,base);
-            if(budget+1e-8<cost.wall)break;
-            budget-=cost.wall;
-            webWorker.mt=base;
-            // The same native fast/mid/long loop dispatcher as online play.
-            run(1);
-            if(!installed||getGlobal()!==global)return;
-            consume(reserve,cost.extra);
-            if(performance.now()>=deadline)break;
-        }
-        checkpoint(false);
-        if(webWorker.s&&wanted&&awaySince===null&&!global.settings.pause){
-            const cost=tickCost(reserve,Math.max(1,loopTimers().webWorkerMainTimer));
-            timer=setTimeout(pulse,Math.max(0,Math.min(250,cost.wall-budget)));
+        timer=null;if(!eligible()){stop();return;}
+        const mono=performance.now(),deadline=mono+12;
+        try{
+            if(catchingUp){
+                for(let i=0;i<128&&eligible()&&webWorker.s;i++){
+                    const duration=base();if(state.bank<duration)break;
+                    webWorker.mt=duration;run(1);
+                    if(!installed||getGlobal()!==global)return;
+                    consume(state,duration);
+                    if(performance.now()>=deadline)break;
+                }
+                if(!eligible()||!webWorker.s){checkpoint();stop();notify();return;}
+                if(state.bank<base())complete();
+                else{checkpoint(false);notify(false);}
+                if(eligible())timer=setTimeout(pulse,0);
+                return;
+            }
+            budget=Math.min(1000,budget+Math.max(0,mono-lastMono));lastMono=mono;
+            for(let i=0;i<8&&eligible()&&webWorker.s;i++){
+                const duration=base();if(budget+1e-8<duration)break;
+                budget-=duration;webWorker.mt=duration;run(1);
+                if(!installed||getGlobal()!==global)return;
+                if(performance.now()>=deadline)break;
+            }
+            checkpoint(false);
+            if(eligible()&&webWorker.s)timer=setTimeout(pulse,Math.max(0,Math.min(250,base()-budget)));
+        }catch(error){
+            failed=true;stop();notify();console.error('Physics Evolved clock stopped:',error);
         }
     }
     function reconcile(){
-        if(!installed||!global?.settings)return;
-        const foreground=nativeForeground&&!document.hidden;
-        if(!foreground){
-            if(awaySince===null){awaySince=Date.now();stop();checkpoint();notify();}
+        if(!installed||failed||getGlobal()!==global)return;
+        if(!nativeForeground||document.hidden){
+            if(awaySince===null){awaySince=Date.now();awayEligible=wanted&&!global.settings.pause;stop();checkpoint();notify();}
             return;
         }
         if(awaySince!==null){
             const elapsed=Date.now()-awaySince;awaySince=null;
-            if(!global.settings.pause)credit(reserve,elapsed);
-            checkpoint();notify();
+            if(awayEligible&&wanted&&!global.settings.pause)addAway(elapsed);
+            awayEligible=false;checkpoint();notify();
         }
         if(global.settings.pause||!wanted)stop();else start();
     }
     const api={
-        snapshot(){
-            const speed=reserve.bank>0&&!reserve.suspended&&!global.settings.pause&&awaySince===null&&wanted?reserve.speed:1;
-            return {bank:reserve.bank,cap:CAP,speed,target:reserve.speed,suspended:reserve.suspended,paused:global.settings.pause,
-                remaining:reserve.speed>1?reserve.bank/(reserve.speed-1):0};
-        },
-        setSuspended(value){reserve.suspended=Boolean(value);budget=0;lastMono=performance.now();checkpoint();notify();},
+        snapshot(){return {bank:state.bank,cap:CAP,speed:1,catchingUp,paused:Boolean(global.settings.pause),failed,
+            session:state.session?{away:state.session.away,credited:state.session.credited,processed:state.session.processed}:null,report:state.report};},
         setRunning(value){wanted=Boolean(value);if(!wanted||global.settings.pause){stop();checkpoint();}else reconcile();notify();},
         foreground(value){nativeForeground=Boolean(value);reconcile();},
-        shutdown(){installed=false;stop();},
+        shutdown(){installed=false;stop();notify();},
         checkpoint
     };
-    // Preserve native import/reset/navigation termination contract. No worker
-    // is actually created, and no late lifecycle save can overwrite a new save.
     webWorker.w={terminate:()=>api.shutdown()};
-    window.peTimeClock=api;
-    window.peSetForeground=value=>api.foreground(value);
+    window.peTimeClock=api;window.peSetForeground=value=>api.foreground(value);
     document.addEventListener('visibilitychange',reconcile);
     window.addEventListener('pagehide',()=>{nativeForeground=false;reconcile();});
     window.addEventListener('pageshow',()=>{nativeForeground=true;reconcile();});
-    checkpoint();
-    reconcile();
-    return api;
+    checkpoint();reconcile();return api;
 }

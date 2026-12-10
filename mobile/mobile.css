@@ -1169,3 +1169,23 @@ html.pe :is(#garrison,#c_garrison) .battle { gap:0; }
 html.pe #military #mad { max-width:100%; min-width:0; box-sizing:border-box; }
 html.pe #military #mad .mad { padding:5px; border:1px solid #8886; border-radius:4px; }
 html.pe #military #mad button { max-width:100%; height:auto; white-space:normal; }
+
+/* Offline replay progress is a temporary blocking screen. Final report
+   lives in the existing calendar disclosure. */
+html.pe #pe-offline-catchup, #pe-offline-catchup {
+    box-sizing:border-box; width:min(340px,90vw); max-width:90vw; padding:16px;
+    color:inherit; background:var(--pe-waiting-bg,#30323b); border:1px solid #8888;
+    border-radius:6px; font:inherit; line-height:1.45;
+}
+#pe-offline-catchup::backdrop { background:#0009; }
+#pe-offline-catchup h2 { font-size:1rem; margin:0 0 8px; }
+#pe-offline-catchup p { font-size:.8rem; margin:0 0 10px; }
+#pe-offline-catchup progress { width:100%; height:10px; accent-color:var(--pe-operating-color,#62ac77); }
+#pe-offline-catchup .pe-offline-progress { font-size:.8rem; font-variant-numeric:tabular-nums; margin-top:5px; }
+#pe-offline-catchup button { margin-top:12px; min-height:36px; }
+html.pe #topBar .pe-offline-report { border-top:1px solid #8885; margin-top:4px; padding-top:5px; display:grid; gap:5px; font-size:.74rem; min-width:0; }
+html.pe #topBar .pe-offline-line { display:flex; flex-wrap:wrap; justify-content:space-between; gap:3px; min-width:0; }
+html.pe #topBar .pe-offline-line > span:last-child { margin-left:auto; text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+html.pe #topBar .pe-offline-changes { border:1px solid #8885; border-radius:4px; padding:4px; min-width:0; }
+html.pe #topBar .pe-offline-changes > .pe-offline-line { border-top:1px solid #8883; padding:3px 0; }
+html.pe #topBar .pe-offline-report small { font-size:.66rem; opacity:.8; }

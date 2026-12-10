@@ -291,34 +291,59 @@
         const seconds=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),sec=seconds%60;
         return h?h+'h '+String(m).padStart(2,'0')+'m':m+'m '+String(sec).padStart(2,'0')+'s';
     }
+    function refreshCatchupUI(state){
+        let overlay=document.getElementById('pe-offline-catchup');
+        if(!state.catchingUp&&!state.failed){
+            if(overlay){if(overlay.open)overlay.close();overlay.remove();}
+            return;
+        }
+        if(!overlay){
+            overlay=document.createElement('dialog');overlay.id='pe-offline-catchup';
+            overlay.setAttribute('aria-labelledby','pe-offline-title');
+            overlay.innerHTML='<h2 id="pe-offline-title"></h2><p></p><progress max="1" value="0"></progress><div class="pe-offline-progress"></div><button type="button" hidden>Reload from last save</button>';
+            overlay.addEventListener('cancel',e=>e.preventDefault());
+            overlay.querySelector('button').addEventListener('click',()=>location.reload());
+            document.body.append(overlay);overlay.showModal();
+        }
+        const session=state.session||{processed:0,credited:state.bank};
+        const total=session.processed+state.bank;
+        overlay.querySelector('h2').textContent=state.failed?'Offline simulation stopped':'Processing offline time';
+        overlay.querySelector('p').textContent=state.failed?'The last saved state is preserved. Reload to resume.':'Applying normal game rules to elapsed time. Gameplay resumes at normal speed when finished.';
+        overlay.querySelector('progress').value=total?Math.min(1,session.processed/total):0;
+        overlay.querySelector('.pe-offline-progress').textContent=reserveTime(session.processed)+' / '+reserveTime(total);
+        overlay.querySelector('button').hidden=!state.failed;
+    }
     function refreshTimeUI(bar){
-        const state=window.peTimeClock?.snapshot();if(!state||!bar)return;
-        const speed=bar.querySelector('.pe-time-speed');
-        if(speed){const value=Number(state.speed.toFixed(2))+'×';if(speed.textContent!==value)speed.textContent=value;}
-        const section=bar.querySelector('.pe-time-reserve');if(!section||section.parentElement.hidden)return;
-        const values=[reserveTime(state.bank),Number(state.speed.toFixed(2))+'×',reserveTime(state.remaining)];
-        section.querySelectorAll('[data-pe-time-value]').forEach((node,i)=>{if(node.textContent!==values[i])node.textContent=values[i];});
-        section.querySelector('progress').value=state.bank;
-        const button=section.querySelector('button');
-        const label=state.suspended?'Resume acceleration':'Suspend acceleration';
-        if(button.textContent!==label)button.textContent=label;
-        button.disabled=state.bank<=0;
-        button.setAttribute('aria-pressed',String(state.suspended));
+        const state=window.peTimeClock?.snapshot();if(!state)return;
+        refreshCatchupUI(state);
+        if(!bar)return;
+        const section=bar.querySelector('.pe-offline-report');if(!section||section.parentElement.hidden)return;
+        const report=state.report,signature=JSON.stringify(report);
+        if(section.dataset.signature===signature)return;
+        section.dataset.signature=signature;section.replaceChildren();
+        const title=document.createElement('strong');title.textContent='Offline progression';section.append(title);
+        if(!report||!report.processed){const empty=document.createElement('div');empty.textContent='No offline progression recorded yet.';section.append(empty);return;}
+        const line=(name,value,cls='')=>{
+            const row=document.createElement('div');row.className='pe-offline-line';
+            const label=document.createElement('span'),amount=document.createElement('span');label.textContent=name;amount.textContent=value;
+            if(cls)amount.classList.add(cls);row.append(label,amount);return row;
+        };
+        section.append(line('Time away',reserveTime(report.away)),line('Time processed',reserveTime(report.processed)));
+        if(report.credited<report.away) section.append(line('Offline cap','8h'));
+        const details=document.createElement('details');details.className='pe-offline-changes';
+        const summary=document.createElement('summary');summary.textContent='Resource changes';details.append(summary);
+        for(const item of report.changes){
+            const absolute=Math.abs(item.delta);
+            const value=absolute.toLocaleString(undefined,{maximumFractionDigits:2});
+            details.append(line(item.name,(item.delta>=0?'+':'−')+value,item.delta>=0?'has-text-success':'has-text-danger'));
+        }
+        if(!report.changes.length){const empty=document.createElement('div');empty.textContent='No net resource changes.';details.append(empty);}
+        section.append(details);
+        const note=document.createElement('small');note.textContent='Net changes after consumption and storage limits. Events and completed actions appear in the message log.';section.append(note);
     }
     function installTimeUI(bar,panel){
-        if(!bar.querySelector('.pe-time-speed')){
-            const speed=document.createElement('span');speed.className='pe-time-speed';speed.setAttribute('aria-label','Simulation speed');
-            const calendar=bar.querySelector('.calendar > span:not(.infoTimer)');
-            if(calendar)calendar.append(speed);
-        }
-        if(!panel.querySelector('.pe-time-reserve')){
-            const section=document.createElement('div');section.className='pe-time-reserve';
-            section.innerHTML='<strong>Accelerated time</strong><div>Time reserve <span data-pe-time-value></span></div><progress max="28800000" value="0"></progress><div>Simulation speed <span data-pe-time-value></span></div><div>Acceleration remaining <span data-pe-time-value></span></div><button type="button"></button>';
-            section.querySelector('button').addEventListener('click',()=>{
-                const clock=window.peTimeClock;if(clock)clock.setSuspended(!clock.snapshot().suspended);
-                refreshTimeUI(bar);
-            });
-            panel.append(section);
+        if(!panel.querySelector('.pe-offline-report')){
+            const section=document.createElement('div');section.className='pe-offline-report';panel.append(section);
         }
         refreshTimeUI(bar);
     }
@@ -1112,6 +1137,7 @@
         // suppresses only that floating content, not the underlying controls.
     }
     function refreshVisible() {
+        if(window.peTimeClock?.snapshot().catchingUp){refreshTimeUI(document.getElementById('topBar'));return;}
         syncInlineTooltips();
         if(screen==='game')installAdvanced();
         const bar=document.getElementById('topBar');if(bar?.classList.contains('pe-calendar-open'))refreshCalendarInfo(bar);
@@ -1144,6 +1170,7 @@
     // the simulation without running additional simulation ticks.
     document.addEventListener('pe-action-complete',()=>{refreshVisible();schedule();});
     document.addEventListener('pe-time-change',()=>refreshTimeUI(document.getElementById('topBar')));
+    refreshTimeUI(document.getElementById('topBar'));
     setInterval(refreshVisible,500);
     document.addEventListener('pointerup',e=>{
         if(e.pointerType!=='touch')return;

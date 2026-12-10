@@ -936,35 +936,45 @@ try {
     await page.locator('#topBar .pe-calendar-toggle').click();
     assert.equal(await page.locator('#topBar .pe-calendar-info').isVisible(),false);
     {
-        // Real startup save migration and foreground lifecycle; use a backdated
-        // save instead of waiting 30 minutes. Verify reserve is not double credited.
+        // Real startup save migration and foreground lifecycle. Old banked
+        // time and elapsed time are replayed once, then gameplay stays at 1x.
         await page.evaluate(()=>{
             const state=JSON.parse(LZString.decompressFromBase64(window.exportGame()));
-            delete state.settings.peTime;state.settings.at=0;state.settings.pause=false;
-            state.stats.current=Date.now()-1800000;
+            state.settings.peTime={version:1,bank:2000,speed:15,suspended:true};
+            state.settings.at=0;state.settings.pause=false;
+            state.stats.current=Date.now()-4000;
             window.peTimeClock.shutdown();
             localStorage.setItem('evolved',LZString.compressToUTF16(JSON.stringify(state)));
         });
         await page.reload();
-        await page.waitForFunction(()=>window.peTimeClock?.snapshot().speed>2.99);
+        await page.waitForFunction(()=>window.peTimeClock?.snapshot().report?.processed>=6000&&!window.peTimeClock.snapshot().catchingUp);
         const initial=await page.evaluate(()=>window.peTimeClock.snapshot());
-        assert.ok(initial.bank>1790000&&initial.bank<=1810000);
+        assert.equal(initial.speed,1);assert.ok(initial.bank<250);
+        assert.ok(initial.report.processed>=6000&&initial.report.processed<15000);
+        assert.equal(await page.locator('#pe-offline-catchup').count(),0);
         await page.locator('#topBar .pe-calendar-toggle').click();
-        await page.locator('.pe-time-reserve button').click();
-        const suspended=await page.evaluate(()=>window.peTimeClock.snapshot());
-        assert.equal(suspended.speed,1);assert.equal(suspended.suspended,true);
-        await page.waitForTimeout(400);
-        assert.equal(await page.evaluate(()=>window.peTimeClock.snapshot().bank),suspended.bank);
-        await page.locator('.pe-time-reserve button').click();
-        await page.waitForFunction(bank=>window.peTimeClock.snapshot().bank<bank,suspended.bank);
+        assert.match(await page.locator('.pe-offline-report').innerText(),/Time processed/);
+        assert.equal(await page.locator('.pe-time-speed,.pe-time-reserve').count(),0);
+        await page.locator('#topBar .pe-calendar-toggle').click();
         await page.evaluate(()=>window.peSetForeground(false));
         const stopped=await page.evaluate(()=>window.peTimeClock.snapshot().bank);
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(1250);
         assert.equal(await page.evaluate(()=>window.peTimeClock.snapshot().bank),stopped);
         await page.evaluate(()=>{window.peSetForeground(false);window.peSetForeground(true);window.peSetForeground(true);});
-        const returned=await page.evaluate(()=>window.peTimeClock.snapshot().bank);
-        assert.ok(returned>=stopped&&returned-stopped<3000);
-        await page.locator('#topBar .pe-calendar-toggle').click();
+        await page.waitForFunction(()=>window.peTimeClock.snapshot().report.processed>=1000&&window.peTimeClock.snapshot().report.processed<4000&&!window.peTimeClock.snapshot().catchingUp);
+        const returned=await page.evaluate(()=>window.peTimeClock.snapshot());
+        assert.equal(returned.speed,1);assert.ok(returned.bank<250);
+        await page.evaluate(()=>{
+            const state=JSON.parse(LZString.decompressFromBase64(window.exportGame()));
+            state.settings.pause=true;state.stats.current=Date.now()-60000;
+            state.settings.peTime.bank=0;state.settings.peTime.session=null;
+            window.peTimeClock.shutdown();
+            localStorage.setItem('evolved',LZString.compressToUTF16(JSON.stringify(state)));
+        });
+        await page.reload();
+        await page.waitForFunction(()=>window.peTimeClock?.snapshot().paused);
+        assert.equal(await page.evaluate(()=>window.peTimeClock.snapshot().bank),0);
+
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
