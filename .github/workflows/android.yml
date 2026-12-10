@@ -80,9 +80,9 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$keydir/aligned.apk"
           mkdir -p release
-          "$tools/apksigner" sign --key "$keydir/key.pk8" --cert signing/release.crt --v2-signing-enabled true --out release/Physics-Evolved-alpha14.4.apk "$keydir/aligned.apk"
-          "$tools/zipalign" -c -p 4 release/Physics-Evolved-alpha14.4.apk
-          "$tools/apksigner" verify --verbose --print-certs release/Physics-Evolved-alpha14.4.apk | tee "$keydir/verification.txt"
+          "$tools/apksigner" sign --key "$keydir/key.pk8" --cert signing/release.crt --v2-signing-enabled true --out release/Physics-Evolved-alpha14.5.apk "$keydir/aligned.apk"
+          "$tools/zipalign" -c -p 4 release/Physics-Evolved-alpha14.5.apk
+          "$tools/apksigner" verify --verbose --print-certs release/Physics-Evolved-alpha14.5.apk | tee "$keydir/verification.txt"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$keydir/verification.txt")"
           test "$actual" = "$expected"
           echo "signed=true" >> "$GITHUB_OUTPUT"
@@ -90,17 +90,17 @@ jobs:
         if: steps.signing.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Physics-Evolved-alpha14.4-signed
-          path: release/Physics-Evolved-alpha14.4.apk
+          name: Physics-Evolved-alpha14.5-signed
+          path: release/Physics-Evolved-alpha14.5.apk
           if-no-files-found: error
       - name: Archive corresponding source
         run: |
           git -C upstream archive --format=zip --output="$PWD/upstream-source.zip" HEAD
-          git -C upstream add -N src/pe-clock.js
-          git -C upstream diff -- src/actions.js src/resources.js src/index.js src/jobs.js src/civics.js src/functions.js src/main.js src/vars.js src/pe-clock.js > upstream-mobile.patch
+          git -C upstream add -N src/pe-clock.js src/pe-resource-solver.js src/pe-resource-trace.js
+          git -C upstream diff -- src/actions.js src/resources.js src/index.js src/jobs.js src/civics.js src/functions.js src/main.js src/vars.js src/pe-clock.js src/pe-resource-solver.js src/pe-resource-trace.js > upstream-mobile.patch
       - uses: actions/upload-artifact@v4
         with:
-          name: physics-evolved-alpha14.4
+          name: physics-evolved-alpha14.5
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/release/app-release-unsigned.apk

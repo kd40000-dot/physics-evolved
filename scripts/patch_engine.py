@@ -592,8 +592,12 @@ path.write_text(s)
 # replace only scheduling, legacy accelerated-time accounting and lifecycle saves.
 import shutil
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-clock.js', Path(sys.argv[1]) / 'src/pe-clock.js')
+shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-solver.js', Path(sys.argv[1]) / 'src/pe-resource-solver.js')
+shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-trace.js', Path(sys.argv[1]) / 'src/pe-resource-trace.js')
 path = Path(sys.argv[1]) / 'src/functions.js'
 s = path.read_text()
+s = "import { recordResourceOperation } from './pe-resource-trace.js';\n" + s
+replace("export function modRes(res,val,notrack){", "export function modRes(res,val,notrack){\n    recordResourceOperation(res,val,notrack);")
 start = s.index('export function gameLoop(act){')
 end = s.index('// Computes the relative', start)
 s = s[:start] + """export function gameLoop(act){
@@ -634,6 +638,10 @@ for anchor in ['Object.keys(actions.evolution).forEach(function (action){','Obje
 s = s[:start_mid] + mid + s[end_mid:]
 replace("    resourceAlt();\n\n    $(`.costList`).each(function (){", "    if (peReplayQuiet) return; // Remaining mid-loop work is presentation only.\n    resourceAlt();\n\n    $(`.costList`).each(function (){")
 replace("import { enableDebug, updateDebugData } from './debug.js';", "import { enableDebug, updateDebugData } from './debug.js';\nimport { installTimeClock, planLinearEvolutionBatch } from './pe-clock.js';")
+s = "import { createResourceTrace } from './pe-resource-trace.js';\n" + s
+replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nconst peResourceTrace = createResourceTrace();\nwindow.peResourceDiagnostics = { start: count => peResourceTrace.start(count), snapshot: () => peResourceTrace.snapshot(), stop: () => peResourceTrace.stop() };")
+replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(global);\n            try { fastLoop(); }\n            finally { peResourceTrace.end(global); }\n        }")
+
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
 s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, planBatch: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]

@@ -239,3 +239,6 @@
 
 ## Alpha 14.4 — Experimental fixed-operation solver (not enabled in gameplay)
 - Add dependency-free resource solver and deterministic reference tests. Model ordered fixed deltas, native temporary storage cap, end-of-tick cap, depletion stopping, and analytical interior batches. No automatic crafting-rate inference, dynamic population, queue or event integration; no native full-engine parity yet. Existing clock unchanged; no device speed improvement expected. CI tests solver before Android build. Next: capture real operation traces and validate against cloned native state, then guard integration at event/rate boundaries.
+
+## Alpha 14.5 — Native resource shadow diagnostics
+- Device benchmark 142 min / 112.61 s (~75.66x), still slow. Add opt-in bounded synchronous single-fast-tick operation tracing at native modRes, compare pure solver with actual resource amounts before mid/long loops, record matched/mismatch/unsupported counts and up to eight mismatch examples. No writes to gameplay or saves, no fast-forward integration. Reject untracked operations, changed resource schemas/caps, fasting and unsupported inputs. Browser smoke exercises diagnostics on actual native startup stage. Civilization device samples still required. Source archive includes both new modules.

@@ -959,6 +959,11 @@ try {
         assert.match(await page.locator('.pe-offline-report').innerText(),/Processing duration/);
         assert.equal(await page.locator('.pe-time-speed,.pe-time-reserve').count(),0);
         await page.locator('#topBar .pe-calendar-toggle').click();
+        await page.evaluate(()=>window.peResourceDiagnostics.start(3));
+        await page.waitForFunction(()=>window.peResourceDiagnostics.snapshot().remaining===0);
+        const diagnostic=await page.evaluate(()=>window.peResourceDiagnostics.snapshot());
+        assert.equal(diagnostic.sampled,3);
+        assert.equal(diagnostic.matched+diagnostic.mismatched+diagnostic.unsupported,3);
         await page.evaluate(()=>window.peSetForeground(false));
         const stopped=await page.evaluate(()=>window.peTimeClock.snapshot().bank);
         await page.waitForTimeout(1250);
