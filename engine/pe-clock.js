@@ -157,7 +157,7 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
             budget=Math.min(1000*multiplier,budget+Math.max(0,mono-lastMono)*multiplier);lastMono=mono;
             for(let i=0;i<(multiplier===1?8:256)&&eligible()&&webWorker.s;i++){
                 const duration=base();if(budget+1e-8<duration)break;
-                budget-=duration;webWorker.mt=duration;run(1);
+                budget-=duration;webWorker.mt=duration;run(1,false,false);
                 if(!installed||getGlobal()!==global)return;
                 if(performance.now()>=deadline)break;
             }
