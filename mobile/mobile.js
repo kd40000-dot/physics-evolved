@@ -352,20 +352,21 @@
         section.dataset.signature=signature;section.replaceChildren();
         const title=document.createElement('strong');title.textContent='Offline progression';section.append(title);
         if(!report||!report.processed){const empty=document.createElement('div');empty.textContent='No offline progression recorded yet.';section.append(empty);return;}
-        const line=(name,value,cls='')=>{
+        const line=(name,value,cls='',icon=null)=>{
             const row=document.createElement('div');row.className='pe-offline-line';
             const label=document.createElement('span'),amount=document.createElement('span');label.textContent=name;amount.textContent=value;
+            if(icon){const glyph=resourceIcon(icon);if(glyph)label.prepend(glyph);}
             if(cls)amount.classList.add(cls);row.append(label,amount);return row;
         };
-        section.append(line('Time away',reserveTime(report.away)),line('Time processed',reserveTime(report.processed)));
+        section.append(line('Time away',reserveTime(report.away),'','time'),line('Time processed',reserveTime(report.processed),'','time'));
         if(Number.isFinite(report.processingMs))section.append(line('Processing duration',(report.processingMs/1000).toFixed(2)+' s'));
         if(report.credited<report.away) section.append(line('Offline cap','8h'));
         const details=document.createElement('details');details.className='pe-offline-changes';
         const summary=document.createElement('summary');summary.textContent='Resource changes';details.append(summary);
         for(const item of report.changes){
             const absolute=Math.abs(item.delta);
-            const value=absolute.toLocaleString(undefined,{maximumFractionDigits:2});
-            details.append(line(item.name,(item.delta>=0?'+':'−')+value,item.delta>=0?'has-text-success':'has-text-danger'));
+            const value=window.peFormatOfflineAmount?.(absolute)??absolute.toLocaleString(undefined,{maximumFractionDigits:2});
+            details.append(line(item.name,(item.delta>=0?'+':'−')+value,item.delta>=0?'has-text-success':'has-text-danger','amount'));
         }
         if(!report.changes.length){const empty=document.createElement('div');empty.textContent='No net resource changes.';details.append(empty);}
         section.append(details);

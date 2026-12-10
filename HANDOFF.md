@@ -233,3 +233,6 @@
 
 ## Alpha 14.2 — developer simulation speed
 - Preserve Alpha 14.1 guarded analytical RNA integration, quiet replay and timing metrics. Runtime-only 1–100x developer speed gated by native expose setting, resets on restart/disable, does not multiply offline credit. Bounded native scheduling; actual achieved multiplier depends on hardware. Unit tests check speed gate, 100x tick accounting, offline isolation and 1x return. VersionCode 39.
+
+## Alpha 14.3 — Offline report and conservative presentation optimization
+- Device benchmark Alpha 14.2: 66 min in 59 s. Skip evolution and technology affordability DOM scans on quiet replay; keep city/space ETA updates and native queues, production, random events and caps. Report uses compact numbers, sourced icons, nested cards, inherited heading color. No general civilization analytical integration yet; benchmark again. No claimed performance target achieved.

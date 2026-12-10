@@ -298,6 +298,7 @@ s += '''
 // Presentation-only formatter for expanded action costs. Keep native
 // quantities and capacity checks unrounded, independent of display notation.
 const peCostNumberFormat = new Intl.NumberFormat(undefined,{maximumFractionDigits:2,useGrouping:false});
+window.peFormatOfflineAmount = value => peCompactCost(value,2);
 export function peCompactCost(value,precision=1){
     const n=Number(value);
     if(!Number.isFinite(n)||Math.abs(n)<1000)return sizeApproximation(n,precision);
@@ -621,6 +622,16 @@ replace("        fastLoop();\n        if (doMid){ midLoop(); }", "        if (st
 replace("function fastLoop(){\n    if (!global.race['no_craft']){", "function fastLoop(periods = 1){\n    if (!peReplayQuiet && !global.race['no_craft']){")
 replace("    var time_multiplier = 0.25;", "    var time_multiplier = 0.25 * periods;")
 replace("    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){", "    if (peReplayQuiet) return; // Numeric rates above remain authoritative.\n    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){")
+# These scans only update button affordability classes and displayed ETAs.
+# Preserve native queue processing, resource caps, and all simulation events.
+# City and space scans also write ETA fields, so leave those intact.
+start_mid = s.index('function midLoop(){')
+end_mid = s.index('function longLoop(){', start_mid)
+mid = s[start_mid:end_mid]
+for anchor in ['Object.keys(actions.evolution).forEach(function (action){','Object.keys(actions.tech).forEach(function (action){']:
+    assert mid.count(anchor) == 1, anchor
+    mid = mid.replace(anchor, 'if (!peReplayQuiet) ' + anchor)
+s = s[:start_mid] + mid + s[end_mid:]
 replace("    resourceAlt();\n\n    $(`.costList`).each(function (){", "    if (peReplayQuiet) return; // Remaining mid-loop work is presentation only.\n    resourceAlt();\n\n    $(`.costList`).each(function (){")
 replace("import { enableDebug, updateDebugData } from './debug.js';", "import { enableDebug, updateDebugData } from './debug.js';\nimport { installTimeClock, planLinearEvolutionBatch } from './pe-clock.js';")
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')

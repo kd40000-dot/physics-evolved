@@ -1197,3 +1197,14 @@ html.pe #topBar .pe-offline-report small { font-size:.66rem; opacity:.8; }
 .pe-speed-presets { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
 .pe-speed-presets button { min-height:32px; padding:2px; color:inherit; background:transparent; border:1px solid #8888; border-radius:4px; }
 .pe-developer-indicator { color:#d5a545; font-weight:bold; font-variant-numeric:tabular-nums; }
+
+/* Offline report uses the same nested card and disclosure hierarchy. */
+html.pe #topBar .pe-offline-report { background:var(--pe-waiting-bg); border:1px solid #8886; border-radius:4px; padding:6px; }
+html.pe #topBar .pe-offline-report > strong { color:inherit; font-weight:600; }
+html.pe #topBar .pe-offline-line > span:first-child { display:inline-flex; align-items:center; gap:4px; min-width:0; }
+html.pe #topBar .pe-offline-line svg { width:13px; height:13px; flex:none; color:var(--pe-district-rail); }
+html.pe #topBar .pe-offline-changes { background:color-mix(in srgb,currentColor 5%,transparent); }
+html.pe #topBar .pe-offline-changes > summary { list-style:none; cursor:pointer; }
+html.pe #topBar .pe-offline-changes > summary::-webkit-details-marker { display:none; }
+html.pe #topBar .pe-offline-changes > summary::before { content:""; display:inline-block; width:12px; height:12px; margin-right:4px; background:currentColor; mask:var(--pe-icon-chevron) center / contain no-repeat; }
+html.pe #topBar .pe-offline-changes[open] > summary::before { transform:rotate(90deg); }
