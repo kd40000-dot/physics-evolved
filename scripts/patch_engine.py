@@ -625,6 +625,12 @@ replace("    while (webWorker.s && periods--){\n        ++loopTick;", "    const
 replace("        fastLoop();\n        if (doMid){ midLoop(); }", "        if (step > 1){\n            const period = webWorker.mt;\n            try { webWorker.mt = period * step; fastLoop(step); }\n            finally { webWorker.mt = period; }\n        } else { fastLoop(); }\n        if (doMid){ midLoop(); }")
 replace("function fastLoop(){\n    if (!global.race['no_craft']){", "function fastLoop(periods = 1){\n    if (!peReplayQuiet && !global.race['no_craft']){")
 replace("    var time_multiplier = 0.25;", "    var time_multiplier = 0.25 * periods;")
+# The existing guarded RNA-only batch now uses the independent solver
+# for its final amount. Keep modRes's native delta/buffer bookkeeping,
+# diffCalc, and all periodic dispatchers intact. No civilization skips.
+s = "import { predictLinearRna } from './pe-resource-solver.js';\n" + s
+replace("            modRes('RNA',global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier);", "            const peRnaDelta = global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier;\n            const peRnaPrediction = periods > 1 ? predictLinearRna(global.resource.RNA, peRnaDelta / periods, periods) : null;\n            modRes('RNA', peRnaDelta);\n            if (peRnaPrediction !== null) global.resource.RNA.amount = peRnaPrediction;")
+
 replace("    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){", "    if (peReplayQuiet) return; // Numeric rates above remain authoritative.\n    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){")
 # These scans only update button affordability classes and displayed ETAs.
 # Preserve native queue processing, resource caps, and all simulation events.

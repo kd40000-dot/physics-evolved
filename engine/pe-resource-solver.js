@@ -88,3 +88,13 @@ export function compileResourceStep(resources, operations) {
     }
     return {advance};
 }
+
+// Only called inside the previously guarded RNA-only native batch.
+// Preserve the native scaled modRes path if a prediction is unavailable.
+export function predictLinearRna(resource,delta,ticks){
+    if(!Number.isFinite(delta)||delta<0||!Number.isSafeInteger(ticks)||ticks<2)return null;
+    try{
+        const result=compileResourceStep({RNA:{amount:resource.amount,max:resource.max}},[{id:'RNA',delta}]).advance(ticks);
+        return result.processed===ticks?result.amounts.RNA:null;
+    }catch{return null;}
+}

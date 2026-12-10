@@ -324,7 +324,7 @@
             panel=document.createElement('details');panel.className='pe-resource-diagnostics';
             panel.innerHTML='<summary>Analytical simulation diagnostics</summary><p>Read-only comparison with native resource calculations. Keep the game running while sampling.</p><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="start">Sample 480 ticks</button><button type="button" data-pe-diag="stop">Stop</button></div><div class="pe-diagnostic-status" role="status"></div><pre class="pe-diagnostic-reasons"></pre><strong>Multi-tick predictions</strong><pre class="pe-diagnostic-predictions"></pre><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="copy">Copy results</button><button type="button" data-pe-diag="export">Export JSON</button></div><textarea class="pe-diagnostic-output" readonly hidden aria-label="Diagnostic JSON"></textarea><p class="pe-diagnostic-feedback" role="status"></p>';
             const output=panel.querySelector('textarea'),feedback=panel.querySelector('.pe-diagnostic-feedback');
-            const json=()=>JSON.stringify({version:'14.8',...api.snapshot()},null,2);
+            const json=()=>JSON.stringify({version:'14.9',...api.snapshot()},null,2);
             panel.querySelector('[data-pe-diag=start]').addEventListener('click',()=>{api.start(480);feedback.textContent='Sampling started.';output.hidden=true;refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=stop]').addEventListener('click',()=>{api.stop();feedback.textContent='Sampling stopped.';refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=copy]').addEventListener('click',async()=>{
@@ -397,6 +397,15 @@
         };
         section.append(line('Time away',reserveTime(report.away),'','time'),line('Time processed',reserveTime(report.processed),'','time'));
         if(Number.isFinite(report.processingMs))section.append(line('Processing duration',(report.processingMs/1000).toFixed(2)+' s'));
+        if(Number.isFinite(report.nativeCalls)&&Number.isFinite(report.analyticalTicks)){
+            const total=report.nativeCalls+report.analyticalTicks;
+            const fmt=n=>window.peFormatOfflineAmount?.(n)??String(n);
+            const perf=document.createElement('details');perf.className='pe-offline-changes';
+            const heading=document.createElement('summary');heading.textContent='Simulation breakdown';perf.append(heading);
+            perf.append(line('Native fast-loop calls',fmt(report.nativeCalls)),line('Fast ticks skipped by batching',fmt(report.analyticalTicks)),line('Total fast ticks',fmt(total)));
+            if(total>0)perf.append(line('Batched share',(100*report.analyticalTicks/total).toFixed(1)+'%'));
+            section.append(perf);
+        }
         if(report.credited<report.away) section.append(line('Offline cap','8h'));
         const details=document.createElement('details');details.className='pe-offline-changes';
         const summary=document.createElement('summary');summary.textContent='Resource changes';details.append(summary);

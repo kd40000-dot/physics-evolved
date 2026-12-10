@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const src=readFileSync(new URL('../engine/pe-resource-solver.js',import.meta.url),'utf8');
-const {compileResourceStep}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const {compileResourceStep,predictLinearRna}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 // Independent tick reference for the upstream modRes/resetResBuffer subset.
 // Fixed recipe operation order; no inference from displayed net rates.
 function reference(resources,ops,ticks){
@@ -50,3 +50,9 @@ const fast=compileResourceStep({A:{amount:0,max:-1}},[{id:'A',delta:0.25}]).adva
 assert.equal(fast.amounts.A,28800);assert.equal(fast.analyticalTicks,115200);assert.equal(fast.nativeSteps,0);
 assert.throws(()=>compileResourceStep({A:{amount:0,max:1}},[{id:'B',delta:1}]));
 console.log('Fixed-operation solver: native buffer reference, 2000 deterministic cases, depletion and eight-hour analytical batch passed');
+
+assert.equal(predictLinearRna({amount:5,max:100},.25,4),6);
+assert.equal(predictLinearRna({amount:99.5,max:100},.25,4),100);
+assert.equal(predictLinearRna({amount:5,max:100},-1,4),null);
+assert.equal(predictLinearRna({amount:105,max:100},1,4),null);
+assert.equal(predictLinearRna({amount:5,max:100},1,1),null);
