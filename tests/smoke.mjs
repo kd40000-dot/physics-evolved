@@ -133,6 +133,54 @@ try {
     assert.equal(await page.locator('#main .hl-ca,#main .hl-cna').count(),0);
     await resource.locator('.count').click();
     assert.equal(await resource.locator('.pe-resource-panel').isVisible(),false);
+    // Isolate the inline storage UI with a native-shaped resource and a
+    // shared allocation callback; actual crate economics remain native and
+    // are tested on the player's progressed civilization.
+    {
+        const fixture=await page.evaluate(()=>{
+            const row=document.createElement('div');row.id='resPEStorageFixture';row.className='resource';
+            row.innerHTML='<div><h3 class="res">Stone</h3><span class="count">17.43K</span></div><span class="pe-storage-placeholder" aria-hidden="true"></span><span class="diff">14.12/s</span>';
+            let count=0,available=2,containers=false,containerCount=0,containerAvailable=1;
+            row.peResource={
+                snapshot:()=>({name:'Stone',exactAmount:'17430',amount:'17.43K',capacity:'20K',exactCapacity:String(20000+350*count+800*containerCount),rate:'14.12',seconds:null,sources:[],allocation:[{kind:'crate',label:'Crates',count,available,canAdd:available>0,canRemove:count>0},...(containers?[{kind:'container',label:'Containers',count:containerCount,available:containerAvailable,canAdd:containerAvailable>0,canRemove:containerCount>0}]:[])]}),
+                sync(){},
+                allocate(kind,delta){
+                    if(kind==='crate'&&((delta===1&&available>0)||(delta===-1&&count>0))){count+=delta;available-=delta;return true;}
+                    if(kind==='container'&&containers&&((delta===1&&containerAvailable>0)||(delta===-1&&containerCount>0))){containerCount+=delta;containerAvailable-=delta;return true;}
+                    return false;
+                }
+            };
+            document.getElementById('resources').prepend(row);
+            window.peStorageFixture={unlock(){containers=true;document.dispatchEvent(new Event('pe-action-complete'));}};
+            document.dispatchEvent(new Event('pe-action-complete'));
+            return true;
+        });
+        assert.ok(fixture);
+        const row=page.locator('#resPEStorageFixture'),panel=row.locator('.pe-resource-panel');
+        await row.locator('.pe-resource-toggle').waitFor();
+        assert.equal(await row.locator('.interact').count(),0);
+        assert.equal(await row.locator('.pe-storage-placeholder').isVisible(),false);
+        assert.equal(await panel.isVisible(),false);
+        await row.locator('.count').click();
+        const plus=panel.locator('[data-storage-kind=crate][data-storage-delta="1"]');
+        const minus=panel.locator('[data-storage-kind=crate][data-storage-delta="-1"]');
+        assert.equal(await minus.isDisabled(),true);
+        assert.equal(await panel.locator('[data-storage-kind=container]').count(),0);
+        await plus.click();assert.equal(await panel.locator('.pe-allocation-count').innerText(),'1');
+        await plus.click();assert.equal(await plus.isDisabled(),true);
+        assert.match(await panel.innerText(),/20700/);
+        await minus.click();assert.equal(await panel.locator('.pe-allocation-count').innerText(),'1');
+        assert.equal(await plus.isDisabled(),false);
+        await page.evaluate(()=>window.peStorageFixture.unlock());
+        const con=panel.locator('[data-storage-kind=container][data-storage-delta="1"]');
+        await con.click();assert.equal(await con.isDisabled(),true);
+        assert.equal(await panel.locator('.pe-resource-allocation').count(),2);
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Inline allocation fits narrow sidebar');
+        await row.locator('.pe-resource-toggle').click();
+        assert.equal(await panel.isVisible(),false);
+        assert.equal(await row.locator('button[data-storage-kind]').first().isVisible(),false);
+        await row.evaluate(el=>el.remove());
+    }
     // Unlock a real paid action via ordinary play and check the resource label
     // immediately after dispatch, before another simulation tick can run.
     await page.evaluate(()=>{

@@ -461,9 +461,6 @@ html.pe #resources > .resource.pe-resource-row:not(.crafted) > div:first-child .
 html.pe #resources > .resource.pe-resource-row:not(.crafted) > .diff { grid-area:2 / 2; font-size:.70rem; }
 html.pe #resources > .resource.pe-resource-row:not(.crafted) > .pe-resource-toggle { grid-area:1 / 3 / 3 / 4; }
 html.pe #resources > .resource.pe-resource-row:not(.crafted) > .pe-resource-panel { grid-area:3 / 1 / 4 / 4; }
-/* Crate-management triggers remain reachable above the numeric line. */
-html.pe #resources > .resource.pe-resource-row:not(.crafted):has(> span > .interact) > div:first-child .res { grid-area:1 / 1 / 2 / 3; padding-right:21px; }
-html.pe #resources > .resource.pe-resource-row:not(.crafted) > span:has(> .interact) { grid-area:1 / 2; justify-self:end; position:relative; z-index:1; height:18px; }
 /* Preserve Vue controls in their existing DOM, but explicitly allocate a
    second row for power/assignment controls rather than absolute corners. */
 html.pe #main .content .action.pe-card-action:has(> .on:not([style*="display: none"]), > .off:not([style*="display: none"])) {
@@ -905,15 +902,15 @@ html.pe #resources > .resource.pe-resource-row > div:first-child .count { font-s
 html.pe #resources > .resource.pe-resource-row:not(.crafted) > div:first-child .count { text-align:left; }
 /* On wider sidebars fit name and compact quantity on line one, with the
    rate below. Narrow panes keep name on its own line rather than truncating
-   a quantity. Crate buttons retain their existing dedicated slot. */
+   a quantity. Storage allocation lives in the expanded panel. */
 @container (min-width: 168px) {
-    html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) {
+    html.pe #resources > .resource.pe-resource-row:not(.crafted) {
         grid-template-columns:minmax(0,1fr) minmax(0,43%) 24px;
         column-gap:3px;
     }
-    html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) > div:first-child .res { grid-area:1 / 1; }
-    html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) > div:first-child .count { grid-area:1 / 2; text-align:right; }
-    html.pe #resources > .resource.pe-resource-row:not(.crafted):not(:has(> span > .interact)) > .diff { grid-area:2 / 1 / 3 / 3; }
+    html.pe #resources > .resource.pe-resource-row:not(.crafted) > div:first-child .res { grid-area:1 / 1; }
+    html.pe #resources > .resource.pe-resource-row:not(.crafted) > div:first-child .count { grid-area:1 / 2; text-align:right; }
+    html.pe #resources > .resource.pe-resource-row:not(.crafted) > .diff { grid-area:2 / 1 / 3 / 3; }
 }
 
 /* Alpha 12.14: a late native informational disclosure must never collapse
@@ -1039,3 +1036,16 @@ html.pe[data-pe-civic-mode="military"] #civic > #foreign .tspy,
 html.pe[data-pe-civic-mode="military"] #civic > #foreign .sspy { display:none !important; }
 html.pe[data-pe-civic-mode="espionage"][data-pe-full-military="true"] #foreign .attack { display:none !important; }
 html.pe #civic > :is(#foreign,#c_garrison) { box-sizing:border-box; width:100%; min-width:0; max-width:100%; margin:0; }
+
+/* Alpha 13.3 — storage assignment is inline, never over the quantity. */
+html.pe #resources > .resource > .pe-storage-placeholder { display:none !important; }
+html.pe #resources .pe-resource-panel .pe-resource-allocation { display:grid; grid-template-columns:minmax(0,1fr) 24px minmax(0,32px) 24px; align-items:center; gap:2px; min-width:0; width:100%; margin-top:3px; }
+html.pe #resources .pe-resource-panel .pe-allocation-label { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html.pe #resources .pe-resource-panel .pe-allocation-count { min-width:0; text-align:center; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html.pe #resources .pe-resource-panel .pe-resource-allocation button { min-width:0; width:24px; height:28px; padding:0; line-height:1; font:inherit; border:1px solid #8886; border-radius:3px; background:#8882; touch-action:manipulation; }
+html.pe #resources .pe-resource-panel .pe-resource-allocation button:disabled { opacity:.45; }
+html.pe #resources .pe-resource-panel .pe-allocation-available { opacity:.8; font-size:.66rem; margin-bottom:3px; }
+@container (max-width: 126px) {
+    html.pe #resources .pe-resource-panel .pe-resource-allocation { grid-template-columns:24px minmax(0,1fr) 24px; }
+    html.pe #resources .pe-resource-panel .pe-allocation-label { grid-column:1 / -1; }
+}

@@ -810,9 +810,26 @@
         if(data.seconds!==null && Number.isFinite(data.seconds)) items.push(line(data.direction,timeLabel(data.seconds)));
         for(const type of ['Storage','Production','Crafting']) {
             const entries=data.sources.filter(x=>x.type===type);
-            if(!entries.length) continue;
+            const allocations=type==='Storage'?(data.allocation||[]):[];
+            if(!entries.length&&!allocations.length) continue;
             const heading=document.createElement('strong'); heading.textContent=type; items.push(heading);
             items.push(...entries.map(x=>line(x.label,x.value)));
+            for(const allocation of allocations){
+                const item=document.createElement('div');item.className='pe-resource-allocation';
+                const title=document.createElement('span');title.className='pe-allocation-label';title.textContent=allocation.label;
+                const count=document.createElement('span');count.className='pe-allocation-count';count.textContent=String(allocation.count);
+                count.setAttribute('aria-label',allocation.count+' assigned');
+                const control=delta=>{
+                    const button=document.createElement('button');button.type='button';
+                    button.className=delta>0?'has-text-success':'has-text-danger';
+                    button.dataset.storageKind=allocation.kind;button.dataset.storageDelta=String(delta);
+                    button.textContent=delta>0?'+':'−';button.disabled=delta>0?!allocation.canAdd:!allocation.canRemove;
+                    button.setAttribute('aria-label',(delta>0?'Assign ':'Remove ')+allocation.label);
+                    return button;
+                };
+                item.append(title,control(-1),count,control(1));items.push(item);
+                const available=line('Available',String(allocation.available));available.classList.add('pe-allocation-available');items.push(available);
+            }
         }
         const batches=data.crafting||[];
         if(batches.length){
@@ -850,8 +867,21 @@
                 setChevron(b,!panel.hidden); renderResource(row);
             };
             b.addEventListener('click',toggle);
+            // Delegation survives live replacement of resource detail content.
+            panel.addEventListener('click',event=>{
+                const button=event.target.closest('button[data-storage-kind][data-storage-delta]');
+                if(!button||button.disabled||!panel.contains(button))return;
+                event.preventDefault();event.stopPropagation();
+                if(row.peResource.allocate?.(button.dataset.storageKind,Number(button.dataset.storageDelta))){
+                    row.peResource.sync();
+                    renderResource(row);
+                    // Refresh all open resources: available crates/containers
+                    // are shared pools, not independent per-resource counts.
+                    document.dispatchEvent(new Event('pe-action-complete'));
+                }
+            });
             // Capture the native name click before it toggles the storage
-            // background. Preserve crate, craft and disclosure controls.
+            // background. Preserve craft and disclosure controls.
             row.addEventListener('click',event=>{
                 if(!event.target.closest('.pe-resource-panel,.pe-resource-toggle,.craftable,.interact,button,a,input,select')) {
                     event.preventDefault();event.stopPropagation();toggle();

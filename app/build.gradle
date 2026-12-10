@@ -6,8 +6,8 @@ android {
         applicationId 'org.evolvemobile.app'
         minSdk 24
         targetSdk 34
-        versionCode 32
-        versionName '1.0-alpha13.2'
+        versionCode 33
+        versionName '1.0-alpha13.3'
     }
     buildTypes { release { minifyEnabled false } }
 }

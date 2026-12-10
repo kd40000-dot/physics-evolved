@@ -139,6 +139,17 @@ replace('{{ amount | size }} / {{ max | size }}</span></div></div>', '{{ amount 
 replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = document.getElementById(`res${name}`);
     if (peRow && peRow.closest('#resources')) {
         const format = (v, precision=2) => v ? sizeApproximation(v,precision) : '0';
+        const peStorageAllocation = () => {
+            const res=global.resource[name];
+            if(!res || !stackable)return [];
+            return [['crate','Crates','crates'],['container','Containers','containers']].flatMap(([kind,pool,field])=>{
+                const stock=global.resource[pool];
+                if(!stock?.display)return [];
+                const count=Math.max(0,Number(res[field])||0);
+                const available=Math.max(0,Number(stock.amount)||0);
+                return [{kind,label:stock.name,count,available,canAdd:available>0,canRemove:count>0}];
+            });
+        };
         const snapshot = () => {
             const res = global.resource[name];
             if (!res) return null;
@@ -188,10 +199,8 @@ replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = d
                     }
                 }
             }
-            if(peRow.querySelector('.interact')){
-                sources.push({type:'Storage',label:loc('resource_Crates_plural'),value:format(res.crates||0)});
-                if(global.tech.steel_container)sources.push({type:'Storage',label:loc('resource_Containers_plural'),value:format(res.containers||0)});
-            }
+            const allocation = peStorageAllocation();
+
             for(const [label,val] of Object.entries(breakdown.p?.consume?.[name]||{})){
                 if(Number.isFinite(Number(val))&&Number(val)!==0)sources.push({type:'Production',label:label.replace(/\\+.+$/,''),value:(Number(val)>0?'+':'')+format(Number(val),3)});
             }
@@ -202,12 +211,25 @@ replace('    breakdownPopover(`cnt${name}`,name,\'c\');', '''    const peRow = d
                     if(Number.isFinite(val)&&val!==0)sources.push({type:title,label:label.replace(/\\+.+$/,''),value:(val>0?'+':'')+format(val,3)+(raw.endsWith('%')?'%':'')});
                 }
             }
-            return { crafting, name:res.name.replace('_',' '), amount:format(res.amount), exactAmount:String(res.amount), exactCapacity:capped?String(res.max):null, capacity:capped?format(res.max):null,
+            return { crafting, allocation, name:res.name.replace('_',' '), amount:format(res.amount), exactAmount:String(res.amount), exactCapacity:capped?String(res.max):null, capacity:capped?format(res.max):null,
                 count:crafted?format(res.amount):(format(res.amount)+' / '+format(res.max)),
                 rate:format(rate), seconds, direction:rate<0?'To empty':'To capacity', sources };
         };
         peRow.peResource = {
             snapshot,
+            allocate(kind,delta){
+                const entry=peStorageAllocation().find(item=>item.kind===kind);
+                if(!entry || (delta!==1 && delta!==-1))return false;
+                if(delta>0&&!entry.canAdd || delta<0&&!entry.canRemove)return false;
+                // Same native handlers as the Storage tab, including key
+                // multipliers and authoritative availability/capacity limits.
+                if(kind==='crate'){
+                    if(delta>0)assignCrate(name);else unassignCrate(name);
+                }else if(kind==='container'){
+                    if(delta>0)assignContainer(name);else unassignContainer(name);
+                }else return false;
+                return true;
+            },
             sync(){
                 const res = global.resource[name];
                 const count = document.getElementById(`cnt${name}`);
@@ -704,4 +726,15 @@ window.peCivicNav = {
     }
 };
 export function initTabs(){''')
+path.write_text(s)
+
+
+# Remove the desktop crate modal trigger from the sidebar, not just its
+# appearance. Keep its placeholder slot to preserve other native row shapes.
+path = Path(sys.argv[1]) / 'src/resources.js'
+s = path.read_text()
+a = s.index('    if (stackable){\n        res_container.append(')
+b = s.index('    else if (max !== -1', a)
+assert 'showTrigger()' in s[a:b] and 'trigModal' in s[a:b]
+s = s[:a] + "    if (stackable){\n        res_container.append($('<span class=\"pe-storage-placeholder\" aria-hidden=\"true\"></span>'));\n    }\n" + s[b:]
 path.write_text(s)
