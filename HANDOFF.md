@@ -257,3 +257,5 @@
 
 ## Alpha 15.0 — Separate native discrete tail and instrument income/crafting segment
 - Extract native military training and carport repair tail into named function, same order and frequency. Mark contiguous civilization Resource Income through Crafting block and compare its observed operations with independent ordered resource arithmetic using actual temporary buffers at segment entry, before final clamp. Earlier consumption/population/power remain native; late unlocks/decay remain native. Mixed block is not assumed pure or safe to skip. Add segment diagnostics/tests and display. No new civilization acceleration. Next collect segment results and audit non-resource writes/dependencies before guarded caching.
+
+- Alpha 15.0 build fix: corrected double-escaped newlines in native tail extraction; scoped income/unlock anchors retained. Added syntax checks for generated JS modules before bundling. CI pending.

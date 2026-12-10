@@ -38,6 +38,9 @@ jobs:
       - name: Build patched Evolve engine
         run: |
           python3 scripts/patch_engine.py upstream
+          for file in upstream/src/main.js upstream/src/functions.js upstream/src/pe-clock.js upstream/src/pe-resource-solver.js upstream/src/pe-resource-trace.js; do
+            node --input-type=module --check < "$file"
+          done
           npm install --prefix "$RUNNER_TEMP/pe-esbuild" --no-save esbuild@0.25.0
           "$RUNNER_TEMP/pe-esbuild/node_modules/.bin/esbuild" upstream/src/main.js --bundle --minify --outfile=upstream/evolve/main.js
       - name: Bundle offline assets

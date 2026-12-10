@@ -665,9 +665,9 @@ tail_start = s.index("    if (global.civic['garrison'] && global.civic.garrison.
 tail_end = s.index('    // main resource delta tracking', tail_start)
 tail = s[tail_start:tail_end]
 assert '// carport repair' in tail
-s = s[:tail_start] + '    peFastDiscreteTail(time_multiplier);\\n\\n' + s[tail_end:]
+s = s[:tail_start] + '    peFastDiscreteTail(time_multiplier);\n\n' + s[tail_end:]
 fast_end = s.index('function midLoop(){', fast_start)
-s = s[:fast_end] + 'function peFastDiscreteTail(time_multiplier){\\n' + tail + '}\\n\\n' + s[fast_end:]
+s = s[:fast_end] + 'function peFastDiscreteTail(time_multiplier){\n' + tail + '}\n\n' + s[fast_end:]
 # Mark operation boundaries for shadow reports; the markers never change gameplay.
 s = "import { tmp_vars } from './vars.js';\n" + s
 fast_start = s.index('function fastLoop(periods = 1){')
