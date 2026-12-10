@@ -127,6 +127,13 @@ try {
     assert.ok(await resource.locator('.pe-resource-panel').isVisible());
     assert.equal(await resource.evaluate(el=>el.classList.contains('showBar')),storageBar,'Resource name must not toggle the storage background');
     assert.match(await resource.locator('.pe-resource-panel').innerText(),/Capacity/);
+    const overview=resource.locator('.pe-resource-overview');
+    assert.ok(await overview.isVisible());
+    assert.ok(await overview.locator('.pe-resource-icon').count()>=2);
+    assert.ok(await overview.evaluate(el=>{
+        const lines=[...el.querySelectorAll('.pe-resource-line')].map(n=>n.getBoundingClientRect());
+        return lines.every((r,i)=>i===0||r.top>=lines[i-1].bottom-1);
+    }),'Overview must be vertically stacked, not a tile grid');
     await resource.locator('.count').dispatchEvent('mouseover');
     assert.equal(await page.locator('#popper').isVisible(),false);
     await resource.dispatchEvent('mouseover');
@@ -142,7 +149,7 @@ try {
             row.innerHTML='<div><h3 class="res">Stone</h3><span class="count">17.43K</span></div><span class="pe-storage-placeholder" aria-hidden="true"></span><span class="diff">14.12/s</span>';
             let count=0,available=2,containers=false,containerCount=0,containerAvailable=1;
             row.peResource={
-                snapshot:()=>({name:'Stone',exactAmount:'17430',amount:'17.43K',capacity:'20K',exactCapacity:String(20000+350*count+800*containerCount),rate:'14.12',seconds:null,sources:[],allocation:[{kind:'crate',label:'Crates',count,available,canAdd:available>0,canRemove:count>0},...(containers?[{kind:'container',label:'Containers',count:containerCount,available:containerAvailable,canAdd:containerAvailable>0,canRemove:containerCount>0}]:[])]}),
+                snapshot:()=>({name:'Stone',exactAmount:'17430',amount:'17.43K',capacity:'20K',exactCapacity:String(20000+350*count+800*containerCount),rate:'14.12',seconds:null,sources:[{type:'Storage',label:'Compost Heap',value:'+4,800'},{type:'Production',label:'Quarry Workers',value:'+103.68'},{type:'Production',label:'Population',value:'-101'},{type:'Production',label:'Morale',value:'-10.14%'}],allocation:[{kind:'crate',label:'Crates',count,available,canAdd:available>0,canRemove:count>0},...(containers?[{kind:'container',label:'Containers',count:containerCount,available:containerAvailable,canAdd:containerAvailable>0,canRemove:containerCount>0}]:[])]}),
                 sync(){},
                 allocate(kind,delta){
                     if(kind==='crate'&&((delta===1&&available>0)||(delta===-1&&count>0))){count+=delta;available-=delta;return true;}
@@ -162,6 +169,17 @@ try {
         assert.equal(await row.locator('.pe-storage-placeholder').isVisible(),false);
         assert.equal(await panel.isVisible(),false);
         await row.locator('.count').click();
+        assert.ok(await panel.locator('[data-resource-section=storage] .pe-resource-group').isVisible());
+        const production=panel.locator('[data-resource-section=production]');
+        assert.ok(await production.isVisible());
+        assert.equal(await production.locator('.pe-resource-icon').count(),3);
+        assert.equal(await production.locator('.pe-resource-line-value.has-text-success').innerText(),'+103.68');
+        assert.deepEqual(await production.locator('.pe-resource-line-value.has-text-danger').allTextContents(),['-101','-10.14%']);
+        assert.ok(await panel.evaluate(el=>{
+            const b=el.getBoundingClientRect();
+            const groups=[...el.querySelectorAll('.pe-resource-group')];
+            return groups.every(g=>{const r=g.getBoundingClientRect();return r.left>=b.left-1&&r.right<=b.right+1&&g.scrollWidth<=g.clientWidth+1;});
+        }),'Grouped detail cards must fit actual sidebar width');
         const plus=panel.locator('[data-storage-kind=crate][data-storage-delta="1"]');
         const minus=panel.locator('[data-storage-kind=crate][data-storage-delta="-1"]');
         assert.equal(await minus.isDisabled(),true);
@@ -511,7 +529,7 @@ try {
                 api.snapshot=()=>({name:'Brick',capacity:null,rate:'0',seconds:null,sources:[{type:'Crafting',label:'Foundry',value:'+6%'}],crafting:[{label:'+5',requested:5,actual:0,output:'5.3',actualOutput:'0',inputs:[{name:'Cement',required:'200',enough:false}]}]});
                 toggle.click();
                 const expanded=panel.textContent.includes('Foundry')&&panel.textContent.includes('Cement')&&panel.textContent.includes('200')&&panel.textContent.includes('5.3');
-                const inside=Boolean(panel.querySelector('table.pe-craft-table'));
+                const inside=Boolean(panel.querySelector('[data-resource-section=crafting] table.pe-craft-table'));
                 toggle.click();
                 return {expanded,inside,collapsed:panel.hidden,popup:document.querySelectorAll('.popper').length};
             }finally{api.snapshot=original;if(wasOpen===panel.hidden)toggle.click();document.dispatchEvent(new Event('pe-action-complete'));}

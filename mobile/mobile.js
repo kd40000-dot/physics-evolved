@@ -790,6 +790,29 @@
         if(s<3600) return Math.floor(s/60)+'m '+s%60+'s';
         return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m';
     }
+    // Small local SVGs: no font glyph dependencies, network assets or
+    // inferred source identities. Text remains the accessible label.
+    const resourceIconPaths={
+        amount:'<path d="M8 1.5 14 5v6l-6 3.5L2 11V5zM2 5l6 3.5L14 5M8 8.5v6"/>',
+        capacity:'<path d="M1.5 5 8 1.5 14.5 5 8 8.5zM1.5 8.5 8 12l6.5-3.5M1.5 12 8 15l6.5-3"/>',
+        rate:'<path d="M2 14h12M3 11V8m4 3V5m4 6V2"/>',
+        time:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
+        gain:'<path d="M2.5 11 7 6.5l3 3L14 3.5M10 3.5h4v4"/>',
+        loss:'<path d="M2.5 4 7 8.5l3-3L14 12M10 12h4V8"/>',
+        modifier:'<circle cx="4.5" cy="4.5" r="1.5"/><circle cx="11.5" cy="11.5" r="1.5"/><path d="M3 13 13 3"/>',
+        crafting:'<path d="m9 2 5 5-2 2-2-2-6 6-2-2 6-6-2-2z"/>'
+    };
+    function resourceIcon(kind){
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('viewBox','0 0 16 16');
+        svg.setAttribute('width','16');svg.setAttribute('height','16');
+        svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+        svg.setAttribute('class','pe-resource-icon');svg.setAttribute('fill','none');
+        svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.25');
+        svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+        svg.innerHTML=resourceIconPaths[kind]||resourceIconPaths.amount;
+        return svg;
+    }
     function renderResource(row) {
         const panel=row.querySelector(':scope > .pe-resource-panel');
         if(!panel || panel.hidden || !row.getClientRects().length) return;
@@ -798,22 +821,44 @@
         const sig=JSON.stringify(data);
         if(panel.dataset.signature===sig&&!row.peResource.describe) return;
         panel.dataset.signature=sig;
-        const line=(name,value)=>{
+        const line=(name,value,icon=null,semantic=false)=>{
             const item=document.createElement('div'); item.className='pe-resource-line';
-            const a=document.createElement('span'), b=document.createElement('span');
-            a.textContent=name; b.textContent=value; item.append(a,b); return item;
+            const a=document.createElement('span'), b=document.createElement('span'), label=document.createElement('span');
+            a.className='pe-resource-line-label';b.className='pe-resource-line-value';
+            label.textContent=name;
+            if(icon)a.append(resourceIcon(icon));
+            a.append(label);b.textContent=value;item.append(a,b);
+            if(semantic){
+                const val=String(value).trim();
+                if(val.startsWith('+'))b.classList.add('has-text-success');
+                else if(/^[−-]/.test(val))b.classList.add('has-text-danger');
+            }
+            return item;
         };
-        const items=[];
-        if(data.exactAmount!==undefined)items.push(line('Amount',data.exactAmount));
-        if(data.capacity!==null) items.push(line('Capacity',data.exactCapacity??data.capacity));
-        if(data.rate!==null&&data.rate!==undefined)items.push(line('Net rate',data.rate+'/s'));
-        if(data.seconds!==null && Number.isFinite(data.seconds)) items.push(line(data.direction,timeLabel(data.seconds)));
+        const items=[], overview=document.createElement('div');
+        overview.className='pe-resource-group pe-resource-overview';
+        overview.setAttribute('role','group');overview.setAttribute('aria-label','Resource overview');
+        if(data.exactAmount!==undefined)overview.append(line('Amount',data.exactAmount,'amount'));
+        if(data.capacity!==null&&data.capacity!==undefined)overview.append(line('Capacity',data.exactCapacity??data.capacity,'capacity'));
+        if(data.rate!==null&&data.rate!==undefined)overview.append(line('Net rate',data.rate+'/s','rate'));
+        if(data.seconds!==null && Number.isFinite(data.seconds)) overview.append(line(data.direction,timeLabel(data.seconds),'time'));
+        if(overview.children.length)items.push(overview);
+        const groups=new Map();
         for(const type of ['Storage','Production','Crafting']) {
             const entries=data.sources.filter(x=>x.type===type);
             const allocations=type==='Storage'?(data.allocation||[]):[];
-            if(!entries.length&&!allocations.length) continue;
-            const heading=document.createElement('strong'); heading.textContent=type; items.push(heading);
-            items.push(...entries.map(x=>line(x.label,x.value)));
+            if(!entries.length&&!allocations.length&&!(type==='Crafting'&&data.crafting?.length)) continue;
+            const section=document.createElement('section');section.className='pe-resource-section';
+            section.dataset.resourceSection=type.toLowerCase();section.setAttribute('aria-label',type);
+            const heading=document.createElement('strong'); heading.className='pe-resource-section-heading has-text-warning';heading.textContent=type;section.append(heading);
+            const group=document.createElement('div');group.className='pe-resource-group';section.append(group);
+            groups.set(type,group);items.push(section);
+            group.append(...entries.map(x=>{
+                const v=String(x.value).trim();
+                // Percent modifiers are not rates or comparable bar lengths.
+                const icon=type==='Storage'?null:v.endsWith('%')?'modifier':/^[−-]/.test(v)?'loss':v.startsWith('+')?'gain':'crafting';
+                return line(x.label,x.value,icon,type!=='Storage');
+            }));
             for(const allocation of allocations){
                 const item=document.createElement('div');item.className='pe-resource-allocation';
                 const title=document.createElement('span');title.className='pe-allocation-label';title.textContent=allocation.label;
@@ -827,8 +872,8 @@
                     button.setAttribute('aria-label',(delta>0?'Assign ':'Remove ')+allocation.label);
                     return button;
                 };
-                item.append(title,control(-1),count,control(1));items.push(item);
-                const available=line('Available',String(allocation.available));available.classList.add('pe-allocation-available');items.push(available);
+                item.append(title,control(-1),count,control(1));group.append(item);
+                const available=line('Available',String(allocation.available));available.classList.add('pe-allocation-available');group.append(available);
             }
         }
         const batches=data.crafting||[];
@@ -849,7 +894,8 @@
             const names=[...new Set(batches.flatMap(x=>x.inputs.map(c=>c.name)))];
             for(const name of names)addRow(name,batches.map(x=>{const cost=x.inputs.find(c=>c.name===name);return {text:cost?.required??'—',warning:cost&&!cost.enough};}));
             if(batches.some(x=>x.actual<x.requested))addRow('Available now',batches.map(x=>({text:x.actualOutput})));
-            items.push(table);
+            const craftingGroup=groups.get('Crafting');
+            if(craftingGroup)craftingGroup.append(table);else items.push(table);
         }
         if(row.peResource.describe){const description=document.createElement('div');row.peResource.describe(description);items.push(description);}
         const next=document.createElement('div');next.append(...items);
