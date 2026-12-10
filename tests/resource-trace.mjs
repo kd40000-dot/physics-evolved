@@ -57,7 +57,7 @@ assert.equal(trace.snapshot().production.partial,1);assert.equal(trace.snapshot(
 trace.start(1);trace.begin(segment);trace.markProduction(segment,()=>({Wood:140}));recordResourceOperation('Inactive',1,false);trace.markProductionEnd(segment);trace.end(segment);
 assert.equal(trace.snapshot().production.reasons['invalid-active-segment-buffer'],1);
 trace.start(4);for(let i=1;i<=4;i++){trace.begin(stable,i,4,20);const d=i===1?2:3;recordResourceOperation('Wood',d,false);stable.resource.Wood.amount+=d;trace.end(stable);}
-p=trace.snapshot().predictions[4];assert.equal(p.operationChanges.Wood,1);assert.deepEqual(p.examples[0].operationChanges[0].initial,[2]);assert.equal(p.efficiency.evaluated,1);assert.equal(p.efficiency.independentDisagreements,0);
+p=trace.snapshot().predictions[4];assert.equal(p.operationChanges.Wood,1);assert.deepEqual(p.examples[0].operationChanges,['Wood']);assert.deepEqual(p.changeExamples[0].operations[0],{id:'Wood',initial:[2],observed:[3]});assert.equal(p.efficiency.evaluated,1);assert.equal(p.efficiency.independentDisagreements,0);
 
 segment.resource.RNA={amount:12,max:20};delete segment.resource.Inactive;
 trace.start(1);trace.begin(segment);trace.markProduction(segment,()=>({Wood:140}));recordResourceOperation('Wood',5,false);segment.resource.Wood.amount+=5;trace.markProductionEnd(segment);trace.end(segment);
