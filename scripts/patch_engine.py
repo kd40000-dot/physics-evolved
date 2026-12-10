@@ -3,6 +3,7 @@
 """Apply a narrowly scoped UI bridge to the pinned MPL-2.0 Evolve source."""
 from pathlib import Path
 import sys
+import re
 path = Path(sys.argv[1]) / 'src/actions.js'
 s = path.read_text()
 def replace(old, new):
@@ -685,7 +686,7 @@ assert fast.count('peResourceTrace.markProductionEnd(') == 1
 # Power status DOM writes are presentation only. Leave state updates,
 # unlocks, random events, callbacks, and all resource operations untouched.
 fast, pe_power_writes = re.subn(r"(?m)^([ \t]*)(\$\([^\n]+\)\.(?:addClass|removeClass|prop)\((?:'warn'|'title'|'low'|'neutral'|'high')[^\n]*\);?)$", r"\1if (!peReplayQuiet) \2", fast)
-assert pe_power_writes >= 60, pe_power_writes
+assert pe_power_writes == 65, pe_power_writes
 # Developer snapshots clone the full game, crafting costs and breakdown.
 # Keep the initial creation and final visible tick, skip repeated quiet clones.
 assert fast.count('        updateDebugData();') == 1
@@ -841,7 +842,6 @@ mstart = modal.index('            influence(g){')
 mend = modal.index('\n        }\n    });', mstart)
 mission_methods = modal[mstart:mend]
 mission_methods = mission_methods.replace('gov${gov}', 'gov${g}')
-import re
 mission_methods, n = re.subn(r"vBind\(\{el: '#espModal'\},'destroy'\);\s*\$\('\.modal-background'\)\.click\(\);\s*(?:\$\('#popGov'\)\.hide\(\);\s*)?clearPopper\(\);", 'this.peFinishMission(g);', mission_methods)
 assert n == 5
 # Transfer native mission tooltip descriptions and warning predicates to inline text.
