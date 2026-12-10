@@ -1133,3 +1133,44 @@ html.pe #foreign .pe-intel-mission > .pe-intel-action-desc { margin-top:4px; }
 html.pe #foreign .pe-intel-card button:disabled { opacity:.48; }
 html.pe[data-pe-civic-mode="espionage"][data-pe-full-military="true"] #foreign .pe-intel-battle-desc,
 html.pe[data-pe-civic-mode="military"] #foreign :is(.pe-intel-spy-desc,.pe-intel-esp-desc,.pe-intel-missions) { display:none !important; }
+
+/* Game-icons.net: one navigation shape throughout custom UI; original
+   gameplay text (+, −, numeric values and symbols) remains text. */
+html.pe .pe-game-icon { display:inline-block; flex:none; fill:currentColor; stroke:none; vertical-align:middle; }
+html.pe #foreign .pe-intel-summary svg.pe-game-icon { fill:currentColor; stroke:none; color:var(--pe-district-rail); }
+html.pe #pe-section-toggle .pe-game-icon,html.pe #pe-log-open .pe-game-icon { width:13px;height:13px; }
+html.pe #pe-section-toggle[data-pe-open="true"] .pe-game-icon { transform:rotate(90deg); }
+html.pe #pe-log-open .pe-game-icon { margin-left:3px; }
+html.pe :is(.pe-foundry-disclosure,.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about) > summary { list-style:none; }
+html.pe :is(.pe-foundry-disclosure,.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about) > summary::-webkit-details-marker { display:none; }
+html.pe :is(.pe-foundry-disclosure,.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about) > summary::before,
+html.pe #resStorage .pe-storage-toggle::before,html.pe .pe-intel-chevron {
+    content:""; display:inline-block; width:12px; height:12px; border:0;
+    background:currentColor; mask:var(--pe-icon-chevron) center / contain no-repeat;
+    -webkit-mask:var(--pe-icon-chevron) center / contain no-repeat; transform:none;
+}
+html.pe :is(.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about) > summary::before { margin-right:4px; vertical-align:middle; }
+html.pe :is(.pe-foundry-disclosure,.pe-native-disclosure,.pe-tooltip-disclosure,#pe-about)[open] > summary::before,
+html.pe #resStorage .pe-storage-toggle[aria-expanded="true"]::before,html.pe .pe-intel-heading[aria-expanded="true"] .pe-intel-chevron { transform:rotate(90deg); }
+html.pe .pe-sort-icon { width:12px;height:12px;transform:rotate(90deg); }
+/* Military uses the same hierarchy as foreign power cards. */
+html.pe :is(#garrison,#c_garrison) { box-sizing:border-box; padding:0; margin:0; }
+html.pe :is(#garrison,#c_garrison) .pe-military-card { display:block; min-width:0; width:100%; max-width:100%; box-sizing:border-box; border:1px solid #8886; border-radius:4px; margin:0 0 6px; padding:0; background:var(--pe-waiting-bg); }
+html.pe :is(#garrison,#c_garrison) .pe-military-card-heading { display:grid; grid-template-columns:minmax(0,1fr) 18px; align-items:center; gap:4px; width:100%; min-width:0; min-height:36px; height:auto; margin:0; padding:6px; color:inherit; font:inherit; font-size:.8rem; font-weight:600; line-height:1.25; border:0; background:color-mix(in srgb,currentColor 8%,transparent); text-align:left; white-space:normal; }
+html.pe :is(#garrison,#c_garrison) .pe-military-title { display:flex; align-items:center; gap:5px; min-width:0; overflow-wrap:normal; }
+html.pe :is(#garrison,#c_garrison) .pe-military-title > svg { width:16px; height:16px; color:var(--pe-district-rail); }
+html.pe :is(#garrison,#c_garrison) .pe-military-title > :is(div,span) { min-width:0; width:auto; }
+html.pe :is(#garrison,#c_garrison) .pe-intel-summary { display:flex; flex-wrap:wrap; gap:4px 8px; padding:3px 6px 6px; font-size:.69rem; line-height:1.3; background:color-mix(in srgb,currentColor 8%,transparent); }
+html.pe :is(#garrison,#c_garrison) .pe-intel-summary > span { display:inline-flex; align-items:center; gap:3px; min-width:0; }
+html.pe :is(#garrison,#c_garrison) .pe-intel-summary svg { width:13px;height:13px;color:var(--pe-district-rail); }
+html.pe :is(#garrison,#c_garrison) .pe-military-card-panel { padding:5px; min-width:0; box-sizing:border-box; border-top:1px solid #8885; font-size:.74rem; }
+html.pe :is(#garrison,#c_garrison) .pe-military-card-panel > :is(.header,.bunk,.training,.war,.pe-military-assessment) { border:1px solid #8885; border-radius:4px; background:color-mix(in srgb,currentColor 4%,transparent); padding:5px; margin:0 0 5px; box-sizing:border-box; width:100%; min-width:0; }
+html.pe :is(#garrison,#c_garrison) .pe-military-card-panel .header h2 { font-size:.75rem; margin:0; }
+html.pe :is(#garrison,#c_garrison) .pe-military-card-panel .barracks { border-bottom:1px solid #8883; padding:4px 0; }
+html.pe :is(#garrison,#c_garrison) .pe-military-card-panel .barracks:last-child { border-bottom:0; }
+html.pe :is(#garrison,#c_garrison) .pe-military-card-panel .pe-military-assessment { display:flex; flex-direction:column; gap:4px; line-height:1.35; overflow-wrap:anywhere; }
+html.pe :is(#garrison,#c_garrison) .pe-military-card-panel :is(.campaign,.hmerc) { min-height:32px; font-size:.73rem; }
+html.pe :is(#garrison,#c_garrison) .battle { gap:0; }
+html.pe #military #mad { max-width:100%; min-width:0; box-sizing:border-box; }
+html.pe #military #mad .mad { padding:5px; border:1px solid #8886; border-radius:4px; }
+html.pe #military #mad button { max-width:100%; height:auto; white-space:normal; }

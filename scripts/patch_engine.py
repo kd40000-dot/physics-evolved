@@ -458,7 +458,7 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
                 button.type='button';button.className='pe-status-toggle';
                 button.setAttribute('aria-label',id==='race'?'Species details':id==='powerStatus'?'Power details':'Morale details');
                 button.setAttribute('aria-expanded','false');
-                button.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+                button.innerHTML=window.peIconMarkup('chevron');
                 const panel=document.createElement('div');panel.className='pe-inline-info pe-status-info';
                 panel.dataset.info=id;panel.hidden=true;
                 const entry={target,button,panel,render};
@@ -488,6 +488,8 @@ replace("    if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom
     }
     const military=peTarget?.closest('#garrison,#c_garrison');
     if(military&&/^(garrison|cGarrison|garRivaldesc2)/.test(id)){
+        if(peTarget.closest('.launch.pe-military-card'))return; // direct native assessment below
+
         // Group statistics under Garrison, campaign/battalion under their
         // existing selector labels, and assessments under the rival title.
         const group=peTarget.closest('.tactics,.launch')||military.querySelector('.header');
@@ -780,7 +782,7 @@ part = part.replace(anchor, '''            // Preserve the native name/status ex
             const header=$(\x60<button type="button" class="pe-intel-heading" :aria-expanded="String(peOpen[${i}])" @click="peToggle(${i})"></button>\x60);
             header.append(name,$('<span class="pe-intel-chevron" aria-hidden="true"></span>'));
             gov.append(header);
-            const summary=$(\x60<div class="pe-intel-summary" v-show="t.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy"><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5" r="2"/><path d="M2 13v-2a4 4 0 0 1 8 0v2M11 3a2 2 0 0 1 0 4m1 2a3 3 0 0 1 2 3"/></svg>Spies: {{ f${i}.spy }}</span><span v-show="f${i}.trn > 0">Training: {{ f${i}.trn }}</span><span v-show="f${i}.sab > 0">{{ f${i}.act | sab }}: {{ f${i}.sab }}</span></div>\x60);
+            const summary=$(\x60<div class="pe-intel-summary" v-show="t.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy"><span>${window.peIconMarkup('people')}Spies: {{ f${i}.spy }}</span><span v-show="f${i}.trn > 0">Training: {{ f${i}.trn }}</span><span v-show="f${i}.sab > 0">{{ f${i}.act | sab }}: {{ f${i}.sab }}</span></div>\x60);
             gov.append(summary);
             const panel=$(\x60<div class="pe-intel-panel" v-show="peOpen[${i}]"></div>\x60);
             const intel=$('<section class="pe-intel-section"><h3 class="has-text-warning">Intelligence</h3><div class="pe-intel-group pe-intel-stats"></div></section>');
@@ -813,19 +815,10 @@ part, n = re.subn(r'            gov\.append\(\$\(\x60(<div v-show="[^\n]+class="
 assert n == 4
 anchor = '        }\n\n        let bindData = {'
 assert part.count(anchor) == 1
-part = part.replace(anchor, '''            const paths=[
-                '<path d="M3 2l10 10-2 2L1 4zM10 3l3-1-1 3-3 3M5 10l-3 3 1 1 3-3"/>',
-                '<path d="M2 5l3-2 3 2 3-2 3 2v5l-3 3-3-3-2 1-4-4zM5 3l4 4"/>',
-                '<path d="M2 14h12M3 11V8m4 3V5m4 6V2"/>',
-                '<path d="M8 2l7 12H1zM8 6v3m0 2v1"/>'
-            ];
+part = part.replace(anchor, '''            const icons=['military','relations','economy','unrest'];
             intel.find('.pe-intel-stats > div').each(function(j){
                 this.classList.add('pe-intel-stat');
-                const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-                svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
-                svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.25');
-                svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.classList.add('pe-intel-icon');
-                svg.innerHTML=paths[j];this.prepend(svg);
+                this.insertAdjacentHTML('afterbegin',window.peIconMarkup(icons[j],'pe-intel-icon'));
             });
             if(global.race['truepath'] && i===3){
                 panel.append($('<div class="pe-intel-action-desc"></div>').text(loc('civics_gov_tp_rival',[govTitle(3),races[global.race.species].home])));
@@ -884,4 +877,73 @@ part = part[:a] + '    }\n}\n\n'
 # Replace old modal first; earlier offsets stay unchanged.
 s = s[:modal_start] + s[modal_end:]
 s = s[:start] + part + s[end:]
+path.write_text(s)
+
+
+# Military: restructure the original native nodes before vBind, rather than
+# reconstructing their values or campaign handlers.
+path = Path(sys.argv[1]) / 'src/civics.js'
+s = path.read_text()
+a = s.index('export function buildGarrison(garrison,full){')
+b = s.index('function soldierBreakdown(type){', a)
+part = s[a:b]
+anchor = '    let bindData = { \n        g: global.civic.garrison,'
+assert part.count(anchor) == 1
+part = part.replace(anchor, '''    // Separate persistent collapsible garrison, preparation and rival cards.
+    const peMilitaryKey='physics-evolved.ui.military-cards.v1';
+    let saved={};
+    try{saved=JSON.parse(localStorage.getItem(peMilitaryKey)||'{}')||{};}catch(error){}
+    const peMilitaryOpen={garrison:saved.garrison!==false,preparation:saved.preparation!==false};
+    const makeCard=(key,title,icon,summary='')=>{
+        const card=$('<section class="pe-military-card"></section>');
+        const head=$(\x60<button type="button" class="pe-intel-heading pe-military-card-heading" :aria-expanded="String(peMilitaryOpen['${key}'])" @click="peToggleMilitary('${key}')"><span class="pe-military-title">${window.peIconMarkup(icon)}<span>${title}</span></span><span class="pe-intel-chevron" aria-hidden="true"></span></button>\x60);
+        const panel=$(\x60<div class="pe-intel-panel pe-military-card-panel" v-show="peMilitaryOpen['${key}']"></div>\x60);
+        card.append(head);
+        if(summary)card.append($(summary));
+        card.append(panel);
+        return {card,panel};
+    };
+    const troops=makeCard('garrison',loc('civics_garrison'),'military',\x60<div class="pe-intel-summary"><span>${window.peIconMarkup('people')}${soldier_title}: {{ g.workers | hell }} / {{ g.max | s_max }}</span><span>${window.peIconMarkup('health')}${loc('civics_garrison_wounded')}: {{ g.wounded }}</span></div>\x60);
+    const ratings=garrison.children('.header');
+    ratings.find('h2').text('Ratings');
+    troops.panel.append(ratings,barracks,garrison.children('.training'));
+    garrison.prepend(troops.card);
+    if(wrap.children().length){
+        const prep=makeCard('preparation','Campaign preparation','military','<div class="pe-intel-summary"><span>{{ g.tactic | tactics }}</span><span>Troops: {{ g.raid }}</span></div>');
+        prep.panel.append(wrap);campaign.prepend(prep.card);
+    }else{wrap.remove();}
+    campaign.children('.launch').each(function(){
+        const launch=$(this),cls=[...this.classList].find(c=>/^gov[0-4]$/.test(c));
+        if(!cls)return;
+        const id=Number(cls.slice(3)),key='rival-'+id;
+        peMilitaryOpen[key]=saved[key]===true;
+        const title=launch.children('div').first();
+        const head=$(\x60<button type="button" class="pe-intel-heading pe-military-card-heading" :aria-expanded="String(peMilitaryOpen['${key}'])" @click="peToggleMilitary('${key}')"><span class="pe-military-title">${window.peIconMarkup('military')}</span><span class="pe-intel-chevron" aria-hidden="true"></span></button>\x60);
+        head.find('.pe-military-title').append(title);
+        const panel=$(\x60<div class="pe-intel-panel pe-military-card-panel" v-show="peMilitaryOpen['${key}']"><div class="pe-military-assessment"><strong class="has-text-warning">Assessment</strong><div>{{ peBattleAssessment(${id}) }}</div></div></div>\x60);
+        if(id===3 && global.race['truepath'])panel.append($('<div class="pe-intel-action-desc"></div>').text(loc('civics_gov_tp_rival',[govTitle(3),races[global.race.species].home])));
+        panel.append(launch.children('.campaign'));
+        launch.addClass('pe-military-card').append(head,panel);
+    });
+    let bindData = {
+        peMilitaryOpen,
+        g: global.civic.garrison,''')
+anchor = '        methods: {\n            hire(){'
+assert part.count(anchor) == 1
+part = part.replace(anchor, '''        methods: {
+            peToggleMilitary(key){
+                this.peMilitaryOpen[key]=!this.peMilitaryOpen[key];
+                try{localStorage.setItem(peMilitaryKey,JSON.stringify(this.peMilitaryOpen));}catch(error){}
+            },
+            peBattleAssessment(id){ return battleAssessment(id); },
+            hire(){''')
+s = s[:a]+part+s[b:]
+path.write_text(s)
+
+# Replace the inherited message-log gear and sorting glyph artwork too.
+path = Path(sys.argv[1]) / 'src/index.js'
+s = path.read_text()
+s, n = re.subn(r'<svg version="1[.]1" x="0px" y="0px" width="12px" height="12px"[^>]*>[\s\S]*?</svg>', "${window.peIconMarkup('settings')}", s)
+assert n == 1
+s = s.replace('<i class="fas fa-sort-down"></i>', "${window.peIconMarkup('chevron','pe-sort-icon')}")
 path.write_text(s)

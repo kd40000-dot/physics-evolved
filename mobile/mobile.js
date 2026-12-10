@@ -88,7 +88,7 @@
     function installLog(queue) {
         const log=queue?.querySelector('#msgQueue');
         if(!log||log.querySelector('#pe-log-open'))return;
-        const open=document.createElement('button');open.id='pe-log-open';open.type='button';open.textContent='Message log ›';
+        const open=document.createElement('button');open.id='pe-log-open';open.type='button';open.textContent='Message log';open.insertAdjacentHTML('beforeend',window.peIconMarkup('chevron'));
         open.addEventListener('click',openLog);
         const filters=document.createElement('button');filters.id='pe-log-filters';filters.type='button';
         filters.addEventListener('click',()=>{filtersOpen=!filtersOpen;syncLog();});
@@ -237,8 +237,11 @@
                 b.addEventListener('click',item.run); return b;
             }));
         }
-        const title=(screen==='queue'?'Queue':screen!=='game'?'Menu':physics?'Research':inDiplomacy?'Diplomacy':active?label(active):'Sections')+(expanded?' ▾':' ▸');
-        if (toggle.textContent!==title) toggle.textContent=title;
+        const title=(screen==='queue'?'Queue':screen!=='game'?'Menu':physics?'Research':inDiplomacy?'Diplomacy':active?label(active):'Sections');
+        if(toggle.dataset.peTitle!==title||toggle.dataset.peOpen!==String(expanded)){
+            toggle.dataset.peTitle=title;toggle.dataset.peOpen=String(expanded);
+            toggle.textContent=title;toggle.insertAdjacentHTML('beforeend',window.peIconMarkup('chevron'));
+        }
     }
     function installAbout() {
         const settings = document.querySelector('#settings');
@@ -282,7 +285,7 @@
         const value=String(open);
         if(button.dataset.peExpanded===value)return;
         button.dataset.peExpanded=value;button.setAttribute('aria-expanded',value);
-        button.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        button.innerHTML=window.peIconMarkup('chevron');
     }
     function reserveTime(ms){
         const seconds=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),sec=seconds%60;
@@ -790,28 +793,10 @@
         if(s<3600) return Math.floor(s/60)+'m '+s%60+'s';
         return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m';
     }
-    // Small local SVGs: no font glyph dependencies, network assets or
-    // inferred source identities. Text remains the accessible label.
-    const resourceIconPaths={
-        amount:'<path d="M8 1.5 14 5v6l-6 3.5L2 11V5zM2 5l6 3.5L14 5M8 8.5v6"/>',
-        capacity:'<path d="M1.5 5 8 1.5 14.5 5 8 8.5zM1.5 8.5 8 12l6.5-3.5M1.5 12 8 15l6.5-3"/>',
-        rate:'<path d="M2 14h12M3 11V8m4 3V5m4 6V2"/>',
-        time:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
-        gain:'<path d="M2.5 11 7 6.5l3 3L14 3.5M10 3.5h4v4"/>',
-        loss:'<path d="M2.5 4 7 8.5l3-3L14 12M10 12h4V8"/>',
-        modifier:'<circle cx="4.5" cy="4.5" r="1.5"/><circle cx="11.5" cy="11.5" r="1.5"/><path d="M3 13 13 3"/>',
-        crafting:'<path d="m9 2 5 5-2 2-2-2-6 6-2-2 6-6-2-2z"/>'
-    };
     function resourceIcon(kind){
-        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-        svg.setAttribute('viewBox','0 0 16 16');
-        svg.setAttribute('width','16');svg.setAttribute('height','16');
-        svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
-        svg.setAttribute('class','pe-resource-icon');svg.setAttribute('fill','none');
-        svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.25');
-        svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
-        svg.innerHTML=resourceIconPaths[kind]||resourceIconPaths.amount;
-        return svg;
+        const template=document.createElement('template');
+        template.innerHTML=window.peIconMarkup(kind,'pe-resource-icon');
+        return template.content.firstElementChild;
     }
     function renderResource(row) {
         const panel=row.querySelector(':scope > .pe-resource-panel');
@@ -1034,7 +1019,7 @@
             const panel=document.createElement('div');panel.className='pe-district-info';panel.hidden=true;
             const info=document.createElement('button');info.type='button';info.className='pe-district-info-toggle';
             info.setAttribute('aria-label',entry.target.textContent.trim()+' description');
-            info.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor"/><path d="M8 7v4" stroke="currentColor" stroke-linecap="round"/><circle cx="8" cy="5" r=".7" fill="currentColor"/></svg>';
+            info.innerHTML=window.peIconMarkup('info');
             let infoOpen=false;
             const syncInfo=()=>{
                 panel.hidden=!infoOpen;info.setAttribute('aria-expanded',String(infoOpen));

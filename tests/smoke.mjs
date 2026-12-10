@@ -468,7 +468,14 @@ try {
     assert.equal(await about.locator('.external-links').isVisible(),false);
     const notices=await page.request.get('http://127.0.0.1:8765/Evolve/licenses.html');
     assert.equal(notices.status(),200);
-    assert.match(await notices.text(),/Mozilla Public License/);
+    const noticeText=await notices.text();
+    assert.match(noticeText,/Mozilla Public License/);
+    assert.match(noticeText,/Icons made by Lorc, Delapouite and Guard13007/);
+    assert.match(noticeText,/Creative Commons Attribution 3.0/);
+    assert.ok(await page.evaluate(()=>typeof window.peIconMarkup==='function'));
+    assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.pe-resource-icon,.pe-details svg,.pe-resource-toggle svg,.pe-status-toggle svg')].every(el=>el.getAttribute('data-game-icon')?.endsWith('.svg'))));
+    const localIcon=await page.request.get('http://127.0.0.1:8765/Evolve/game-icons/delapouite/wooden-crate.svg');
+    assert.equal(localIcon.status(),200);
     assert.equal(await page.locator('#settings .theme').isVisible(),false);
     await page.locator('#pe-menu').click();
     await page.locator('[data-workspace=reset]').click();
@@ -857,6 +864,16 @@ try {
             card.remove();return result;
         });
         assert.deepEqual(cardLayout,{expanded:true,inside:true,stacked:true,overflow:false});
+        const militaryLayout=await page.evaluate(()=>{
+            const host=document.getElementById('mTabCivic'),g=document.createElement('div');g.id='garrison';
+            g.innerHTML='<section class="pe-military-card"><button class="pe-intel-heading pe-military-card-heading" aria-expanded="false"><span class="pe-military-title">'+window.peIconMarkup('military')+'<span>Garrison</span></span><span class="pe-intel-chevron"></span></button><div class="pe-intel-summary">Soldiers: 12 / 15</div><div class="pe-military-card-panel" style="display:none"><div class="header">Ratings</div><div class="bunk"><div class="barracks">Soldiers 12 / 15</div></div></div></section><div class="battle"><div class="launch pe-military-card"><button class="pe-intel-heading pe-military-card-heading">Shadow Protectorate</button><div class="pe-military-card-panel"><div class="pe-military-assessment">Assessment</div><button class="button campaign">Launch campaign</button></div></div></div>';
+            host.append(g);
+            const card=g.querySelector('section'),panel=card.querySelector('.pe-military-card-panel'),height=card.getBoundingClientRect().height;
+            panel.style.display='block';
+            const result={expanded:card.getBoundingClientRect().height>height,inside:[...g.querySelectorAll('button,.pe-military-card,.pe-military-card-panel')].every(el=>{const a=el.getBoundingClientRect(),b=g.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1;}),overflow:g.scrollWidth>g.clientWidth+1,source:card.querySelector('svg').getAttribute('data-game-icon')};
+            g.remove();return result;
+        });
+        assert.deepEqual(militaryLayout,{expanded:true,inside:true,overflow:false,source:'lorc/crossed-swords.svg'});
 
         await civics.click();
         await page.locator('#mTabCivic .pe-civic-tabs [data-civic-tab=industry]').click();
