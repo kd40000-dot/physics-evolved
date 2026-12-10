@@ -98,3 +98,30 @@ export function predictLinearRna(resource,delta,ticks){
         return result.processed===ticks?result.amounts.RNA:null;
     }catch{return null;}
 }
+
+// Fixed requested deltas are independent by resource, not by recipe.
+// Never infer that real production rates are independent. If any resource
+// fails, all amounts must describe the same prefix of completed ticks.
+export function compileIndependentResourceStep(resources,operations){
+    const groups=new Map(Object.keys(resources).map(id=>[id,[]]));
+    for(const op of operations){
+        if(!groups.has(op.id))throw new RangeError('Invalid operation');
+        groups.get(op.id).push(op);
+    }
+    const solvers=Array.from(groups,([id,ops])=>[id,compileResourceStep({[id]:resources[id]},ops)]);
+    return {advance(ticks,options={}){
+        if(!Number.isSafeInteger(ticks)||ticks<0)throw new RangeError('Invalid tick budget');
+        const results=solvers.map(([id,solver])=>({id,...solver.advance(ticks,options)}));
+        const processed=results.reduce((n,r)=>Math.min(n,r.processed),ticks);
+        const reason=results.filter(r=>r.processed===processed&&r.reason).map(r=>r.id+':'+r.reason).join(';')||null;
+        const aligned=results.map((r,i)=>r.processed===processed?r:{id:r.id,...solvers[i][1].advance(processed,options)});
+        if(aligned.some(r=>r.processed!==processed))throw Error('Independent prefix alignment failed');
+        const resourceTicks=processed*aligned.length;
+        return {amounts:Object.fromEntries(aligned.map(r=>[r.id,r.amounts[r.id]])),processed,reason,resourceTicks,
+            analyticalResourceTicks:aligned.reduce((n,r)=>n+r.analyticalTicks,0),
+            iterativeResourceSteps:aligned.reduce((n,r)=>n+r.nativeSteps,0),
+            // Include the actual extra work of any prefix realignment.
+            attemptedIterativeResourceSteps:results.reduce((n,r)=>n+r.nativeSteps,0)+aligned.reduce((n,r,i)=>n+(r===results[i]?0:r.nativeSteps),0),
+            blockers:aligned.filter(r=>r.nativeSteps>0).sort((a,b)=>b.nativeSteps-a.nativeSteps).slice(0,12).map(r=>({id:r.id,analyticalTicks:r.analyticalTicks,iterativeSteps:r.nativeSteps}))};
+    }};
+}

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-import { compileResourceStep } from './pe-resource-solver.js';
+import { compileResourceStep, compileIndependentResourceStep } from './pe-resource-solver.js';
 // One synchronous native fast tick at a time; no persistence or state writes.
 let active=null;
 export function recordResourceOperation(id,delta,notrack){
@@ -11,7 +11,7 @@ export function recordResourceOperation(id,delta,notrack){
 const amounts=g=>Object.fromEntries(Object.entries(g.resource||{}).map(([id,r])=>[id,{amount:r?.amount,max:r?.max}]));
 const diagnosticValue=v=>Number.isFinite(v)?v:String(v);
 const horizons=[4,20,60,240];
-const freshReport=()=>({sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,reasons:{},examples:[],production:{sampled:0,matched:0,mismatched:0,unsupported:0,operations:0,reasons:{},examples:[]},predictions:Object.fromEntries(horizons.map(n=>[n,{ticks:n,matched:0,mismatched:0,unsupported:0,reasons:{},examples:[]}]))});
+const freshReport=()=>({sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,reasons:{},examples:[],production:{sampled:0,matched:0,mismatched:0,unsupported:0,partial:0,operations:0,reasons:{},missingBuffers:{},examples:[]},predictions:Object.fromEntries(horizons.map(n=>[n,{ticks:n,matched:0,mismatched:0,unsupported:0,reasons:{},examples:[],efficiency:{evaluated:0,analyticalTicks:0,iterativeSteps:0,resourceTicks:0,analyticalResourceTicks:0,iterativeResourceSteps:0,attemptedIterativeResourceSteps:0,independentDisagreements:0,blockers:{}},operationChanges:{}}]))});
 const sameSchema=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(id=>Object.hasOwn(b,id)&&Object.is(a[id].max,b[id].max));
 const equalAmount=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(b));
 const sameOps=(a,b)=>a.length===b.length&&a.every((op,i)=>op.id===b[i].id&&equalAmount(op.delta,b[i].delta));
@@ -35,7 +35,18 @@ export function createResourceTrace(){
             }
             w.count++;
             if(w.previous&&(!sameSchema(w.previous,trace.before)||Object.keys(w.previous).some(id=>!equalAmount(w.previous[id].amount,trace.before[id]?.amount))))w.interTickChangeAt??=w.count;
-            if(!sameOps(w.ops,trace.ops))w.rateChangeAt??=w.count;
+            if(!sameOps(w.ops,trace.ops)&&w.rateChangeAt===null){
+                w.rateChangeAt=w.count;
+                const changed=new Set([...w.ops.map(o=>o.id),...trace.ops.map(o=>o.id)]);
+                w.operationChanges=[];
+                for(const id of changed){
+                    const initial=w.ops.filter(o=>o.id===id),observed=trace.ops.filter(o=>o.id===id);
+                    if(!sameOps(initial,observed)){
+                        result.operationChanges[id]=(result.operationChanges[id]||0)+1;
+                        if(w.operationChanges.length<12)w.operationChanges.push({id,initial:initial.map(o=>o.delta).slice(0,32),observed:observed.map(o=>o.delta).slice(0,32)});
+                    }
+                }
+            }
             if(trace.unsupported)w.invalid??=trace.unsupported;
             if(!sameSchema(w.before,trace.before)||!sameSchema(w.before,after))w.invalid??='resource-schema-or-cap-change';
             // Boundaries are counted only when their effects are inside the
@@ -47,10 +58,18 @@ export function createResourceTrace(){
             w.previous=after;
             if(w.count<n)continue;
             windows.delete(n);
-            let outcome='unsupported',reason=w.invalid,example={startPhase:w.phase,rateChangeAt:w.rateChangeAt,interTickChangeAt:w.interTickChangeAt,midBoundaries:w.midBoundaries,longBoundaries:w.longBoundaries};
+            let outcome='unsupported',reason=w.invalid,example={startPhase:w.phase,rateChangeAt:w.rateChangeAt,interTickChangeAt:w.interTickChangeAt,midBoundaries:w.midBoundaries,longBoundaries:w.longBoundaries,operationChanges:w.operationChanges||[]};
             try{
                 if(reason)throw Error(reason);
                 const predicted=compileResourceStep(w.before,w.ops).advance(n);
+                const independent=compileIndependentResourceStep(w.before,w.ops).advance(n);
+                const e=result.efficiency;e.evaluated++;
+                e.analyticalTicks+=predicted.analyticalTicks;e.iterativeSteps+=predicted.nativeSteps;
+                for(const k of ['resourceTicks','analyticalResourceTicks','iterativeResourceSteps','attemptedIterativeResourceSteps'])e[k]+=independent[k];
+                for(const b of independent.blockers)e.blockers[b.id]=(e.blockers[b.id]||0)+b.iterativeSteps;
+                const differs=independent.processed!==predicted.processed||Object.keys(w.before).some(id=>!equalAmount(independent.amounts[id],predicted.amounts[id]));
+                if(differs)e.independentDisagreements++;
+                example.independent={...independent,amounts:undefined};
                 if(predicted.processed!==n)throw Error(predicted.reason||'incomplete-prediction');
                 const mismatch=Object.keys(after).filter(id=>!equalAmount(predicted.amounts[id],after[id].amount));
                 outcome=mismatch.length?'mismatched':'matched';
@@ -78,9 +97,16 @@ export function createResourceTrace(){
         if(segment.end===undefined||!segment.after)reason='incomplete-segment';
         else if(trace.unsupported)reason=trace.unsupported;
         else if(!sameSchema(segment.before,segment.after))reason='resource-schema-or-cap-change';
-        else if(!segment.buffers||Object.keys(segment.before).some(id=>!Number.isFinite(segment.before[id].amount)||!Number.isFinite(segment.before[id].max)||!Number.isFinite(segment.buffers[id])))reason='invalid-segment-buffer';
-        if(reason){p.unsupported++;p.reasons[reason]=(p.reasons[reason]||0)+1;return;}
-        const a=Object.fromEntries(Object.entries(segment.before).map(([id,r])=>[id,r.amount]));
+        const reject=(why,details)=>{p.unsupported++;p.reasons[why]=(p.reasons[why]||0)+1;if(details&&p.examples.length<4)p.examples.push({reason:why,resources:details});};
+        if(reason){reject(reason);return;}
+        const operated=new Set(ops.map(o=>o.id));
+        const invalid=Object.entries(segment.before).filter(([id,r])=>!Number.isFinite(r.amount)||!Number.isFinite(r.max)||!Number.isFinite(segment.buffers?.[id]));
+        const details=invalid.slice(0,30).map(([id,r])=>({id,amount:diagnosticValue(r.amount),capacity:diagnosticValue(r.max),buffer:diagnosticValue(segment.buffers?.[id]),operated:operated.has(id),nativeAfter:diagnosticValue(segment.after[id].amount)}));
+        for(const [id] of invalid)p.missingBuffers[id]=(p.missingBuffers[id]||0)+1;
+        if(invalid.some(([id,r])=>operated.has(id)||!Object.is(r.amount,segment.after[id].amount))){reject('invalid-active-segment-buffer',details);return;}
+        const excluded=new Set(invalid.map(([id])=>id));
+        const a=Object.fromEntries(Object.entries(segment.before).filter(([id])=>!excluded.has(id)).map(([id,r])=>[id,r.amount]));
+        if(!Object.keys(a).length){reject('no-comparable-segment-resources',details);return;}
         const cap={...segment.buffers};
         for(const {id,delta} of ops){
             if(!Object.hasOwn(a,id)){reason='unknown-operation';break;}
@@ -95,7 +121,7 @@ export function createResourceTrace(){
         if(mismatch.length){
             p.mismatched++;
             if(p.examples.length<4)p.examples.push({resources:mismatch.slice(0,10).map(id=>({id,native:diagnosticValue(segment.after[id].amount),predicted:diagnosticValue(a[id])})),operations:ops.length});
-        }else p.matched++;
+        }else if(invalid.length){p.partial++;reject('partial-match-inactive-invalid-buffer',details);}else p.matched++;
     }
     return {
         markProduction(g,getBuffers){if(active)active.production={before:amounts(g),buffers:getBuffers(),start:active.ops.length};},

@@ -49,3 +49,12 @@ recordResourceOperation('Wood',5,false);segment.resource.Wood.amount+=6;trace.ma
 assert.equal(trace.snapshot().production.mismatched,1);
 trace.start(1);trace.begin(segment);trace.markProduction(segment,()=>({}));trace.markProductionEnd(segment);trace.end(segment);
 assert.equal(trace.snapshot().production.unsupported,1);
+
+assert.equal(trace.snapshot().production.reasons['no-comparable-segment-resources'],1);
+segment.resource.Inactive={amount:0,max:0};
+trace.start(1);trace.begin(segment);trace.markProduction(segment,()=>({Wood:140}));recordResourceOperation('Wood',5,false);segment.resource.Wood.amount+=5;trace.markProductionEnd(segment);trace.end(segment);
+assert.equal(trace.snapshot().production.partial,1);assert.equal(trace.snapshot().production.missingBuffers.Inactive,1);
+trace.start(1);trace.begin(segment);trace.markProduction(segment,()=>({Wood:140}));recordResourceOperation('Inactive',1,false);trace.markProductionEnd(segment);trace.end(segment);
+assert.equal(trace.snapshot().production.reasons['invalid-active-segment-buffer'],1);
+trace.start(4);for(let i=1;i<=4;i++){trace.begin(stable,i,4,20);const d=i===1?2:3;recordResourceOperation('Wood',d,false);stable.resource.Wood.amount+=d;trace.end(stable);}
+p=trace.snapshot().predictions[4];assert.equal(p.operationChanges.Wood,1);assert.deepEqual(p.examples[0].operationChanges[0].initial,[2]);assert.equal(p.efficiency.evaluated,1);assert.equal(p.efficiency.independentDisagreements,0);

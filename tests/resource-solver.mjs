@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const src=readFileSync(new URL('../engine/pe-resource-solver.js',import.meta.url),'utf8');
-const {compileResourceStep,predictLinearRna}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const {compileResourceStep,predictLinearRna,compileIndependentResourceStep}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 // Independent tick reference for the upstream modRes/resetResBuffer subset.
 // Fixed recipe operation order; no inference from displayed net rates.
 function reference(resources,ops,ticks){
@@ -23,6 +23,9 @@ function reference(resources,ops,ticks){
 function compare(r,ops,ticks){
     const actual=compileResourceStep(r,ops).advance(ticks,{maxNativeSteps:ticks});
     const expected=reference(r,ops,ticks);
+    const independent=compileIndependentResourceStep(r,ops).advance(ticks,{maxNativeSteps:ticks});
+    assert.equal(independent.processed,expected.processed);
+    for(const id of Object.keys(r))assert.ok(Math.abs(independent.amounts[id]-expected.amounts[id])<1e-7*Math.max(1,Math.abs(expected.amounts[id])),JSON.stringify({r,ops,ticks,independent,expected,id}));
     assert.equal(actual.processed,expected.processed);
     for(const id of Object.keys(r))assert.ok(Math.abs(actual.amounts[id]-expected.amounts[id])<1e-7*Math.max(1,Math.abs(expected.amounts[id])),JSON.stringify({r,ops,ticks,actual,expected,id}));
     return actual;
@@ -56,3 +59,8 @@ assert.equal(predictLinearRna({amount:99.5,max:100},.25,4),100);
 assert.equal(predictLinearRna({amount:5,max:100},-1,4),null);
 assert.equal(predictLinearRna({amount:105,max:100},1,4),null);
 assert.equal(predictLinearRna({amount:5,max:100},1,1),null);
+
+const split=compileIndependentResourceStep({Full:{amount:10,max:10},Growing:{amount:0,max:-1}},[{id:'Full',delta:1},{id:'Growing',delta:1}]).advance(240);
+assert.equal(split.amounts.Growing,240);assert.equal(split.analyticalResourceTicks,479);assert.equal(split.iterativeResourceSteps,1);
+const stopped=compileIndependentResourceStep({Food:{amount:4,max:10},Growing:{amount:0,max:-1}},[{id:'Food',delta:-2},{id:'Growing',delta:1}]).advance(10);
+assert.equal(stopped.processed,2);assert.equal(stopped.amounts.Growing,2);

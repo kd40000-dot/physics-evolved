@@ -324,7 +324,7 @@
             panel=document.createElement('details');panel.className='pe-resource-diagnostics';
             panel.innerHTML='<summary>Analytical simulation diagnostics</summary><p>Read-only comparison with native resource calculations. Keep the game running while sampling.</p><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="start">Sample 480 ticks</button><button type="button" data-pe-diag="stop">Stop</button></div><div class="pe-diagnostic-status" role="status"></div><pre class="pe-diagnostic-reasons"></pre><strong>Multi-tick predictions</strong><pre class="pe-diagnostic-predictions"></pre><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="copy">Copy results</button><button type="button" data-pe-diag="export">Export JSON</button></div><textarea class="pe-diagnostic-output" readonly hidden aria-label="Diagnostic JSON"></textarea><p class="pe-diagnostic-feedback" role="status"></p>';
             const output=panel.querySelector('textarea'),feedback=panel.querySelector('.pe-diagnostic-feedback');
-            const json=()=>JSON.stringify({version:'15.0',...api.snapshot()},null,2);
+            const json=()=>JSON.stringify({version:'15.1',...api.snapshot()},null,2);
             panel.querySelector('[data-pe-diag=start]').addEventListener('click',()=>{api.start(480);feedback.textContent='Sampling started.';output.hidden=true;refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=stop]').addEventListener('click',()=>{api.stop();feedback.textContent='Sampling stopped.';refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=copy]').addEventListener('click',async()=>{
@@ -343,7 +343,7 @@
         const text=(report.remaining?'Sampling · '+report.remaining+' remaining':report.sampled?'Sampling finished':'Ready')+'\nSampled: '+report.sampled+'\nMatched: '+report.matched+'\nMismatched: '+report.mismatched+'\nUnsupported: '+report.unsupported+'\nPartial matches (included in unsupported): '+(report.partial||0);
         if(status.textContent!==text)status.textContent=text;
         const segment=report.production;
-        const predictions=(segment?'Income/crafting segment: '+segment.matched+' matched, '+segment.mismatched+' different, '+segment.unsupported+' unsupported\n':'')+Object.values(report.predictions||{}).map(p=>`${p.ticks/4}s: ${p.matched} matched, ${p.mismatched} different, ${p.unsupported} unsupported`).join('\n');
+        const predictions=(segment?'Income/crafting segment: '+segment.matched+' matched, '+segment.mismatched+' different, '+segment.unsupported+' unsupported ('+(segment.partial||0)+' partial)\n':'')+Object.values(report.predictions||{}).map(p=>`${p.ticks/4}s: ${p.matched} matched, ${p.mismatched} different, ${p.unsupported} unsupported`).join('\n');
         const predictionPanel=panel.querySelector('.pe-diagnostic-predictions');if(predictionPanel.textContent!==predictions)predictionPanel.textContent=predictions;
         const reasons=Object.entries(report.reasons).map(([name,n])=>name+': '+n).join('\n');
         const details=panel.querySelector('.pe-diagnostic-reasons');if(details.textContent!==reasons)details.textContent=reasons;
