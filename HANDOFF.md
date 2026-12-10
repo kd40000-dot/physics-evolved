@@ -236,3 +236,6 @@
 
 ## Alpha 14.3 — Offline report and conservative presentation optimization
 - Device benchmark Alpha 14.2: 66 min in 59 s. Skip evolution and technology affordability DOM scans on quiet replay; keep city/space ETA updates and native queues, production, random events and caps. Report uses compact numbers, sourced icons, nested cards, inherited heading color. No general civilization analytical integration yet; benchmark again. No claimed performance target achieved.
+
+## Alpha 14.4 — Experimental fixed-operation solver (not enabled in gameplay)
+- Add dependency-free resource solver and deterministic reference tests. Model ordered fixed deltas, native temporary storage cap, end-of-tick cap, depletion stopping, and analytical interior batches. No automatic crafting-rate inference, dynamic population, queue or event integration; no native full-engine parity yet. Existing clock unchanged; no device speed improvement expected. CI tests solver before Android build. Next: capture real operation traces and validate against cloned native state, then guard integration at event/rate boundaries.

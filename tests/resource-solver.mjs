@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const src=readFileSync(new URL('../engine/pe-resource-solver.js',import.meta.url),'utf8');
+const {compileResourceStep}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+// Independent tick reference for the upstream modRes/resetResBuffer subset.
+// Fixed recipe operation order; no inference from displayed net rates.
+function reference(resources,ops,ticks){
+    const a=Object.fromEntries(Object.entries(resources).map(([id,r])=>[id,r.amount]));
+    for(let n=0;n<ticks;n++){
+        const next={...a};
+        const temp=Object.fromEntries(Object.entries(resources).map(([id,r])=>[id,r.max>0?r.max+a[id]:r.max]));
+        for(const {id,delta} of ops){
+            let v=next[id]+delta;
+            if(temp[id]>=0&&v>temp[id])v=temp[id];
+            else if(v<0)return {amounts:a,processed:n};
+            next[id]=v;
+            if(delta<0&&temp[id]>=0)temp[id]=Math.max(0,temp[id]+delta);
+        }
+        for(const id of Object.keys(a))a[id]=resources[id].max>=0?Math.min(next[id],resources[id].max):next[id];
+    }
+    return {amounts:a,processed:ticks};
+}
+function compare(r,ops,ticks){
+    const actual=compileResourceStep(r,ops).advance(ticks,{maxNativeSteps:ticks});
+    const expected=reference(r,ops,ticks);
+    assert.equal(actual.processed,expected.processed);
+    for(const id of Object.keys(r))assert.ok(Math.abs(actual.amounts[id]-expected.amounts[id])<1e-7*Math.max(1,Math.abs(expected.amounts[id])),JSON.stringify({r,ops,ticks,actual,expected,id}));
+    return actual;
+}
+const r={Wood:{amount:50,max:100},Brick:{amount:0,max:-1}};
+const ops=[{id:'Wood',delta:3},{id:'Wood',delta:-2},{id:'Brick',delta:1}];
+assert.equal(compare(r,ops,100).amounts.Brick,100);
+assert.equal(r.Wood.amount,50);
+assert.equal(compare({Food:{amount:4,max:10}},[{id:'Food',delta:-2}],5).processed,2);
+assert.equal(compare({Food:{amount:10,max:10}},[{id:'Food',delta:2}],10000).processed,10000);
+assert.equal(compare({Food:{amount:0,max:0}},[{id:'Food',delta:2}],100).amounts.Food,0);
+assert.equal(compare({A:{amount:10,max:100}},[{id:'A',delta:-3},{id:'A',delta:3}],100).amounts.A,10);
+let seed=123456;
+function rand(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;}
+for(let k=0;k<2000;k++){
+    const cap=rand(30),cap2=rand(30);
+    const resources={A:{amount:rand(cap+1),max:cap},B:{amount:rand(cap2+1),max:cap2},C:{amount:rand(20),max:-1}};
+    const operations=Array.from({length:1+rand(8)},()=>({id:['A','B','C'][rand(3)],delta:rand(15)-7}));
+    compare(resources,operations,1+rand(100));
+}
+const fast=compileResourceStep({A:{amount:0,max:-1}},[{id:'A',delta:0.25}]).advance(115200);
+assert.equal(fast.amounts.A,28800);assert.equal(fast.analyticalTicks,115200);assert.equal(fast.nativeSteps,0);
+assert.throws(()=>compileResourceStep({A:{amount:0,max:1}},[{id:'B',delta:1}]));
+console.log('Fixed-operation solver: native buffer reference, 2000 deterministic cases, depletion and eight-hour analytical batch passed');

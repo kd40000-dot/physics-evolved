@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+// Experimental pure solver for fixed, ordered resource operations.
+// Native buffer semantics: temporary cap starts at max + current amount,
+// consumption reduces the temporary cap, final amounts clamp to real cap.
+// No live state mutation, random events, rate inference or queue execution.
+export function compileResourceStep(resources, operations) {
+    const ids=Object.keys(resources);
+    const index=new Map(ids.map((id,i)=>[id,i]));
+    const caps=ids.map(id=>resources[id].max);
+    if(caps.some(x=>!Number.isFinite(x)||x<0&&x!==-1))throw new RangeError('Invalid capacity');
+    const ops=operations.map(({id,delta})=>{
+        if(!index.has(id)||!Number.isFinite(delta))throw new RangeError('Invalid operation');
+        return {i:index.get(id),delta};
+    });
+    const initial=ids.map((id,i)=>{
+        const x=resources[id].amount;
+        if(!Number.isFinite(x)||x<0||(caps[i]>=0&&x>caps[i]))throw new RangeError('Invalid amount');
+        return x;
+    });
+    // For each resource, derive a safe interior interval on which all
+    // ordered operations succeed without temporary-cap clipping.
+    const net=ids.map(()=>0),lower=ids.map(()=>0),upper=caps.map(c=>c<0?Infinity:c);
+    const supported=ids.map(()=>true);
+    const consumed=ids.map(()=>0);
+    for(const {i,delta} of ops){
+        net[i]+=delta;
+        lower[i]=Math.max(lower[i],-net[i]);
+        if(caps[i]>=0){
+            // With a positive cap, initial amount cancels out of the
+            // inequality until the temporary cap itself hits zero.
+            if(caps[i]===0||net[i]>caps[i]-consumed[i])supported[i]=false;
+            if(delta<0){
+                consumed[i]-=delta;
+                lower[i]=Math.max(lower[i],consumed[i]-caps[i]);
+            }
+        }
+    }
+    function step(a){
+        const temp=caps.map((c,i)=>c>0?c+a[i]:c);
+        const b=a.slice();const failed=[];
+        for(const {i,delta} of ops){
+            let next=b[i]+delta;
+            if(next>temp[i]&&temp[i]>=0)next=temp[i];
+            else if(next<0){next=0;failed.push(ids[i]);}
+            b[i]=next;
+            if(delta<0&&temp[i]>=0)temp[i]=Math.max(0,temp[i]+delta);
+        }
+        for(let i=0;i<b.length;i++)if(caps[i]>=0)b[i]=Math.min(b[i],caps[i]);
+        return {amounts:b,failed};
+    }
+    function safeTicks(a,limit){
+        let n=limit;
+        for(let i=0;i<a.length;i++){
+            if(!supported[i]||a[i]<lower[i]||a[i]>upper[i])return 0;
+            const d=net[i];
+            if(d<0)n=Math.min(n,Math.floor((a[i]-lower[i])/-d)+1);
+            // Do not cross a storage boundary within an analytical batch.
+            if(d>0&&caps[i]>=0)n=Math.min(n,Math.floor((caps[i]-a[i])/d));
+            if(d<0)n=Math.min(n,Math.floor(a[i]/-d));
+        }
+        return Math.max(0,n);
+    }
+    // Stop at the first failed consumption: its caller must recompute
+    // dependent production, population, or crafting before continuing.
+    // The failed tick is NOT committed, and the original input is untouched.
+    function advance(ticks,{maxNativeSteps=1024}={}){
+        if(!Number.isSafeInteger(ticks)||ticks<0||!Number.isSafeInteger(maxNativeSteps)||maxNativeSteps<0)throw new RangeError('Invalid tick budget');
+        let a=initial.slice(),processed=0,analyticalTicks=0,nativeSteps=0,reason=null;
+        while(processed<ticks){
+            const n=safeTicks(a,ticks-processed);
+            if(n>1){
+                a=a.map((x,i)=>x+net[i]*n);
+                if(a.some((x,i)=>!Number.isFinite(x)||x<0||(caps[i]>=0&&x>caps[i])))throw new RangeError('Batch arithmetic outside bounds');
+                processed+=n;analyticalTicks+=n;continue;
+            }
+            if(nativeSteps>=maxNativeSteps){reason='native-budget';break;}
+            const result=step(a);nativeSteps++;
+            if(result.failed.length){reason='depletion:'+result.failed.join(',');break;}
+            // A fixed point is stable for the entire fixed-operation model.
+            if(result.amounts.every((x,i)=>x===a[i])){
+                analyticalTicks+=ticks-processed-1;processed=ticks;break;
+            }
+            a=result.amounts;processed++;
+        }
+        return {amounts:Object.fromEntries(ids.map((id,i)=>[id,a[i]])),processed,analyticalTicks,nativeSteps,reason};
+    }
+    return {advance};
+}
