@@ -797,22 +797,19 @@ part = part.replace("${loc('tech_spy')}: {{ f${i}.spy }}", "Train spy")
 anchor = '            gov.append(actions);'
 assert part.count(anchor) == 1
 part = part.replace(anchor, '''            const operations=$('<section class="pe-intel-section"><h3 class="has-text-warning">Operations</h3></section>');
-            operations.attr('v-show',\x60t.spy >= 1 || !${global.settings.showMil}\x60);
-            // The compact-garrison fallback still needs native attack controls
-            // even before espionage technology is unlocked.
-            operations.removeAttr('v-show');
-            actions.append($(\x60<div class="pe-intel-action-desc pe-intel-battle-desc">{{ battleAssessment(${i}) }}</div><div class="pe-intel-action-desc pe-intel-spy-desc" v-show="t.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy">{{ spyDesc(${i}) }}</div><div class="pe-intel-action-desc pe-intel-esp-desc" v-show="t.spy >= 2 && f${i}.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy">{{ espDesc() }}</div>\x60));
+            operations.attr('v-show',\x60!s.showMil || (t.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy)\x60);
+            actions.append($(\x60<div class="pe-intel-action-desc pe-intel-battle-desc" v-if="!s.showMil">{{ battleAssessment(${i}) }}</div><div class="pe-intel-action-desc pe-intel-spy-desc" v-show="t.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy">{{ spyDesc(${i}) }}</div><div class="pe-intel-action-desc pe-intel-esp-desc" v-show="t.spy >= 2 && f${i}.spy >= 1 && !f${i}.occ && !f${i}.anx && !f${i}.buy">{{ espDesc() }}</div>\x60));
             operations.append(actions);
-            const missions=$(\x60<div class="pe-intel-missions" v-show="peMissions[${i}] && peMissionVisible(${i}, 'influence') && f${i}.sab === 0"><h3 class="has-text-warning">${loc('civics_espionage_actions')}</h3></div>\x60);
+            const missions=$(\x60<div class="pe-intel-missions" v-if="peMissions[${i}] && peMissionVisible(${i}, 'influence') && f${i}.sab === 0"><h3 class="has-text-warning">${loc('civics_espionage_actions')}</h3></div>\x60);
             for(const mission of ['influence','sabotage','incite','annex','purchase']){
-                const card=$(\x60<div class="pe-intel-mission" v-show="peMissionVisible(${i}, '${mission}')"><button type="button" class="button" :disabled="!peMissionAllowed(${i}, '${mission}')" @click="peLaunchMission(${i}, '${mission}')">${loc(\x60civics_spy_${mission}\x60)}</button><div class="pe-intel-action-desc">{{ peMissionDescription(${i}, '${mission}').desc }}</div><div class="has-text-danger pe-intel-action-desc" v-show="peMissionDescription(${i}, '${mission}').warn">${loc('civics_spy_warning')}</div></div>\x60);
+                const card=$(\x60<div class="pe-intel-mission" v-if="peMissionVisible(${i}, '${mission}')"><button type="button" class="button" :disabled="!peMissionAllowed(${i}, '${mission}')" @click="peLaunchMission(${i}, '${mission}')">${loc(\x60civics_spy_${mission}\x60)}</button><div class="pe-intel-action-desc">{{ peMissionDescription(${i}, '${mission}').desc }}</div><div class="has-text-danger pe-intel-action-desc" v-show="peMissionDescription(${i}, '${mission}').warn">${loc('civics_spy_warning')}</div></div>\x60);
                 missions.append(card);
             }
             operations.append(missions);panel.append(operations);
 ''')
 # Route the four original intelligence rows into their group. Add locally
 # drawn semantic line icons without disturbing their native Vue expressions.
-part, n = re.subn(r'            gov\.append\(\$\(\x60(<div v-show="[^\n]+class="glevel"[^\n]+</div>)\x60\)\);',r'            intel.find(".pe-intel-stats").append($(\x60\1\x60));',part)
+part, n = re.subn(r'            gov\.append\(\$\(\x60(<div v-show="[^\n]+class="glevel"[^\n]+</div>)\x60\)\);',lambda m: '            intel.find(".pe-intel-stats").append($(' + chr(96) + m.group(1) + chr(96) + '));',part)
 assert n == 4
 anchor = '        }\n\n        let bindData = {'
 assert part.count(anchor) == 1
@@ -840,7 +837,7 @@ part = part.replace(anchor, '''            const paths=[
         const peOpen={},peMissions={};
         for(let i=0;i<govEnd;i++){peOpen[i]=peSaved[i]===true;peMissions[i]=false;}
         let bindData = {
-            peOpen,peMissions,
+            peOpen,peMissions,s:global.settings,
 ''')
 a = part.index('                trigModal(i){')
 b = part.index('                spy_disabled(i){',a)
