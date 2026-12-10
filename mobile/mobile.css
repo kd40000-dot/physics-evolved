@@ -1208,3 +1208,13 @@ html.pe #topBar .pe-offline-changes > summary { list-style:none; cursor:pointer;
 html.pe #topBar .pe-offline-changes > summary::-webkit-details-marker { display:none; }
 html.pe #topBar .pe-offline-changes > summary::before { content:""; display:inline-block; width:12px; height:12px; margin-right:4px; background:currentColor; mask:var(--pe-icon-chevron) center / contain no-repeat; }
 html.pe #topBar .pe-offline-changes[open] > summary::before { transform:rotate(90deg); }
+
+.pe-resource-diagnostics { border-top:1px solid #8886; padding-top:8px; min-width:0; }
+.pe-resource-diagnostics > summary { cursor:pointer; font-weight:600; color:inherit; }
+.pe-resource-diagnostics p { font-size:.75rem; margin:6px 0; }
+.pe-diagnostic-buttons { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
+.pe-diagnostic-buttons button { flex:1 1 90px; min-height:36px; border:1px solid #8888; border-radius:4px; background:transparent; color:inherit; font:inherit; }
+.pe-diagnostic-buttons button:disabled { opacity:.45; }
+.pe-diagnostic-status { white-space:pre-line; font-variant-numeric:tabular-nums; }
+.pe-diagnostic-reasons { white-space:pre-wrap; overflow-wrap:anywhere; color:inherit; background:transparent; padding:4px 0; }
+.pe-diagnostic-output { width:100%; min-height:100px; box-sizing:border-box; }

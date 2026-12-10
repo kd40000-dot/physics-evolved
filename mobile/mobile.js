@@ -313,6 +313,40 @@
         overlay.querySelector('.pe-offline-progress').textContent=reserveTime(session.processed)+' / '+reserveTime(total);
         overlay.querySelector('button').hidden=!state.failed;
     }
+    function refreshResourceDiagnostics(state,host){
+        const api=window.peResourceDiagnostics;
+        if(!api)return;
+        if(!state.developerEnabled){if(refreshResourceDiagnostics.wasEnabled)api.stop();refreshResourceDiagnostics.wasEnabled=false;return;}
+        refreshResourceDiagnostics.wasEnabled=true;
+        if(!host)return;
+        let panel=host.querySelector('.pe-resource-diagnostics');
+        if(!panel){
+            panel=document.createElement('details');panel.className='pe-resource-diagnostics';
+            panel.innerHTML='<summary>Analytical simulation diagnostics</summary><p>Read-only comparison with native resource calculations. Keep the game running while sampling.</p><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="start">Sample 200 ticks</button><button type="button" data-pe-diag="stop">Stop</button></div><div class="pe-diagnostic-status" role="status"></div><pre class="pe-diagnostic-reasons"></pre><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="copy">Copy results</button><button type="button" data-pe-diag="export">Export JSON</button></div><textarea class="pe-diagnostic-output" readonly hidden aria-label="Diagnostic JSON"></textarea><p class="pe-diagnostic-feedback" role="status"></p>';
+            const output=panel.querySelector('textarea'),feedback=panel.querySelector('.pe-diagnostic-feedback');
+            const json=()=>JSON.stringify({version:'14.6',...api.snapshot()},null,2);
+            panel.querySelector('[data-pe-diag=start]').addEventListener('click',()=>{api.start(200);feedback.textContent='Sampling started.';output.hidden=true;refreshResourceDiagnostics(state,host);});
+            panel.querySelector('[data-pe-diag=stop]').addEventListener('click',()=>{api.stop();feedback.textContent='Sampling stopped.';refreshResourceDiagnostics(state,host);});
+            panel.querySelector('[data-pe-diag=copy]').addEventListener('click',async()=>{
+                const value=json();
+                try{await navigator.clipboard.writeText(value);feedback.textContent='Results copied.';}
+                catch{output.hidden=false;output.value=value;output.focus();output.select();feedback.textContent='Select and copy the results manually.';}
+            });
+            panel.querySelector('[data-pe-diag=export]').addEventListener('click',()=>{
+                const value=json(),name='physics-evolved-diagnostics.json';
+                if(window.PhysicsEvolvedAndroid){window.PhysicsEvolvedAndroid.exportText(name,value);feedback.textContent='Choose where to save the report.';}
+                else{const url=URL.createObjectURL(new Blob([value],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+            });
+            host.append(panel);
+        }
+        const report=api.snapshot(),status=panel.querySelector('.pe-diagnostic-status');
+        const text=(report.remaining?'Sampling · '+report.remaining+' remaining':report.sampled?'Sampling finished':'Ready')+'\nSampled: '+report.sampled+'\nMatched: '+report.matched+'\nMismatched: '+report.mismatched+'\nUnsupported: '+report.unsupported;
+        if(status.textContent!==text)status.textContent=text;
+        const reasons=Object.entries(report.reasons).map(([name,n])=>name+': '+n).join('\n');
+        const details=panel.querySelector('.pe-diagnostic-reasons');if(details.textContent!==reasons)details.textContent=reasons;
+        panel.querySelector('[data-pe-diag=start]').disabled=report.remaining>0;
+        panel.querySelector('[data-pe-diag=stop]').disabled=report.remaining===0;
+    }
     function refreshDeveloperSpeed(state,bar){
         const host=document.querySelector('.pe-developer-speed');
         if(host && state.developerEnabled){
@@ -333,6 +367,7 @@
             if(Number(slider.value)!==state.speed)slider.value=String(state.speed);
             if(value.textContent!==state.speed+'×')value.textContent=state.speed+'×';
         }
+        refreshResourceDiagnostics(state,host);
         if(bar){
             let indicator=bar.querySelector('.pe-developer-indicator');
             if(state.speed>1){
