@@ -670,8 +670,19 @@ fast_end = s.index('function midLoop(){', fast_start)
 s = s[:fast_end] + 'function peFastDiscreteTail(time_multiplier){\\n' + tail + '}\\n\\n' + s[fast_end:]
 # Mark operation boundaries for shadow reports; the markers never change gameplay.
 s = "import { tmp_vars } from './vars.js';\n" + s
-replace("        // Resource Income\\n", "        peResourceTrace.markProduction(global, () => Object.fromEntries(Object.entries(tmp_vars.resource).map(([id,r]) => [id,r.temp_max])));\\n        // Resource Income\\n")
-replace("        // Detect new unlocks\\n        if (!global.settings.showResearch", "        peResourceTrace.markProductionEnd(global);\\n        // Detect new unlocks\\n        if (!global.settings.showResearch")
+fast_start = s.index('function fastLoop(periods = 1){')
+fast_end = s.index('function peFastDiscreteTail(time_multiplier){', fast_start)
+fast = s[fast_start:fast_end]
+income_anchor = "        // Resource Income\n        let hunger = fed ? 1 : 0.5;"
+unlock_anchor = "        // Detect new unlocks\n        if (!global.settings.showResearch"
+assert fast.count(income_anchor) == 1, 'Expected one civilization income anchor in fastLoop'
+assert fast.count(unlock_anchor) == 1, 'Expected one civilization unlock anchor in fastLoop'
+assert fast.index(income_anchor) < fast.index(unlock_anchor)
+fast = fast.replace(income_anchor, "        peResourceTrace.markProduction(global, () => Object.fromEntries(Object.entries(tmp_vars.resource).map(([id,r]) => [id,r.temp_max])));\n" + income_anchor, 1)
+fast = fast.replace(unlock_anchor, "        peResourceTrace.markProductionEnd(global);\n" + unlock_anchor, 1)
+assert fast.count('peResourceTrace.markProduction(') == 1
+assert fast.count('peResourceTrace.markProductionEnd(') == 1
+s = s[:fast_start] + fast + s[fast_end:]
 path.write_text(s)
 path = Path(sys.argv[1]) / 'src/index.js'
 s = path.read_text()
