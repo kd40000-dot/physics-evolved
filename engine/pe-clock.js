@@ -31,7 +31,7 @@ export function finishReport(s,after,now){
         if(Number.isFinite(delta)&&Math.abs(delta)>1e-8&&(v.display||before?.display))changes.push({id,name:v.name,delta});
     }
     s.report={away:session.away,credited:session.credited,processed:session.processed,endedAt:now,changes,
-        processingMs:finite(session.processingMs),nativeCalls:finite(session.nativeCalls),analyticalTicks:finite(session.analyticalTicks)};
+        processingMs:finite(session.processingMs),nativeCalls:finite(session.nativeCalls),analyticalTicks:finite(session.analyticalTicks),profile:session.profile||null,quietCalls:finite(session.quietCalls)};
     s.session=null;return s.report;
 }
 // The only analytical path currently supported is the initial RNA-only
@@ -69,7 +69,7 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
     setPhase(state.phase % Math.max(1,webWorker.longRatio||20));
     const base=()=>Math.max(1,loopTimers().webWorkerMainTimer);
     function beginSession(){
-        if(!state.session)state.session={before:snapshotResources(global),processed:0,away:0,credited:state.bank,processingMs:0,nativeCalls:0,analyticalTicks:0};
+        if(!state.session)state.session={before:snapshotResources(global),processed:0,away:0,credited:state.bank,processingMs:0,nativeCalls:0,analyticalTicks:0,quietCalls:0,profile:{fastMs:0,midMs:0,longMs:0,callbackMs:0,fastCalls:0,midCalls:0,longCalls:0,dispatchMs:0}};
         return state.session;
     }
     function addAway(elapsed){
@@ -138,12 +138,14 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
                     const ticks=Number.isInteger(proposed)?Math.max(1,Math.min(available,proposed)):1;
                     // Present the last tick normally; the rest need no layout.
                     const quiet=state.bank-ticks*duration>=duration;
-                    webWorker.mt=duration;run(ticks,quiet,ticks>1);
+                    webWorker.mt=duration;const dispatchStart=performance.now();const profile=run(ticks,quiet,ticks>1,true);const dispatchMs=performance.now()-dispatchStart;
                     if(!installed||getGlobal()!==global)return;
                     consume(state,ticks*duration);
                     if(state.session){
                         state.session.nativeCalls=finite(state.session.nativeCalls)+1;
                         state.session.analyticalTicks=finite(state.session.analyticalTicks)+ticks-1;
+                        state.session.quietCalls=finite(state.session.quietCalls)+(quiet?1:0);
+                        if(profile){const aggregate=state.session.profile??={};for(const key of ['fastMs','midMs','longMs','callbackMs','fastCalls','midCalls','longCalls'])aggregate[key]=finite(aggregate[key])+finite(profile[key]);aggregate.dispatchMs=finite(aggregate.dispatchMs)+dispatchMs;}
                     }
                     if(performance.now()>=deadline)break;
                 }

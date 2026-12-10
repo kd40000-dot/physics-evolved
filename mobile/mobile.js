@@ -324,7 +324,7 @@
             panel=document.createElement('details');panel.className='pe-resource-diagnostics';
             panel.innerHTML='<summary>Analytical simulation diagnostics</summary><p>Native comparison or guarded alternating native/replacement test. Keep the game running while sampling.</p><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="start">Sample 480 ticks</button><button type="button" data-pe-diag="stop">Stop</button></div><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="experiment">Verify experimental production (480 ticks)</button></div><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="replace">Test production replacement (480 ticks)</button></div><div class="pe-diagnostic-status" role="status"></div><pre class="pe-diagnostic-reasons"></pre><strong>Multi-tick predictions</strong><pre class="pe-diagnostic-predictions"></pre><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="copy">Copy results</button><button type="button" data-pe-diag="export">Export JSON</button></div><textarea class="pe-diagnostic-output" readonly hidden aria-label="Diagnostic JSON"></textarea><p class="pe-diagnostic-feedback" role="status"></p>';
             const output=panel.querySelector('textarea'),feedback=panel.querySelector('.pe-diagnostic-feedback');
-            const json=()=>JSON.stringify({version:'15.3',...api.snapshot()},null,2);
+            const json=()=>JSON.stringify({version:'15.4',...api.snapshot()},null,2);
             panel.querySelector('[data-pe-diag=start]').addEventListener('click',()=>{api.start(480);feedback.textContent='Sampling started.';output.hidden=true;refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=experiment]').addEventListener('click',()=>{api.startExperimental(480);feedback.textContent='Experimental verification started.';output.hidden=true;refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=replace]').addEventListener('click',()=>{api.startExperimental(480,true);feedback.textContent='Alternating native and replacement ticks.';output.hidden=true;refreshResourceDiagnostics(state,host);});
@@ -411,6 +411,11 @@
             const heading=document.createElement('summary');heading.textContent='Simulation breakdown';perf.append(heading);
             perf.append(line('Native fast-loop calls',fmt(report.nativeCalls)),line('Fast ticks skipped by batching',fmt(report.analyticalTicks)),line('Total fast ticks',fmt(total)));
             if(total>0)perf.append(line('Batched share',(100*report.analyticalTicks/total).toFixed(1)+'%'));
+            if(report.profile){
+                const p=report.profile,ms=n=>(Number(n||0)/1000).toFixed(2)+' s';
+                perf.append(line('Fast-loop time',ms(p.fastMs)),line('Mid-loop time',ms(p.midMs)),line('Long-loop time',ms(p.longMs)),line('Callback time',ms(p.callbackMs)),line('Dispatcher time',ms(p.dispatchMs)),line('Quiet replay calls',fmt(report.quietCalls||0)));
+                if(report.processingMs>0)perf.append(line('Simulation speed',(report.processed/report.processingMs).toFixed(1)+'×'));
+            }
             section.append(perf);
         }
         if(report.credited<report.away) section.append(line('Offline cap','8h'));

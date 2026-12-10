@@ -682,7 +682,23 @@ fast = fast.replace(income_anchor, "        peResourceTrace.markProduction(globa
 fast = fast.replace(unlock_anchor, "        peResourceTrace.markProductionEnd(global);\n" + unlock_anchor, 1)
 assert fast.count('peResourceTrace.markProduction(') == 1
 assert fast.count('peResourceTrace.markProductionEnd(') == 1
+# Power status DOM writes are presentation only. Leave state updates,
+# unlocks, random events, callbacks, and all resource operations untouched.
+fast, pe_power_writes = re.subn(r"(?m)^([ \t]*)(\$\([^\n]+\)\.(?:addClass|removeClass|prop)\((?:'warn'|'title'|'low'|'neutral'|'high')[^\n]*\);?)$", r"\1if (!peReplayQuiet) \2", fast)
+assert pe_power_writes >= 60, pe_power_writes
+# Developer snapshots clone the full game, crafting costs and breakdown.
+# Keep the initial creation and final visible tick, skip repeated quiet clones.
+assert fast.count('        updateDebugData();') == 1
+fast = fast.replace('        updateDebugData();', '        if (!peReplayQuiet) updateDebugData();', 1)
 s = s[:fast_start] + fast + s[fast_end:]
+# Collect dispatcher timings only for offline work. Keep tick accounting
+# independent of timing and preserve native callback order.
+replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nlet peReplayProfile = null;")
+replace("function peRunClock(periods, quiet = false, linear = false){\n    peReplayQuiet = quiet;\n    try { execGameLoops(periods, linear); }\n    finally { peReplayQuiet = false; }\n}", "function peRunClock(periods, quiet = false, linear = false, offline = false){\n    peReplayQuiet = quiet;\n    peReplayProfile = offline ? {fastMs:0,midMs:0,longMs:0,callbackMs:0,fastCalls:0,midCalls:0,longCalls:0} : null;\n    try { execGameLoops(periods, linear); return peReplayProfile; }\n    finally { peReplayQuiet = false; peReplayProfile = null; }\n}\nfunction peProfileCall(kind, fn){\n    if (!peReplayProfile) return fn();\n    const started = performance.now();\n    try { return fn(); }\n    finally { peReplayProfile[kind+'Ms'] += performance.now()-started; if (kind !== 'callback') peReplayProfile[kind+'Calls']++; }\n}")
+replace("fastLoop(step);", "peProfileCall('fast', () => fastLoop(step));")
+replace("            try { fastLoop(); }", "            try { peProfileCall('fast', fastLoop); }")
+replace("        if (doMid){ midLoop(); }", "        if (doMid){ peProfileCall('mid', midLoop); }")
+replace("        doCallbacks();\n        if (doLong){ longLoop(); }", "        peProfileCall('callback', doCallbacks);\n        if (doLong){ peProfileCall('long', longLoop); }")
 path.write_text(s)
 path = Path(sys.argv[1]) / 'src/index.js'
 s = path.read_text()
