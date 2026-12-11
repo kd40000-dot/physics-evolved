@@ -635,7 +635,7 @@ replace("    var time_multiplier = 0.25;", "    var time_multiplier = 0.25 * per
 # The existing guarded RNA-only batch now uses the independent solver
 # for its final amount. Keep modRes's native delta/buffer bookkeeping,
 # diffCalc, and all periodic dispatchers intact. No civilization skips.
-s = "import { createOfflineProgression, predictOfflineRna } from './pe-offline.js';\nimport { createCivilizationAdapter } from './pe-civilization.js';\n" + s
+s = "import { createOfflineProgression, predictOfflineRna } from './pe-offline.js';\nimport { createCivilizationAdapter, recordOfflineFoundry, recordOfflineFuel } from './pe-civilization.js';\n" + s
 replace("            modRes('RNA',global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier);", "            const peRnaDelta = global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier;\n            const peRnaPrediction = periods > 1 ? predictOfflineRna(global.resource.RNA, peRnaDelta / periods, periods) : null;\n            modRes('RNA', peRnaDelta);\n            if (peRnaPrediction !== null) global.resource.RNA.amount = peRnaPrediction;")
 
 replace("    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){", "    if (peReplayQuiet) return; // Numeric rates above remain authoritative.\n    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){")
@@ -657,7 +657,7 @@ replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(g
 
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
-s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, offline: createOfflineProgression({ run: peRunClock, advanceCivilization: createCivilizationAdapter({ getGlobal: () => global, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, getRatios: () => ({mid:webWorker.midRatio,long:webWorker.longRatio}), run: peRunClock, hasCallbacks: peHasCallbacks, ready: () => !firstRun && webWorker.s, diagnosticsActive: () => peResourceTrace.isSampling() }), planEvolution: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()) }), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
+s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, offline: createOfflineProgression({ run: peRunClock, advanceCivilization: createCivilizationAdapter({ getGlobal: () => global, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, getRatios: () => ({mid:webWorker.midRatio,long:webWorker.longRatio}), run: peRunClock, hasCallbacks: peHasCallbacks, ready: () => !firstRun && webWorker.s, diagnosticsActive: () => peResourceTrace.isSampling(), getIndustrialState: () => ({p_on,support_on,int_on,gal_on,spire_on,power_generated}) }), planEvolution: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()) }), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
 start = s.index('    const currentTimestamp = date.valueOf();')
 end = s.index("    if (global.race.species !== 'protoplasm' && (global.stats.days + global.stats.tdays)", start)
 s = s[:start] + "    // The reserve clock checkpoints complete ticks at real-time intervals.\n" + s[end:]
@@ -729,9 +729,14 @@ craft_start = s.index('                let volume = Math.floor(global.resource[c
 craft_end = s.index('                for (let i=0; i<crafting_costs[craft].length; i++){', craft_start)
 craft_block = s[craft_start:craft_end]
 assert craft_block.count('Math.floor(') == 2 and 'volume = num;' in craft_block
-s = s[:craft_start] + '                let volume = foundryVolume(global.resource,crafting_costs[craft],speed,craft_costs,num);\n\n' + s[craft_end:]
+s = s[:craft_start] + '                let volume = foundryVolume(global.resource,crafting_costs[craft],speed,craft_costs,num);\n                recordOfflineFoundry(crafting_costs[craft],speed,craft_costs,num,volume);\n\n' + s[craft_end:]
 for fuel_res, cost in [('[fuel_config.l_type]', 'l_cost'), ('.Coal', 'c_cost'), ('.Oil', 'o_cost')]:
     replace('Math.max(0, Math.floor(global.resource' + fuel_res + '.amount / (fuel_config.' + cost + ' * time_multiplier)))', 'fuelOperable(global.resource' + fuel_res + '.amount,fuel_config.' + cost + ',time_multiplier)')
+# Record actual native fuel requirements, including full smelter allocation.
+for fuel_res, cost, requested in [('fuel_config.l_type', 'l_cost', 'global.city.smelter.Wood'), ("'Coal'", 'c_cost', 'global.city.smelter.Coal'), ("'Oil'", 'o_cost', 'oil_bonus')]:
+    accessor = 'global.resource[' + fuel_res + '].amount' if fuel_res == 'fuel_config.l_type' else 'global.resource.' + fuel_res.strip("'") + '.amount'
+    fuel_anchor = '                let max_operable = fuelOperable(' + accessor + ',fuel_config.' + cost + ',time_multiplier);'
+    replace(fuel_anchor, '                recordOfflineFuel(' + fuel_res + ',' + accessor + ',fuel_config.' + cost + ',time_multiplier,' + requested + ');\n' + fuel_anchor)
 s = "import { foundryVolume, fuelOperable } from './pe-industry.js';\n" + s
 # Reuse the exact ordinary resource affordability predicate in native actions.
 # All special costs, cap checks, and execution remain native.

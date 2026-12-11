@@ -5,7 +5,7 @@
 import { compileIndependentResourceStep } from './pe-resource-solver.js';
 
 export const OFFLINE_POLICY = Object.freeze({
-    version: 6,
+    version: 7,
     resourceModel: 'fixed-ordered-operations',
     storage: 'native-per-tick',
     depletion: 'stop-before-failed-consumption',
@@ -48,13 +48,13 @@ export function createOfflineProgression({run,planEvolution=()=>1,advanceCiviliz
         advance(available){
             if(!Number.isSafeInteger(available)||available<1)throw new RangeError('Invalid offline budget');
             const civilization=advanceCivilization(available);
-            if(civilization)return civilization;
+            if(civilization?.ticks)return civilization;
             const proposed=planEvolution(available);
             const ticks=Number.isSafeInteger(proposed)&&proposed>1&&proposed<=available?proposed:1;
             const mode=ticks>1?'evolution':'native';
             const quiet=ticks<available;
             const profile=run(ticks,quiet,ticks>1,true);
-            return {ticks,mode,quiet,nativeCalls:1,analyticalTicks:ticks-1,profile};
+            return {ticks,mode,quiet,nativeCalls:1,analyticalTicks:ticks-1,profile,...(mode==='native'&&civilization?.reason?{reason:civilization.reason}:{})};
         }
     };
 }

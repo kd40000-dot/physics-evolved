@@ -37,3 +37,6 @@ let attempted=0;
 const broken=createOfflineProgression({run:()=>{attempted++;throw Error('partial mutation');}});
 assert.throws(()=>broken.advance(5),/partial mutation/);assert.equal(attempted,1);
 console.log('Dedicated offline resource interval, event/depletion bounds, RNA adapter, native fallback and execution accounting passed');
+
+const declined=createOfflineProgression({run,advanceCivilization:()=>({reason:'food-depleted'})});
+const rejection=declined.advance(10);assert.equal(rejection.ticks,1);assert.equal(rejection.reason,'food-depleted');assert.deepEqual(calls.pop(),[1,true,false,true]);
