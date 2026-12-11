@@ -16,6 +16,13 @@ export const SPORGAR_UNMODELED=Object.freeze([
     'complete-native-bookkeeping-and-external-state'
 ]);
 
+export const SPORGAR_REGIME_UNMODELED=Object.freeze([
+    'mid-loop-affordability-presentation-and-remaining-side-effects',
+    'native-event-completion-and-production-regime-transitions',
+    'native-unlock-and-queue-effects',
+    'complete-native-bookkeeping-and-external-state'
+]);
+
 export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,frozenExternal=false,mid=4,long=20,midStateCertificate=null,detachedRegime=null}={}){
     const fail=(reason,extra={})=>({ok:false,processed:0,reason,completeState:false,liveEligible:false,...extra});
     if(!Number.isSafeInteger(ticks)||ticks<1||!Number.isSafeInteger(phase)||phase<0||
@@ -115,5 +122,5 @@ export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,froz
     return {ok:true,processed:limit,phase:(phase+limit)%long,projectedState:state,
         boundaries:horizons.filter(h=>h.safeTicks===limit),resourceWork:{probes:resources.projectionProbes,guardChecks:resources.guardChecks},
         ...(longPlan?{schedules:longPlan.schedules,projectedDays:longPlan.days,approximateRandom:true}:{}),
-        completeState:false,liveEligible:false,missingCoverage:[...SPORGAR_UNMODELED]};
+        completeState:false,liveEligible:false,missingCoverage:[...(longPlan?SPORGAR_REGIME_UNMODELED:SPORGAR_UNMODELED)]};
 }
