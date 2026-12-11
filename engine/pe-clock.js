@@ -31,7 +31,7 @@ export function finishReport(s,after,now){
         if(Number.isFinite(delta)&&Math.abs(delta)>1e-8&&(v.display||before?.display))changes.push({id,name:v.name,delta});
     }
     s.report={away:session.away,credited:session.credited,processed:session.processed,endedAt:now,changes,
-        processingMs:finite(session.processingMs),nativeCalls:finite(session.nativeCalls),analyticalTicks:finite(session.analyticalTicks),profile:session.profile||null,quietCalls:finite(session.quietCalls)};
+        processingMs:finite(session.processingMs),nativeCalls:finite(session.nativeCalls),analyticalTicks:finite(session.analyticalTicks),profile:session.profile||null,quietCalls:finite(session.quietCalls),offlineModes:session.offlineModes||null};
     s.session=null;return s.report;
 }
 // The only analytical path currently supported is the initial RNA-only
@@ -59,8 +59,9 @@ export function planLinearEvolutionBatch(g,phase,midRatio,longRatio,limit,hasCal
     const toMid=midRatio-phase%midRatio,toLong=longRatio-phase%longRatio;
     return Math.max(1,Math.min(Math.floor(limit),toMid,toLong));
 }
-export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers,getPhase=()=>0,setPhase=()=>{},onComplete=()=>{},planBatch=()=>1}){
+export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers,getPhase=()=>0,setPhase=()=>{},onComplete=()=>{},offline}){
     const global=getGlobal();
+    if(!offline||typeof offline.advance!=='function')throw new TypeError('Offline progression engine required');
     let timer=null,lastMono=performance.now(),budget=0,lastSave=0,lastNotify=0,replayMono=null,developerSpeed=1;
     function speed(){if(!global.settings.expose && developerSpeed!==1){developerSpeed=1;budget=0;lastMono=performance.now();}return developerSpeed;}
     let awaySince=null,awayEligible=false,nativeForeground=true,wanted=true,installed=true,catchingUp=false,failed=false;
@@ -69,7 +70,7 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
     setPhase(state.phase % Math.max(1,webWorker.longRatio||20));
     const base=()=>Math.max(1,loopTimers().webWorkerMainTimer);
     function beginSession(){
-        if(!state.session)state.session={before:snapshotResources(global),processed:0,away:0,credited:state.bank,processingMs:0,nativeCalls:0,analyticalTicks:0,quietCalls:0,profile:{fastMs:0,midMs:0,longMs:0,callbackMs:0,fastCalls:0,midCalls:0,longCalls:0,dispatchMs:0}};
+        if(!state.session)state.session={before:snapshotResources(global),processed:0,away:0,credited:state.bank,processingMs:0,nativeCalls:0,analyticalTicks:0,quietCalls:0,offlineModes:{native:0,evolution:0},profile:{fastMs:0,midMs:0,longMs:0,callbackMs:0,fastCalls:0,midCalls:0,longCalls:0,dispatchMs:0}};
         return state.session;
     }
     function addAway(elapsed){
@@ -134,16 +135,18 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
                 for(let i=0;i<512&&eligible()&&webWorker.s;i++){
                     const duration=base();if(state.bank<duration)break;
                     const available=Math.floor(state.bank/duration);
-                    const proposed=planBatch(available);
-                    const ticks=Number.isInteger(proposed)?Math.max(1,Math.min(available,proposed)):1;
-                    // Present the last tick normally; the rest need no layout.
-                    const quiet=state.bank-ticks*duration>=duration;
-                    webWorker.mt=duration;const dispatchStart=performance.now();const profile=run(ticks,quiet,ticks>1,true);const dispatchMs=performance.now()-dispatchStart;
+                    webWorker.mt=duration;
+                    const dispatchStart=performance.now();
+                    const result=offline.advance(available);
+                    const dispatchMs=performance.now()-dispatchStart;
+                    const {ticks,quiet,profile}=result;
+                    if(!Number.isSafeInteger(ticks)||ticks<1||ticks>available||!Number.isSafeInteger(result.nativeCalls)||result.nativeCalls<0||!Number.isSafeInteger(result.analyticalTicks)||result.analyticalTicks<0||result.nativeCalls+result.analyticalTicks!==ticks)throw Error('Invalid offline interval accounting');
                     if(!installed||getGlobal()!==global)return;
                     consume(state,ticks*duration);
                     if(state.session){
-                        state.session.nativeCalls=finite(state.session.nativeCalls)+1;
-                        state.session.analyticalTicks=finite(state.session.analyticalTicks)+ticks-1;
+                        state.session.nativeCalls=finite(state.session.nativeCalls)+result.nativeCalls;
+                        state.session.analyticalTicks=finite(state.session.analyticalTicks)+result.analyticalTicks;
+                        const modes=state.session.offlineModes??={};modes[result.mode]=finite(modes[result.mode])+ticks;
                         state.session.quietCalls=finite(state.session.quietCalls)+(quiet?1:0);
                         if(profile){const aggregate=state.session.profile??={};for(const key of ['fastMs','midMs','longMs','callbackMs','fastCalls','midCalls','longCalls'])aggregate[key]=finite(aggregate[key])+finite(profile[key]);aggregate.dispatchMs=finite(aggregate.dispatchMs)+dispatchMs;}
                     }

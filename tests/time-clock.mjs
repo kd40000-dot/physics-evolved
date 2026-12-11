@@ -51,7 +51,7 @@ globalThis.LZString={compressToUTF16:s=>s};
 const g={settings:{pause:false,at:0,peTime:{version:1,bank:750,suspended:true}},stats:{current:now-1250},race:{},resource:{Food:{name:'Food',amount:0,display:true}}};
 const worker={s:false,longRatio:20};let runCalls=0,quietCalls=0;
 const run=(ticks,quiet,linear,offline=false)=>{runCalls++;if(quiet)quietCalls++;assert.equal(linear,ticks>1);count+=ticks;phase=(phase+ticks)%20;g.resource.Food.amount+=ticks;return offline?{fastCalls:1,midCalls:1,longCalls:0,fastMs:2,midMs:1,longMs:0,callbackMs:0.5}:null;};
-const clock=installTimeClock(run,{getGlobal:()=>g,save:{setItem:(k,v)=>{saved=JSON.parse(v);}},webWorker:worker,atrack:{t:0},loopTimers:()=>({baseLongTimer:5000,webWorkerMainTimer:250}),getPhase:()=>phase,setPhase:p=>{phase=p;},planBatch:limit=>Math.min(limit,4-phase%4)});
+const clock=installTimeClock(run,{getGlobal:()=>g,save:{setItem:(k,v)=>{saved=JSON.parse(v);}},webWorker:worker,atrack:{t:0},loopTimers:()=>({baseLongTimer:5000,webWorkerMainTimer:250}),getPhase:()=>phase,setPhase:p=>{phase=p;},offline:{advance(available){const ticks=Math.min(available,4-phase%4),quiet=ticks<available;return {ticks,quiet,mode:ticks>1?'evolution':'native',nativeCalls:1,analyticalTicks:ticks-1,profile:run(ticks,quiet,ticks>1,true)};}}});
 const step=()=>{const [id,fn]=callbacks.entries().next().value;callbacks.delete(id);fn();};
 assert.equal(clock.snapshot().bank,2000);assert.equal(clock.snapshot().catchingUp,true);
 while(clock.snapshot().catchingUp)step();
@@ -59,6 +59,7 @@ assert.equal(count,8);assert.equal(clock.snapshot().speed,1);assert.equal(clock.
 assert.equal(saved.settings.peTime.phase,8);
 assert.equal(runCalls,2);assert.equal(quietCalls,1);
 assert.equal(clock.snapshot().report.nativeCalls,2);assert.equal(clock.snapshot().report.analyticalTicks,6);
+assert.deepEqual(clock.snapshot().report.offlineModes,{native:0,evolution:8});
 assert.equal(clock.snapshot().report.quietCalls,1);
 assert.equal(clock.snapshot().report.profile.fastCalls,2);
 assert.equal(clock.snapshot().report.profile.fastMs,4);

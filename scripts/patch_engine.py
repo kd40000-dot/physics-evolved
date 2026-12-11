@@ -593,6 +593,7 @@ path.write_text(s)
 # replace only scheduling, legacy accelerated-time accounting and lifecycle saves.
 import shutil
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-clock.js', Path(sys.argv[1]) / 'src/pe-clock.js')
+shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-offline.js', Path(sys.argv[1]) / 'src/pe-offline.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-solver.js', Path(sys.argv[1]) / 'src/pe-resource-solver.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-trace.js', Path(sys.argv[1]) / 'src/pe-resource-trace.js')
 path = Path(sys.argv[1]) / 'src/functions.js'
@@ -629,8 +630,8 @@ replace("    var time_multiplier = 0.25;", "    var time_multiplier = 0.25 * per
 # The existing guarded RNA-only batch now uses the independent solver
 # for its final amount. Keep modRes's native delta/buffer bookkeeping,
 # diffCalc, and all periodic dispatchers intact. No civilization skips.
-s = "import { predictLinearRna } from './pe-resource-solver.js';\n" + s
-replace("            modRes('RNA',global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier);", "            const peRnaDelta = global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier;\n            const peRnaPrediction = periods > 1 ? predictLinearRna(global.resource.RNA, peRnaDelta / periods, periods) : null;\n            modRes('RNA', peRnaDelta);\n            if (peRnaPrediction !== null) global.resource.RNA.amount = peRnaPrediction;")
+s = "import { createOfflineProgression, predictOfflineRna } from './pe-offline.js';\n" + s
+replace("            modRes('RNA',global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier);", "            const peRnaDelta = global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier;\n            const peRnaPrediction = periods > 1 ? predictOfflineRna(global.resource.RNA, peRnaDelta / periods, periods) : null;\n            modRes('RNA', peRnaDelta);\n            if (peRnaPrediction !== null) global.resource.RNA.amount = peRnaPrediction;")
 
 replace("    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){", "    if (peReplayQuiet) return; // Numeric rates above remain authoritative.\n    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){")
 # These scans only update button affordability classes and displayed ETAs.
@@ -651,7 +652,7 @@ replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(g
 
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
-s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, planBatch: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
+s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, offline: createOfflineProgression({ run: peRunClock, planEvolution: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()) }), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
 start = s.index('    const currentTimestamp = date.valueOf();')
 end = s.index("    if (global.race.species !== 'protoplasm' && (global.stats.days + global.stats.tdays)", start)
 s = s[:start] + "    // The reserve clock checkpoints complete ticks at real-time intervals.\n" + s[end:]
