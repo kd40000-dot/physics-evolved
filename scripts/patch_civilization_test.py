@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# CI-only browser fixture. Never called by the Android build workflow.
+from pathlib import Path
+import shutil
+import sys
+
+upstream = Path(sys.argv[1]) / 'src'
+engine = Path(__file__).resolve().parents[1] / 'engine'
+for source in engine.glob('pe-terrestrial*.js'):
+    shutil.copyfile(source, upstream / source.name)
+
+actions = upstream / 'actions.js'
+s = actions.read_text()
+assert s.count('function sentience(){') == 1
+actions.write_text(s + '''
+// Synthetic CI initialization, never present in signed application bundles.
+export function peTestSentience(){
+    if(global.race.species !== 'protoplasm') throw Error('fresh game required');
+    global.race.species='sporgar';
+    global.race.universe='standard';
+    global.tech.evo_fungi=2;
+    sentience();
+}
+''')
+
+main = upstream / 'main.js'
+s = main.read_text()
+s = """import { peTestSentience } from './actions.js';
+import { projectOrdinarySporgar } from './pe-terrestrial-projection.js';
+""" + s
+s += '''
+// The fixture is derived from a fresh native game, not any user's save.
+window.peCivilizationTest = {
+    initialize(){
+        window.peTimeClock.setRunning(false);
+        peTestSentience();
+        global.tech={primitive:3,compost:4,housing:3,currency:2,storage:2,axe:4,banking:2,
+            mining:4,science:5,military:3,s_lodge:1,cement:3,hammer:3,armor:2,govern:1,foundry:5,
+            pickaxe:3,spy:1,theatre:3,container:2,saw:2,trade:1,smelting:2,mercs:1,explosives:2,
+            alumina:1,medic:1,high_tech:3,boot_camp:1,steel_container:1,oil:1};
+        Object.assign(global.city,{biome:'grassland',ptrait:[],geology:{},sun:0,hot:0,cold:0});
+        Object.assign(global.city.calendar,{year:2,day:31,season:1,weather:1,temp:1,wind:0,moon:0,orbit:120});
+        const structures={compost:{count:25,on:25},basic_housing:{count:65},shed:{count:50},
+            rock_quarry:{count:8},lumber_yard:{count:6},coal_power:{count:3,on:3},
+            wardenclyffe:{count:8,on:4},apartment:{count:2,on:2},garrison:{count:3,on:3},
+            cement_plant:{count:4},smelter:{count:4,cap:4,Wood:2,Coal:2,Iron:3,Steel:1},
+            sawmill:{count:8},metal_refinery:{count:3},mine:{count:8},coal_mine:{count:8},
+            oil_well:{count:10},library:{count:8},university:{count:10},bank:{count:4},
+            amphitheatre:{count:6},foundry:{count:4,crafting:4,Plywood:1,Brick:1,Wrought_Iron:1,Sheet_Metal:1},
+            storage_yard:{count:10},warehouse:{count:10}};
+        for(const [id,v] of Object.entries(structures)){
+            initStruct(actions.city[id]);Object.assign(global.city[id],v);
+        }
+        // 75 citizens, exactly filled housing; fixed full garrison.
+        const workers={unemployed:9,lumberjack:12,quarry_worker:10,miner:8,coal_miner:8,craftsman:4,
+            cement_worker:3,entertainer:6,professor:8,scientist:6,banker:1};
+        for(const id of Object.keys(job_desc)){
+            if(!global.civic[id])continue;
+            const n=workers[id]||0;
+            Object.assign(global.civic[id],{workers:n,assigned:n,display:id in workers});
+        }
+        Object.assign(global.civic,{d_job:'unemployed',homeless:0});
+        Object.assign(global.civic.govern,{type:'democracy',fr:0,rev:0});
+        Object.assign(global.civic.garrison,{workers:8,max:8,wounded:0,crew:0,protest:0,fatigue:0,m_use:0});
+        global.civic.taxes.tax_rate=20;
+        for(const f of Object.values(global.civic.foreign))Object.assign(f,{trn:0,sab:0});
+        global.race.pet={type:'dog',event:0,pet:0};
+        const visible=['Food','Lumber','Stone','Money','Knowledge','Furs','Copper','Iron','Aluminium',
+            'Cement','Coal','Oil','Steel','Plywood','Brick','Wrought_Iron','Sheet_Metal','sporgar'];
+        for(const [id,r] of Object.entries(global.resource)){
+            Object.assign(r,{amount:0,delta:0,diff:0,display:visible.includes(id)});
+        }
+        for(const id of visible)global.resource[id].amount=id==='sporgar'?75:id==='Steel'?40:500;
+        Object.assign(global.resource.sporgar,{max:75});
+        global.city.powered=true;
+        global.power=['city:wardenclyffe','city:apartment'];
+        global.stats.days=200;global.stats.tdays=0;global.stats.current=Date.now();
+        global.event={t:999,l:false};global.m_event={t:850,l:false};
+        Object.assign(global.settings,{showResearch:true,showCivic:true,showIndustry:true,showResources:true,
+            showMarket:true,showStorage:true,showPowerGrid:true,showMil:true,lowPowerBalance:false,
+            expose:false,pause:true,at:0,peExperimentalOffline:false,
+            peTime:{version:2,bank:0,phase:0,session:null,report:null}});
+        global.queue.queue=[];global.r_queue.queue=[];
+        window.peTimeClock.shutdown();
+        save.setItem('evolved',LZString.compressToUTF16(JSON.stringify(global)));
+    },
+    run(ticks){
+        // Synchronous native dispatch, no live reserve or real-time scheduling.
+        window.peTimeClock.shutdown();
+        webWorker.s=true;
+        try{
+            for(let i=0;i<ticks;i++)peRunClock(1,true,false,false);
+        }finally{webWorker.s=false;}
+        return {phase:loopTick,firstRun,callbacks:peHasCallbacks(),state:JSON.parse(JSON.stringify(global))};
+    },
+    project(ticks){
+        const p=projectOrdinarySporgar(JSON.parse(JSON.stringify(global)),{
+            ticks,phase:loopTick,astroSign:astrologySign(),summerEvent:Boolean(eventActive('summer')),
+            frozenExternal:true,detachedRegime:{calendarDay:advanceCalendarDay,randomAt:()=>.99}
+        });
+        return p;
+    }
+};
+'''
+main.write_text(s)
