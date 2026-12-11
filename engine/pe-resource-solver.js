@@ -141,3 +141,59 @@ export function planTrackedOperation(id,resource,buffer,delta){
     if(!Number.isFinite(amount)||!Number.isFinite(accounting)||!Number.isFinite(nextBuffer)||(mana&&!Number.isFinite(generation)))return null;
     return {amount,delta:accounting,buffer:nextBuffer,gen_d:generation,success,mana};
 }
+
+// Exact constant-delta binary64 recurrence; detached until wider multi-operation coverage is certified.
+export function advanceConstantFloat({amount,max,delta,ticks,maxProbes=4096}={}){
+    const fail=reason=>({ok:false,processed:0,reason});
+    if(![amount,max,delta].every(Number.isFinite)||amount<0||max>=0&&amount>max||
+        !Number.isSafeInteger(ticks)||ticks<0||!Number.isSafeInteger(maxProbes)||maxProbes<1)return fail('invalid-float-window');
+    // Within a binary64 exponent band, values lie on a uniform grid.
+    // Addition of a fixed binary64 delta has a constant integer-grid stride,
+    // except half-ulp ties: after one tie the mantissa is even. Two equal
+    // observed strides certify the same recurrence until the band edge.
+    const bits=new DataView(new ArrayBuffer(8));
+    function band(x){
+        bits.setFloat64(0,x);
+        const e=(bits.getUint32(0)>>>20)&2047;
+        if(e===0)return {e,ulp:Number.MIN_VALUE,lo:0,hi:2**52};
+        return {e,ulp:2**(e-1075),lo:2**52,hi:2**53};
+    }
+    function step(x){
+        const y=x+delta;
+        if(y<0)return {reason:'depletion'};
+        if(max>=0&&y>=max)return {value:max};
+        if(!Number.isFinite(y))return {reason:'overflow'};
+        return {value:y};
+    }
+    let x=amount,processed=0,probes=0,reason=null;
+    while(processed<ticks){
+        if(probes>=maxProbes){reason='probe-budget';break;}
+        const a=step(x);probes++;
+        if(a.reason){reason=a.reason;break;}
+        if(Object.is(a.value,x)){processed=ticks;break;}
+        const y=a.value;
+        if(processed+1===ticks||probes>=maxProbes){x=y;processed++;continue;}
+        const b=step(y);probes++;
+        const X=band(x),Y=band(y);
+        if(!b.reason&&X.e===Y.e&&band(b.value).e===X.e){
+            const i=x/X.ulp,j=y/X.ulp,k=b.value/X.ulp;
+            const stride=j-i;
+            if(Number.isSafeInteger(i)&&Number.isSafeInteger(j)&&Number.isSafeInteger(k)&&stride!==0&&k-j===stride){
+                // Avoid band edges where spacing changes, and storage clamp
+                // where the stride need no longer match rounded addition.
+                const upper=max>=0?Math.min(X.hi-1,Math.ceil(max/X.ulp)-1):X.hi-1;
+                const lower=X.lo+1;
+                const safe=stride>0?Math.floor((upper-i)/stride):Math.floor((i-lower)/-stride);
+                const n=Math.min(ticks-processed,safe);
+                if(n>1){
+                    const dest=i+n*stride;
+                    if(Number.isSafeInteger(dest)&&dest> X.lo&&dest<X.hi){
+                        x=dest*X.ulp;processed+=n;continue;
+                    }
+                }
+            }
+        }
+        x=y;processed++;
+    }
+    return {ok:true,processed,amount:x,reason,probes,skipped:Math.max(0,processed-probes)};
+}
