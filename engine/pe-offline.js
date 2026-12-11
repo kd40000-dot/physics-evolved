@@ -285,7 +285,7 @@ export function createAnalyticalEvolutionAdapter({getGlobal,getPhase,setPhase,ge
         const why=ordinaryEvolutionEligibility(g);
         if(why)return {reason:why};
         const phase=getPhase(),{mid,long}=getRatios();
-        if(mid!==4||long!==20||!Number.isSafeInteger(available)||available<2||
+        if(mid!==4||long!==20||!Number.isSafeInteger(available)||available<1||
             !Number.isSafeInteger(phase)||phase<0||phase>=long)return {reason:'evolution-cadence'};
         let allowLong=longSkipReady(g)===true;
         const eligibleEvent=!g.race.seeded||!!g.race.chose;
@@ -294,9 +294,10 @@ export function createAnalyticalEvolutionAdapter({getGlobal,getPhase,setPhase,ge
         // First project all possible production, reserving a native tick for
         // the actual boundary. Never skip a pending unlock.
         let prefix=(allowLong?available:Math.min(available,long-phase))-1;
-        if(prefix<1)return {reason:'evolution-periodic-boundary'};
-        let plan=projectEvolutionProduction(g,prefix,{multiplier:1,frozenInputs:true});
-        if(!plan.ok||plan.processed<1)return {reason:plan.reason||'evolution-projection'};
+        if(prefix<1&&!allowLong)return {reason:'evolution-periodic-boundary'};
+        const project=n=>n===0?{ok:true,processed:0,amounts:{RNA:g.resource.RNA.amount,DNA:g.resource.DNA.amount}}:projectEvolutionProduction(g,n,{multiplier:1,frozenInputs:true});
+        let plan=project(prefix);
+        if(!plan.ok)return {reason:plan.reason||'evolution-projection'};
         let ticks=plan.processed+1,scheduled=null;
         if(allowLong&&eligibleEvent){
             const old=g.settings[scheduleKey];
@@ -307,19 +308,18 @@ export function createAnalyticalEvolutionAdapter({getGlobal,getPhase,setPhase,ge
                 allowLong=false;
                 const bounded=Math.min(ticks,long-phase);
                 if(bounded<2)return {reason:'evolution-rng'};
-                if(bounded!==ticks){ticks=bounded;plan=projectEvolutionProduction(g,ticks-1,{multiplier:1,frozenInputs:true});}
+                if(bounded!==ticks){ticks=bounded;plan=project(ticks-1);}
             }else{
                 scheduled={countdown,eventCheck};
                 const event=planCountdownEvent({countdown,eventCheck,phase,ticks,long});
                 if(!event.ok)return {reason:event.reason};
                 if(event.eventTick!==null&&event.eventTick<ticks){
                     ticks=event.eventTick;
-                    if(ticks<2)return {reason:'evolution-event-boundary'};
-                    plan=projectEvolutionProduction(g,ticks-1,{multiplier:1,frozenInputs:true});
+                    plan=project(ticks-1);
                 }
             }
         }
-        if(!plan.ok||plan.processed!==ticks-1||ticks<2)return {reason:'evolution-prefix-disagreement'};
+        if(!plan.ok||plan.processed!==ticks-1||ticks<1)return {reason:'evolution-prefix-disagreement'};
         const cadence=projectLoopCadence(phase,ticks-1,mid,long);
         if(!cadence)return {reason:'evolution-phase-overflow'};
         if(!allowLong&&cadence.longCalls)return {reason:'evolution-uncertified-long-loop'};
@@ -343,6 +343,6 @@ export function createAnalyticalEvolutionAdapter({getGlobal,getPhase,setPhase,ge
                 g.settings[scheduleKey]={countdown:g.event.t,eventCheck:scheduled.eventCheck-checks};
             else delete g.settings[scheduleKey];
         }
-        return {ticks,mode:'evolution',quiet,nativeCalls:1,analyticalTicks:plan.processed,profile};
+        return {ticks,mode:ticks>1?'evolution':'native',quiet,nativeCalls:1,analyticalTicks:plan.processed,profile};
     };
 }
