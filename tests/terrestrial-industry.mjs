@@ -59,7 +59,7 @@ for(let i=0;i<2000;i++){
         resource:{Lumber:{amount:s.wood},Coal:{amount:s.coal},Iron:{amount:s.ironStock},Oil:{amount:0},Steel:{display:true}},
         stats:{achieve:{steelen:{l:s.steelenLevel},...(s.lamentis?{lamentis:{l:2}}:{})}}};
     const smOps=[];
-    const nativeSm=run("let iron_smelter=0,steel_smelter=0,iridium_smelter=0;let i;\n"+fuelSource+"\n}\nreturn {ironMultiplier:iron_smelter,activeSteel:steel_smelter};",{
+    const nativeSm=run("let iron_smelter=0,iridium_smelter=0;let i;\n"+fuelSource+"\n}\nreturn {ironMultiplier:iron_smelter,activeSteel:steel_smelter};",{
         global:sg,fuel_config:{l_type:'Lumber',l_cost:s.woodCost,c_cost:s.coalCost,o_cost:1},total_fuel:total,star_forge:0,
         govActive:()=>0,fathomCheck:()=>0,production:()=>s.psychicSteel,hunger:s.hunger,global_multiplier:s.globalMultiplier,
         shrineMetal:{mult:s.shrineMultiplier},time_multiplier:.25,breakdown:{p:{Steel:{},consume:{Lumber:{},Coal:{},Oil:{},Iron:{}}}},loc:x=>x,
