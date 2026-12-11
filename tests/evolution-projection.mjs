@@ -85,3 +85,75 @@ assert.equal(projectEvolutionProduction(g,10,{multiplier:1.123456789,frozenInput
 g.resource.RNA.max++;
 assert.equal(projectEvolutionProduction(g,10,{multiplier:1,frozenInputs:true}).reason,'capacity-refresh-required');
 console.log('Pinned native evolution block and modRes reference: 6000 random cases, 8h projection, unlock and fallback fixtures passed; 8h regimes:',full.regimes);
+
+const {createAnalyticalEvolutionAdapter,ordinaryEvolutionEligibility}=await import(asModule(source));
+function liveFixture(){
+    const g=state(complete,5,{RNA:10,DNA:0});
+    Object.assign(g,{settings:{expose:true,peExperimentalOffline:true},genes:{},prestige:{Plasmid:{count:0},AntiPlasmid:{count:0},Supercoiled:{count:0}},
+        city:{ptrait:[]},civic:{govern:{type:'anarchy'},foreign:{gov0:{},gov1:{},gov2:{}}},event:{t:999}});
+    g.resource.protoplasm={amount:0,max:0,delta:0,rate:0};
+    g.resource.RNA.rate=g.resource.DNA.rate=1;
+    return g;
+}
+function harness(g,initialPhase,u,longSkip=true){
+    let phase=initialPhase,draws=0,nativeCalls=0,skippedLongs=0,triggered=0;
+    const nativeBoundary=(decision,quiet)=>{
+        nativeCalls++;
+        const tmp={resource:{RNA:{},DNA:{}}},h=helpers(g,tmp);
+        h.resetResBuffer();
+        step(g,1,h.modRes,()=>{});
+        for(const v of Object.values(g.resource)){v.amount=Math.min(v.amount,v.max);v.delta=0;}
+        phase=(phase+1)%20;
+        if(phase===0){
+            if(decision===true){triggered++;g.event.t=999;}
+            else if(decision===false)g.event.t--;
+            else throw Error('Unscheduled native event in certified harness');
+        }
+        return {fastCalls:1};
+    };
+    const advance=createAnalyticalEvolutionAdapter({getGlobal:()=>g,getPhase:()=>phase,setPhase:p=>{phase=p;},getRatios:()=>({mid:4,long:20}),run:()=>{throw Error('Use boundary');},
+        longSkipReady:()=>longSkip,skipLongBookkeeping:n=>{skippedLongs+=n;},random:()=>{draws++;return u;},runBoundary:nativeBoundary});
+    return {advance,read:()=>({phase,draws,nativeCalls,skippedLongs,triggered})};
+}
+// A schedule ending on the immediately following native tick must not
+// fall back and reroll (even with exactly one tick of available credit).
+{
+    const g=liveFixture();g.event.t=1;
+    const h=harness(g,19,0.5);
+    const result=h.advance(1);
+    assert.equal(result.ticks,1);assert.equal(result.mode,'native');assert.equal(h.read().triggered,1);
+    assert.equal(g.event.t,999);assert.equal(g.settings.peEvolutionMajor,undefined);
+}
+// An interrupted analytical interval persists its sampled event. Exact
+// countdown values and dispatcher phase match after a second leap.
+{
+    const g=liveFixture();g.event.t=10;
+    const h=harness(g,0,0.75); // event 8, tick 160
+    const a=h.advance(61);
+    assert.equal(a.ticks,61);assert.equal(a.analyticalTicks,60);
+    assert.deepEqual(g.settings.peEvolutionMajor,{countdown:7,eventCheck:5});
+    assert.equal(h.read().draws,1);
+    const b=h.advance(200);
+    assert.equal(b.ticks,99);assert.equal(h.read().triggered,1);
+    assert.equal(h.read().draws,1);assert.equal(h.read().phase,0);
+    assert.equal(h.read().skippedLongs,7);
+    const expected=reference(liveFixture(),160,1);
+    assert.deepEqual({RNA:g.resource.RNA.amount,DNA:g.resource.DNA.amount},expected.amounts);
+}
+// The real eight-hour bank can be handled without a per-day dispatcher.
+{
+    const g=liveFixture();const h=harness(g,0,0.99);
+    assert.equal(ordinaryEvolutionEligibility(g),null);
+    let remaining=115200,calls=0;
+    while(remaining){const p=h.advance(remaining);assert.ok(p.ticks>0);remaining-=p.ticks;calls++;}
+    assert.ok(calls<20);assert.equal(h.read().phase,0);
+    assert.deepEqual({RNA:g.resource.RNA.amount,DNA:g.resource.DNA.amount},reference(liveFixture(),115200,1).amounts);
+    console.log('Eight-hour live adapter mock boundary calls:',calls,'skipped long checks:',h.read().skippedLongs);
+}
+// Reject before mutation if ordinary multiplier cannot be proven.
+{
+    const g=liveFixture();g.prestige.Plasmid.count=1;
+    const h=harness(g,0,0.5);const snapshot=JSON.stringify(g);
+    assert.equal(h.advance(1000).reason,'prestige-multiplier');assert.equal(JSON.stringify(g),snapshot);assert.equal(h.read().nativeCalls,0);
+}
+console.log('Analytical evolution adapter: persisted schedule, forced event, phase, exact elapsed debit and fail-closed eligibility passed');
