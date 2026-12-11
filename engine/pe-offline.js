@@ -58,3 +58,54 @@ export function createOfflineProgression({run,planEvolution=()=>1,advanceCiviliz
         }
     };
 }
+
+// Alpha 16.2: detached analytical window coordinator. A certificate describes
+// a prefix that can be advanced without an unmodelled transition. Each
+// provider owns the correctness of its source-derived rates/event horizon.
+// Missing coverage is never interpreted as an inactive subsystem.
+export const ANALYTICAL_DOMAINS=Object.freeze([
+    'population','calendar','industry','queues','military','randomEvents',
+    'otherMechanics','bookkeeping'
+]);
+
+// This is a planning-only API, not a live adapter. All inputs/providers must
+// be detached and side-effect-free (including RNG); retain any sampled event
+// in the caller's local model, never resample it when shortening a window.
+// Returns resource amounts at ONE common certified prefix. Other state
+// projections and event execution must be implemented before live commits.
+export function planAnalyticalWindow({available,resources,operations,certificates}={}){
+    const fail=(reason,details={})=>({ok:false,processed:0,reason,...details});
+    if(!Number.isSafeInteger(available)||available<1)return fail('invalid-interval');
+    if(!resources||!Array.isArray(operations))return fail('missing-resource-model');
+    for(const domain of ANALYTICAL_DOMAINS)
+        if(!certificates||!Object.hasOwn(certificates,domain)||typeof certificates[domain]!=='function')
+            return fail('missing-coverage:'+domain);
+    let limit=available;
+    const horizons=[];
+    // Evaluate every certificate against the original horizon: no ordering
+    // dependence, no discarded random draws, and explicit simultaneous events.
+    for(const domain of ANALYTICAL_DOMAINS){
+        let result;
+        try{result=certificates[domain](available);}
+        catch(error){return fail('certificate-error:'+domain,{detail:String(error.message||error)});}
+        if(result?.ok!==true||!Number.isSafeInteger(result.safeTicks)||
+            result.safeTicks<0||result.safeTicks>available||
+            (result.safeTicks<available&&(typeof result.reason!=='string'||!result.reason)))
+            return fail('uncertified:'+domain,{detail:result?.reason||null});
+        horizons.push({domain,safeTicks:result.safeTicks,reason:result.reason||null});
+        limit=Math.min(limit,result.safeTicks);
+    }
+    const boundaries=()=>horizons.filter(h=>h.safeTicks===limit&&h.reason);
+    if(limit===0)return fail('native-boundary',{boundaries:boundaries()});
+    // The native resource primitive is a discrete map, not an ODE. Preserve
+    // operation order, clipping and depletion; no extrapolated UI rates.
+    const plan=planResourceInterval(resources,operations,limit);
+    if(!plan.ok)return fail('resource-boundary',{detail:plan.reason||null});
+    if(plan.processed<limit){
+        limit=plan.processed;
+        horizons.push({domain:'resources',safeTicks:limit,reason:plan.reason||'resource-boundary'});
+    }
+    return {ok:true,processed:limit,amounts:plan.amounts,boundaries:boundaries(),
+        resourceWork:{analyticalResourceTicks:plan.analyticalResourceTicks,
+            iterativeResourceSteps:plan.attemptedIterativeResourceSteps}};
+}
