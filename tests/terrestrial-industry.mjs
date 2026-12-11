@@ -34,7 +34,7 @@ for(let i=0;i<2000;i++){
     const v={workers:rnd(60),stone:rnd(400)/8,cementTech:rnd(10),impact:frac(),trait:frac(),psychic:frac(),poweredCount:rnd(15),
         hunger:frac(),quarantine:frac(),globalMultiplier:frac(),lamentis:!!rnd(2)};
     const h={race:{},tech:{cement:v.cementTech},city:{biome:'grassland',powered:true,cement_plant:{}},civic:{cement_worker:{workers:v.workers,impact:v.impact},govern:{type:'democracy'}},
-        stats:{achieve:v.lamentis?{lamentis:{l:3}}:{}}};
+        stats:{achieve:v.lamentis?{lamentis:{l:3}}:{}},resource:{Stone:{amount:v.stone}}};
     const made=[];
     run(cementSource,{global:h,workerScale:x=>x,racialTrait:()=>v.trait,production:()=>v.psychic,govActive:()=>0,p_on:{cement_plant:v.poweredCount},
         hunger:v.hunger,q_multiplier:v.quarantine,global_multiplier:v.globalMultiplier,time_multiplier:.25,
