@@ -43,7 +43,7 @@ function fixture(){
     city.garrison.on=rnd(city.garrison.count+1);city.market={mtrade:0};city.ptrait=[];
     const tech={storage:1+rnd(2),container:1+rnd(2),steel_container:1,science:1+rnd(5),banking:1+rnd(4),military:3,trade:1};
     civic.scientist.workers=rnd(city.wardenclyffe.count+1);civic.garrison.workers=rnd(city.garrison.on*2+3);
-    resource.sporgar.amount=rnd(150);resource.Authority.display=false;
+    resource.sporgar.amount=rnd(city.basic_housing.count+1);resource.Authority.display=false;
     const c={ordinaryFungalMechanics:true,powerAllocationCertified:true,frozenInputs:true,powered:{apartment:rnd(city.apartment.count+1),wardenclyffe:rnd(city.wardenclyffe.count+1)}};
     const g={race:{species:'sporgar',parasite:1,universe:'standard'},city,civic,resource,tech,stats:{achieve:{}},space:{},interstellar:{},eden:{},portal:{},galaxy:{},tauceti:{}};
     resource.Stone.crates=rnd(10);resource.Copper.containers=rnd(10);
@@ -61,7 +61,7 @@ for(let i=0;i<2000;i++){
     for(const [id,max] of Object.entries(p.caps)){g.resource[id].max=max;g.resource[id].amount=Math.min(g.resource[id].amount,max);}
     for(const [id,max] of Object.entries(p.labor))g.civic[id].max=max;
     g.civic.professor.impact=p.professorImpact;g.city.market.mtrade=p.routes;
-    assert.equal(certifyCapacityFixedPoint(g,c).fixedPoint,true);
+    const fixed=certifyCapacityFixedPoint(g,c);assert.equal(fixed.fixedPoint,true,fixed.reason);
     g.resource.Lumber.max++;assert.equal(certifyCapacityFixedPoint(g,c).reason,'capacity-change:Lumber');
 }
 const {g,c}=fixture();g.resource.Stone.crates=100000;
