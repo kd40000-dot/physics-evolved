@@ -1,7 +1,7 @@
 name: Analytical offline validation
 on:
   push:
-    branches: [alpha-16.2-analytical-offline]
+    branches: [alpha-16.2-analytical-offline, alpha-16.2-terrestrial-model]
   pull_request:
     branches: [main]
     paths:
@@ -22,6 +22,7 @@ jobs:
           node-version: '22'
       - name: Validate pure offline models
         run: |
+          node --check mobile/mobile.js
           node tests/time-clock.mjs
           node tests/resource-solver.mjs
           node tests/resource-trace.mjs
