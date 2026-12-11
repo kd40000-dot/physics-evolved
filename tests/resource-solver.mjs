@@ -68,3 +68,32 @@ assert.equal(stopped.processed,2);assert.equal(stopped.amounts.Growing,2);
 assert.deepEqual(planTrackedOperation('Wood',{amount:5,delta:0},10,-7),{amount:0,delta:-7,buffer:3,gen_d:undefined,success:false,mana:false});
 assert.equal(planTrackedOperation('Mana',{amount:5,delta:1,gen_d:2},10,3).gen_d,5);
 assert.equal(planTrackedOperation('Wood',{amount:5,delta:0},undefined,1),null);
+
+const {advanceConstantFloat}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+let fseed=999;const frnd=()=>{fseed=(Math.imul(fseed,1664525)+1013904223)>>>0;return fseed/4294967296;};
+function exactFloat(input){
+    const p=advanceConstantFloat(input);
+    let x=input.amount,n=0;
+    for(;n<input.ticks;n++){
+        const y=x+input.delta;
+        if(y<0||!Number.isFinite(y)&&input.max<0)break;
+        x=input.max>=0?Math.min(y,input.max):y;
+    }
+    assert.equal(p.ok,true);assert.equal(p.processed,n);assert.equal(p.amount,x);
+    return p;
+}
+for(let i=0;i<30000;i++){
+    const scale=2**(Math.floor(frnd()*2050)-1050);
+    const amount=frnd()*scale,delta=(frnd()-.5)*scale*(frnd()<.5?1:1e-5),max=frnd()<.5?-1:amount+frnd()*scale;
+    const ticks=1+Math.floor(frnd()*500);
+    if([amount,delta,max].every(Number.isFinite))exactFloat({amount,delta,max,ticks});
+}
+for(const amount of [0,Number.MIN_VALUE,2**-1022,1,1+2**-52,2-2**-52,2,2**52,2**53,Number.MAX_VALUE]){
+    for(const delta of [0,Number.MIN_VALUE,-Number.MIN_VALUE,2**-53,-(2**-53),3*2**-53,-3*2**-53,0.1,-0.1,1,-1,Number.MAX_VALUE]){
+        exactFloat({amount,delta,max:-1,ticks:300});
+    }
+}
+const decimal=exactFloat({amount:1,max:-1,delta:0.1,ticks:115200});
+assert.ok(decimal.probes<100);assert.equal(decimal.amount,11521.000000024382);
+assert.equal(advanceConstantFloat({amount:0,max:10,delta:1,ticks:-1}).ok,false);
+console.log('Exact binary64 constant addition: 30000 randomized cases, exponent/tie/subnormal edges and 115200 decimal ticks passed; probes:',decimal.probes);
