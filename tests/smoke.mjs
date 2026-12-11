@@ -956,7 +956,14 @@ try {
         assert.equal(await page.locator('#pe-offline-catchup').count(),0);
         await page.locator('#topBar .pe-calendar-toggle').click();
         assert.match(await page.locator('.pe-offline-report').innerText(),/Time processed/);
-        assert.match(await page.locator('.pe-offline-report').innerText(),/Processing duration/);
+        assert.match(await page.locator('.pe-offline-report').innerText(),/Processing time/);
+        const modes=initial.report.offlineModes;
+        assert.ok(modes && Number.isSafeInteger(modes.native) && Number.isSafeInteger(modes.evolution));
+        assert.equal(modes.native+modes.evolution,initial.report.nativeCalls+initial.report.analyticalTicks);
+        const breakdown=page.locator('.pe-offline-report details').filter({has:page.locator('summary',{hasText:'Simulation breakdown'})});
+        await breakdown.locator('summary').click();
+        const reportText=await breakdown.innerText();
+        for(const label of ['Native calls','Skipped ticks','Total ticks','Native replay','Evolution batch'])assert.ok(reportText.includes(label),'Missing offline report label: '+label);
         assert.equal(await page.locator('.pe-time-speed,.pe-time-reserve').count(),0);
         await page.locator('#topBar .pe-calendar-toggle').click();
         await page.evaluate(()=>window.peResourceDiagnostics.start(3));
