@@ -52,7 +52,10 @@ export function civilizationEligibility(g){
     if(g.city?.banquet?.on||g.city?.captive_housing||g.arpa?.sequence?.on)return 'dynamic-building';
     // Terrestrial power is allowed only with an unchanged native allocation.
     // Advanced structures and dynamic load balancing remain unsupported.
-    if((g.power||[]).some(id=>typeof id!=='string'||!id.startsWith('city:'))||['space','interstellar','galaxy','portal','tauceti','eden'].some(k=>Object.values(g[k]||{}).some(v=>v&&typeof v==='object'&&(v.count>0||v.on>0))))return 'advanced-structures';
+    // Native power priority is a catalog of all possible structures, not
+    // an inventory. Absent entries have no on-count and no demand.
+    if(!Array.isArray(g.power)||g.power.some(id=>typeof id!=='string'||! /^(city|spc_[a-z0-9_]+|int_[a-z0-9_]+|gxy_[a-z0-9_]+|prtl_[a-z0-9_]+|tau_[a-z0-9_]+|eden_[a-z0-9_]+):[a-z0-9_]+$/.test(id)))return 'invalid-power-priority';
+    if(['space','interstellar','galaxy','portal','tauceti','eden'].some(k=>Object.values(g[k]||{}).some(v=>v&&typeof v==='object'&&(v.count>0||v.on>0))))return 'advanced-structures';
     if(g.power?.length&&g.settings.lowPowerBalance)return 'dynamic-power-balance';
     return null;
 }
