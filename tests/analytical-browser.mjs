@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import {writeFileSync} from 'node:fs';
 const url='http://127.0.0.1:8765/Evolve/';
 const browser=await chromium.launch({headless:true});
 try{
@@ -11,6 +12,20 @@ try{
         window.peTimeClock.setRunning(false);
         return JSON.parse(LZString.decompressFromBase64(window.exportGame()));
     });
+    // Export an explicitly synthetic standalone benchmark save, never a
+    // personal save. Predetermined distant major event isolates production.
+    const fixture=await origin.evaluate(base=>{
+        const g=base;
+        g.evolution={dna:1,membrane:{count:2},organelles:{count:5},nucleus:{count:4},eukaryotic_cell:{count:2},mitochondria:{count:1}};
+        g.tech.evo=5;g.settings.expose=true;g.settings.peExperimentalOffline=true;g.settings.pause=false;g.settings.at=0;
+        g.settings.peTime={version:2,bank:28800000,phase:0,session:null,report:null};
+        g.settings.peEvolutionMajor={countdown:999999,eventCheck:999999};
+        g.stats.current=Date.now();g.event={t:999999,l:false};g.seed=1234;
+        Object.assign(g.resource.RNA,{amount:10,max:120,delta:0,display:true,rate:1});
+        Object.assign(g.resource.DNA,{amount:0,max:140,delta:0,display:true,rate:1});
+        return LZString.compressToBase64(JSON.stringify(g));
+    },base);
+    writeFileSync('Physics-Evolved-alpha16.2-benchmark-save.txt',fixture+'\n');
     await origin.close();
     async function replay({experimental,bank,countdown,seed}){
         const page=await browser.newPage({viewport:{width:412,height:800},isMobile:true,hasTouch:true});
