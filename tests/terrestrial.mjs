@@ -184,7 +184,7 @@ const fullFungal=planFungalResourceWindow(fungalFixture(),115200);
 assert.equal(fullFungal.processed,115200);assert.deepEqual(fullFungal.amounts,{Food:1000,Lumber:100});assert.equal(fullFungal.completeState,false);
 for(let i=0;i<2000;i++){
     const g=fungalFixture();
-    g.compost.lumber=rnd(801)/8;g.compost.lumberIncome=rnd(80)/8;g.compost.operating=rnd(100);g.compost.compostTech=rnd(5);
+    g.compost.lumber=i%2?rnd(10001)/100:rnd(801)/8;g.compost.lumberIncome=i%2?rnd(10001)/997:rnd(80)/8;g.compost.operating=rnd(100);g.compost.compostTech=rnd(5);
     g.food=(rnd(8000)+1)/8;g.nutrition.population=rnd(100);g.nutrition.globalMultiplier=frac();g.nutrition.unemployed=0;
     g.eventLimit=1+rnd(400);
     const ticks=1+rnd(400),limit=Math.min(ticks,g.eventLimit),p=planFungalResourceWindow(g,ticks);
@@ -198,7 +198,8 @@ for(let i=0;i<2000;i++){
         const next=food+(foodBase*g.nutrition.globalMultiplier-consume)*0.25;
         if(next<=0)break;
         const cost=active*0.125;
-        wood=Math.min(g.compost.lumberMax,g.compost.lumberMax+wood-cost,wood-cost+g.compost.lumberIncome);
+        let temp=g.compost.lumberMax+wood;wood-=cost;temp=Math.max(0,temp-cost);
+        wood=Math.min(g.compost.lumberMax,temp,wood+g.compost.lumberIncome);
         food=Math.min(g.foodMax,next);
     }
     assert.equal(p.processed,n);assert.equal(p.ok,n>0);
@@ -206,3 +207,9 @@ for(let i=0;i<2000;i++){
 }
 assert.equal(planFungalResourceWindow({...fungalFixture(),populationStable:false},100).ok,false);
 console.log('Coupled fungal food and lumber common horizon: 2000 reference cases, non-dyadic food rates, external boundaries and eight-hour saturation passed');
+
+const decimalFungal=fungalFixture();
+decimalFungal.compost.lumber=63.21234567;decimalFungal.compost.lumberIncome=5.123456789;
+const decimalWindow=planFungalResourceWindow(decimalFungal,115200);
+assert.equal(decimalWindow.processed,115200);assert.deepEqual(decimalWindow.amounts,{Food:1000,Lumber:100});
+console.log('Coupled fungal window also accepts non-dyadic native lumber and food rates');
