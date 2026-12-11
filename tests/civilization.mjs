@@ -45,3 +45,9 @@ assert.equal(partial.processed,1);assert.equal(partial.amounts.Food,4);
 assert.equal(planSampledCivilization(before,after,[{id:'Food',delta:-1},{id:'Wood',delta:2}],2,'human',[{id:'Food',minimum:100}]).ok,false);
 g=fixture();phase=0;mode='throw';const oldRandom=Math.random;assert.throws(()=>advance(20),/native failed/);assert.equal(Math.random,oldRandom);
 console.log('Civilization: live adapter batch accounting, native boundary, state/operation/random fallback, eligibility and exception safety passed');
+
+g=fixture();phase=0;g.race.detritivore=1;g.race.parasite=1;g.race.spongy=1;
+assert.equal(civilizationEligibility(g),'special-race:detritivore');
+assert.equal(advance(20).reason,'special-race:detritivore');
+g.race.gnawer=1;assert.equal(civilizationEligibility(g),'special-race:detritivore,gnawer');
+console.log('Trait-specific fallback diagnostics retain existing safety guard');
