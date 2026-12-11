@@ -33,6 +33,8 @@ jobs:
           git -C upstream fetch --depth=1 origin "$(cat UPSTREAM.lock)"
           git -C upstream checkout --detach FETCH_HEAD
           test "$(git -C upstream rev-parse HEAD)" = "$(cat UPSTREAM.lock)"
+      - name: Compare analytical evolution with pinned native source
+        run: node tests/evolution-projection.mjs
       - name: Validate shared native rules and adapters
         run: |
           python3 scripts/patch_engine.py upstream
