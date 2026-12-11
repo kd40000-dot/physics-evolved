@@ -41,6 +41,7 @@ jobs:
           node tests/terrestrial.mjs
           node tests/terrestrial-timers.mjs
           node tests/terrestrial-industry.mjs
+          node tests/terrestrial-economy.mjs
       - name: Validate shared native rules and adapters
         run: |
           python3 scripts/patch_engine.py upstream
