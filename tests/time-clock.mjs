@@ -49,9 +49,9 @@ globalThis.document=Object.assign(new EventTarget(),{hidden:false,documentElemen
 globalThis.window=new EventTarget();
 globalThis.LZString={compressToUTF16:s=>s};
 const g={settings:{pause:false,at:0,peTime:{version:1,bank:750,suspended:true}},stats:{current:now-1250},race:{},resource:{Food:{name:'Food',amount:0,display:true}}};
-const worker={s:false,longRatio:20};let runCalls=0,quietCalls=0;
+const worker={s:false,longRatio:20};let runCalls=0,quietCalls=0,forceRejection=false;
 const run=(ticks,quiet,linear,offline=false)=>{runCalls++;if(quiet)quietCalls++;assert.equal(linear,ticks>1);count+=ticks;phase=(phase+ticks)%20;g.resource.Food.amount+=ticks;return offline?{fastCalls:1,midCalls:1,longCalls:0,fastMs:2,midMs:1,longMs:0,callbackMs:0.5}:null;};
-const clock=installTimeClock(run,{getGlobal:()=>g,save:{setItem:(k,v)=>{saved=JSON.parse(v);}},webWorker:worker,atrack:{t:0},loopTimers:()=>({baseLongTimer:5000,webWorkerMainTimer:250}),getPhase:()=>phase,setPhase:p=>{phase=p;},offline:{advance(available){const ticks=Math.min(available,4-phase%4),quiet=ticks<available;return {ticks,quiet,mode:ticks>1?'evolution':'native',nativeCalls:1,analyticalTicks:ticks-1,profile:run(ticks,quiet,ticks>1,true)};}}});
+const clock=installTimeClock(run,{getGlobal:()=>g,save:{setItem:(k,v)=>{saved=JSON.parse(v);}},webWorker:worker,atrack:{t:0},loopTimers:()=>({baseLongTimer:5000,webWorkerMainTimer:250}),getPhase:()=>phase,setPhase:p=>{phase=p;},offline:{advance(available){const ticks=forceRejection?1:Math.min(available,4-phase%4),quiet=ticks<available;return {ticks,quiet,mode:ticks>1?'evolution':'native',nativeCalls:1,analyticalTicks:ticks-1,profile:run(ticks,quiet,ticks>1,true),...(forceRejection?{reason:'food-depleted'}:{})};}}});
 const step=()=>{const [id,fn]=callbacks.entries().next().value;callbacks.delete(id);fn();};
 assert.equal(clock.snapshot().bank,2000);assert.equal(clock.snapshot().catchingUp,true);
 while(clock.snapshot().catchingUp)step();
@@ -81,5 +81,14 @@ clock.setDeveloperSpeed(100);const before=count;mono+=250;step();assert.equal(co
 clock.foreground(false);now+=1000;clock.foreground(true);assert.equal(clock.snapshot().bank,1000);
 const beforeOffline=count;while(clock.snapshot().catchingUp)step();assert.equal(count-beforeOffline,4);
 clock.setDeveloperSpeed(1);mono+=250;const beforeNormal=count;step();assert.equal(count-beforeNormal,1);
+forceRejection=true;
+clock.foreground(false);now+=1000;clock.foreground(true);
+const beforeRejected=count;while(clock.snapshot().catchingUp)step();
+assert.equal(count-beforeRejected,4);
+const rejected=clock.snapshot().report;
+assert.equal(rejected.processed,1000);
+assert.deepEqual(rejected.offlineModes,{native:4,evolution:0,civilization:0});
+assert.deepEqual(rejected.offlineRejections,{'food-depleted':4});
+assert.deepEqual(saved.settings.peTime.report.offlineRejections,{'food-depleted':4});
 clock.shutdown();Object.defineProperty(globalThis,'performance',{configurable:true,writable:true,value:realPerf});Date.now=realNow;globalThis.setTimeout=realSet;globalThis.clearTimeout=realClear;
 console.log('Offline cap, migration, guarded batch boundaries, exact elapsed debit, presentation flags, reports, lifecycle, pause and 1x return passed');
