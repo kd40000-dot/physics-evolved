@@ -97,3 +97,42 @@ const decimal=exactFloat({amount:1,max:-1,delta:0.1,ticks:115200});
 assert.ok(decimal.probes<100);assert.equal(decimal.amount,11521.000000024382);
 assert.equal(advanceConstantFloat({amount:0,max:10,delta:1,ticks:-1}).ok,false);
 console.log('Exact binary64 constant addition: 30000 randomized cases, exponent/tie/subnormal edges and 115200 decimal ticks passed; probes:',decimal.probes);
+
+const {advanceOrderedFloat}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+function exactOrdered(g){
+    const p=advanceOrderedFloat({...g,maxProbes:100000});
+    let x=g.amount,n=0;
+    for(;n<g.ticks;n++){
+        let v=x,temp=g.max>0?g.max+x:g.max,fail=false;
+        for(const d of g.deltas){
+            let next=v+d;
+            if(temp>=0&&next>temp)next=temp;
+            else if(next<0){fail=true;break;}
+            v=next;if(d<0&&temp>=0)temp=Math.max(0,temp+d);
+        }
+        if(fail)break;
+        v=g.max>=0?Math.min(v,g.max):v;
+        if(!Number.isFinite(v))break;x=v;
+    }
+    assert.equal(p.ok,true);assert.equal(p.processed,n);assert.equal(p.amount,x);
+    return p;
+}
+for(let i=0;i<20000;i++){
+    const scale=2**(Math.floor(frnd()*2050)-1050);
+    const amount=frnd()*scale,max=frnd()<.2?-1:amount+frnd()*scale;
+    const deltas=Array.from({length:1+Math.floor(frnd()*6)},()=> (frnd()-.5)*scale*(frnd()<.7?1e-4:1));
+    const ticks=1+Math.floor(frnd()*300);
+    if([amount,max,...deltas].every(Number.isFinite))exactOrdered({amount,max,deltas,ticks});
+}
+for(const input of [
+    {amount:100,max:1000000,deltas:[-5,5.123456789]},
+    {amount:20000,max:30000,deltas:[-5,7.4725]},
+    {amount:20000,max:30000,deltas:[-5,4.987654321]},
+    {amount:1,max:-1,deltas:[.1,.2,-.05]},
+    {amount:2**52,max:-1,deltas:[.5,1.5]}]){
+    const p=exactOrdered({...input,ticks:115200});assert.equal(p.processed,115200);assert.ok(p.probes<300);
+}
+assert.equal(exactOrdered({amount:20,max:100,deltas:[-7,1],ticks:115200}).processed,3);
+const bounded=advanceOrderedFloat({amount:1,max:10,deltas:[0.1,0.2],ticks:100,maxProbes:1});
+assert.ok(bounded.processed<=1);assert.equal(bounded.reason,'probe-budget');
+console.log('Certified ordered float map: 20000 exact random comparisons, multi-operation eight-hour leaps, depletion and budget passed');
