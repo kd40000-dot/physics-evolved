@@ -109,3 +109,44 @@ export function planAnalyticalWindow({available,resources,operations,certificate
         resourceWork:{analyticalResourceTicks:plan.analyticalResourceTicks,
             iterativeResourceSteps:plan.attemptedIterativeResourceSteps}};
 }
+
+// Source-derived detached projections. Pinned upstream main.js dispatcher,
+// evolution caps and long-loop countdown events; no native state writes.
+export function projectLoopCadence(phase,ticks,mid=4,long=20){
+    if(![phase,ticks,mid,long].every(Number.isSafeInteger)||phase<0||ticks<0||mid<1||long<mid||long%mid!==0||phase>=long||!Number.isSafeInteger(phase+ticks))return null;
+    const end=phase+ticks;
+    return {phase:end%long,fastCalls:ticks,midCalls:Math.floor(end/mid)-Math.floor(phase/mid),
+        longCalls:Math.floor(end/long),nextMid:mid-end%mid,nextLong:long-end%long};
+}
+
+export function sampleCountdownEvent(countdown,u){
+    if(!Number.isSafeInteger(countdown)||countdown<0||!Number.isFinite(u)||u<0||u>=1)return null;
+    // Native Math.rand(0,t) === 0 otherwise t--. Survival through k
+    // checks telescopes to (t-k)/t, so event check is uniform 1..t.
+    return countdown===0?1:Math.min(countdown,Math.floor(u*countdown)+1);
+}
+
+export function planCountdownEvent({countdown,eventCheck,phase,ticks,long=20}={}){
+    const c=projectLoopCadence(phase,ticks,1,long);
+    if(!c||!Number.isSafeInteger(countdown)||countdown<0||
+        !Number.isSafeInteger(eventCheck)||eventCheck<1||eventCheck>Math.max(1,countdown))return {ok:false,reason:'invalid-countdown'};
+    // Stop BEFORE the event tick; native order is fast, mid, callbacks, long.
+    const eventTick=long-phase+(eventCheck-1)*long;
+    if(!Number.isSafeInteger(eventTick))return {ok:false,reason:'event-overflow'};
+    const safeTicks=Math.min(ticks,eventTick-1);
+    const checks=projectLoopCadence(phase,safeTicks,1,long).longCalls;
+    return {ok:true,safeTicks,countdown:countdown-checks,eventCheck:eventCheck-checks,
+        eventTick:eventTick<=ticks?eventTick:null,reason:eventTick<=ticks?'countdown-event':null};
+}
+
+export function projectEvolutionCaps(g){
+    if(g?.race?.species!=='protoplasm'||!g.evolution||!g.stats?.achieve)return null;
+    const e=g.evolution;
+    const extinction=g.stats.achieve.mass_extinction?.l??0;
+    const count=k=>e[k]?e[k].count:0;
+    const [membrane,cell,mitochondria]=['membrane','eukaryotic_cell','mitochondria'].map(count);
+    if(![extinction,membrane,cell,mitochondria].every(x=>Number.isSafeInteger(x)&&x>=0))return null;
+    const base=100+50*Math.max(0,extinction-1);
+    const RNA=base+membrane*(mitochondria*5+5),DNA=base+cell*(mitochondria*10+10);
+    return [RNA,DNA].every(Number.isSafeInteger)?{RNA,DNA}:null;
+}
