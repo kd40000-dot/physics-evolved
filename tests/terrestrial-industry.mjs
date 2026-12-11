@@ -68,3 +68,56 @@ for(let i=0;i<2000;i++){
     assert.equal(sm.ironMultiplier,nativeSm.ironMultiplier);assert.equal(sm.activeSteel,nativeSm.activeSteel);compareOps(sm.operations,smOps);
 }
 console.log('Native industry fragments: 8000 coal generation, coal mining, cement and smelter comparisons passed');
+
+const {ordinaryMetals,ordinaryAluminium,ordinaryFurs,ordinaryOil,ordinaryFoundryRecipe,BASIC_FOUNDRY_COSTS}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const minerSource=extract("let miner_base = workerScale(global.civic.miner.workers,'miner');","modRes('Iron', delta * time_multiplier);");
+const aluminiumSource=extract("let alum_ratio = global.race['cataclysm'] ? 0.16 : 0.08;","modRes('Aluminium', delta * time_multiplier);");
+const fursSource=extract("let hunting = armyRating(garrisonSize(),'hunting') / 10;","modRes('Furs', hunting * hunger * global_multiplier * q_multiplier * time_multiplier);");
+const oilSource=extract("let oil_well = oil_prod * fueled_oil_wells;","modRes('Oil', delta * time_multiplier);");
+const recipeSource=extract("let volume = Math.floor(global.resource[crafting_costs[craft][0].r].amount","modRes(craft, craft_ratio * volume * speed * time_multiplier / 140 * production('psychic_boost',craft));");
+for(let i=0;i<2000;i++){
+    const m={workers:rnd(50),trait:frac(),impact:frac(),pickaxe:rnd(10),explosives:rnd(10),mineOn:!!rnd(2),poweredCount:0,
+        copperTech:!!rnd(2),copperGeology:(rnd(101)-50)/100,ironGeology:(rnd(101)-50)/100,
+        copperBiome:frac(),ironBiome:frac(),psychicCopper:frac(),psychicIron:frac(),ironSmelter:frac(),
+        shrine:frac(),hunger:frac(),quarantine:frac(),globalMultiplier:frac()};
+    if(m.mineOn)m.poweredCount=rnd(15);
+    const g={race:{},tech:{pickaxe:m.pickaxe,explosives:m.explosives,copper:m.copperTech},city:{ptrait:[],biome:'volcanic',mine:{on:m.mineOn?1:0},geology:{Copper:m.copperGeology,Iron:m.ironGeology}},
+        civic:{miner:{workers:m.workers,impact:m.impact}},resource:{Copper:{display:true},Iron:{display:true}},portal:{},space:{},tauceti:{}};
+    const ops=[];
+    run(minerSource+'\n}',{global:g,workerScale:x=>x,racialTrait:()=>m.trait,fathomCheck:()=>0,production:(key,id)=>id==='Copper'?m.psychicCopper:m.psychicIron,
+        p_on:{mine:m.poweredCount},support_on:{},e_ship:{},womling_technician:1,biomes:{volcanic:{vars:()=>[1,m.copperBiome,m.ironBiome]}},
+        shrineMetal:{mult:m.shrine},hunger:m.hunger,q_multiplier:m.quarantine,qs_multiplier:1,zigVal:1,global_multiplier:m.globalMultiplier,
+        iron_smelter:m.ironSmelter,syndicate:()=>1,time_multiplier:.25,breakdown:{p:{Copper:{},Iron:{}}},loc:x=>x,jobName:x=>x,modRes:(id,delta)=>ops.push({id,delta})});
+    const p=ordinaryMetals(m);compareOps(p.operations,ops);assert.equal(p.cpow,g.city.mine.cpow);assert.equal(p.ipow,g.city.mine.ipow);
+    const a={stoneBase:frac()*30,rockQuarry:frac(),powerMultiplier:frac(),powerSingle:1+frac(),geology:(rnd(101)-50)/100,psychic:frac(),
+        shrine:frac(),hunger:frac(),quarantine:frac(),globalMultiplier:frac(),refinery:frac(),alumina:rnd(5),poweredRefineries:rnd(15)};
+    const ag={race:{},city:{geology:{Aluminium:a.geology},metal_refinery:{},rock_quarry:{}},tech:{alumina:a.alumina}};
+    let aluminium;
+    const ar=run("let refinery=initialRefinery,power_mult=powerMultiplier,power_single=powerSingle;\n"+aluminiumSource+"\nreturn refinery;",{
+        global:ag,stone_base:a.stoneBase,quarry_discharge:false,forage_base:0,zigValStone:1,rock_quarry:a.rockQuarry,tunneler:1,
+        initialRefinery:a.refinery,powerMultiplier:a.powerMultiplier,powerSingle:a.powerSingle,p_on:{metal_refinery:a.poweredRefineries},
+        shrineMetal:{mult:a.shrine},hunger:a.hunger,q_multiplier:a.quarantine,global_multiplier:a.globalMultiplier,production:()=>a.psychic,
+        breakdown:{p:{Aluminium:{}}},loc:x=>x,stone_prod_name:'quarry',jobName:x=>x,time_multiplier:.25,modRes:(id,d)=>{aluminium=d;}});
+    assert.deepEqual(ordinaryAluminium(a),{delta:aluminium,cnvay:ag.city.metal_refinery.cnvay,pwr:ag.city.metal_refinery.pwr??null,refinery:ar});
+    const f={armyHunting:frac()*50,biome:frac(),psychic:frac(),hunger:frac(),globalMultiplier:frac(),quarantine:frac()};
+    let fur;
+    run(fursSource,{global:{city:{biome:'oceanic'}},armyRating:()=>f.armyHunting,garrisonSize:()=>1,biomes:{oceanic:{vars:()=>[1,1,f.biome]}},
+        production:()=>f.psychic,hunger:f.hunger,global_multiplier:f.globalMultiplier,q_multiplier:f.quarantine,time_multiplier:.25,
+        breakdown:{p:{Furs:{}}},loc:x=>x,modRes:(id,d)=>{fur=d;}});
+    assert.equal(ordinaryFurs(f),fur);
+    const o={wells:rnd(50),production:frac(),psychic:frac(),quarantine:frac(),hunger:frac(),globalMultiplier:frac()};
+    let oil;
+    run(oilSource,{global:{race:{},space:{}},oil_prod:o.production,fueled_oil_wells:o.wells,extract_prod:0,fueled_oil_extractor:0,
+        production:()=>o.psychic,oil_prod_mod:o.quarantine,extract_prod_mod:1,whale_oil:0,womling_technician:1,hunger:o.hunger,
+        global_multiplier:o.globalMultiplier,q_multiplier:o.quarantine,qs_multiplier:1,synd:1,zigVal:1,time_multiplier:.25,
+        breakdown:{p:{Oil:{}}},loc:x=>x,modRes:(id,d)=>{oil=d;}});
+    assert.equal(ordinaryOil(o),oil);
+    const id=Object.keys(BASIC_FOUNDRY_COSTS)[rnd(4)],cost=BASIC_FOUNDRY_COSTS[id];
+    const c={id,stock:frac()*20,workers:rnd(50),ratio:frac(),speed:1+rnd(2),costFactor:(1+rnd(100))/100,psychic:frac()};
+    const craftOps=[];
+    const volume=run(recipeSource+"\nreturn volume;",{global:{resource:{[cost.r]:{amount:c.stock}},race:{}},
+        crafting_costs:{[id]:[cost]},craft:id,speed:c.speed,craft_costs:c.costFactor,num:c.workers,craft_ratio:c.ratio,crafting_usage:{},
+        time_multiplier:.25,breakdown:{p:{[id]:{}}},jobName:x=>x,production:()=>c.psychic,modRes:(id,delta)=>craftOps.push({id,delta})});
+    const recipe=ordinaryFoundryRecipe(c);assert.equal(recipe.volume,volume);compareOps(recipe.operations,craftOps);
+}
+console.log('Native metals, aluminium, furs, oil and basic foundry: 10000 additional exact production comparisons passed');
