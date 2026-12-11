@@ -51,3 +51,9 @@ assert.equal(civilizationEligibility(g),'special-race:detritivore');
 assert.equal(advance(20).reason,'special-race:detritivore');
 g.race.gnawer=1;assert.equal(civilizationEligibility(g),'special-race:detritivore,gnawer');
 console.log('Trait-specific fallback diagnostics retain existing safety guard');
+
+g=fixture();g.power=['city:apartment','spc_moon:moon_base','prtl_ruins:arcology','eden_asphodel:rectory'];g.space={};g.portal={};g.eden={};
+assert.equal(civilizationEligibility(g),null);
+g.space.moon_base={count:1,on:0};assert.equal(civilizationEligibility(g),'advanced-structures');
+delete g.space.moon_base;g.power.push('malformed');assert.equal(civilizationEligibility(g),'invalid-power-priority');
+console.log('Inactive catalog power entries no longer reject ordinary terrestrial saves');
