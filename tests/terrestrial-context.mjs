@@ -67,3 +67,51 @@ for(const mutate of [g=>g.race.ravenous=1,g=>g.tech.science=6,g=>g.city.farm={co
 }
 assert.equal(resolveOrdinarySporgarContext(fixture(),{...env,summerEvent:true}).ok,false);
 console.log('Saved-state factor resolver: 2000 native morale and crafting comparisons, power allocation, fail-closed eligibility and joint production passed');
+
+const contextURL=mod(load('pe-terrestrial-context.js').replace('./pe-terrestrial.js',terrain).replace('./pe-terrestrial-industry.js',industry));
+const economyURL=mod(load('pe-terrestrial-economy.js').replace('./pe-terrestrial.js',terrain).replace('./pe-terrestrial-industry.js',industry));
+const solverURL=mod(load('pe-resource-solver.js'));
+const windowURL=mod(load('pe-terrestrial-window.js').replace('./pe-terrestrial.js',terrain).replace('./pe-resource-solver.js',solverURL));
+const timerURL=mod(load('pe-terrestrial-timers.js'));
+const {projectOrdinarySporgar}=await import(mod(load('pe-terrestrial-projection.js')
+    .replace('./pe-terrestrial-context.js',contextURL).replace('./pe-terrestrial-economy.js',economyURL)
+    .replace('./pe-terrestrial-window.js',windowURL).replace('./pe-terrestrial-timers.js',timerURL)));
+function projectionFixture(){
+    const g=fixture();
+    for(const f of Object.values(g.civic.foreign))Object.assign(f,{trn:0,sab:0});
+    for(const r of Object.values(g.resource))Object.assign(r,{delta:0,rate:1,diff:0});
+    return g;
+}
+{
+    const g=projectionFixture(),before=JSON.stringify(g);
+    const p=projectOrdinarySporgar(g,{...env,ticks:115200,phase:0});
+    assert.ok(p.ok,p.reason);assert.equal(p.processed,3);assert.equal(p.phase,3);
+    assert.equal(p.completeState,false);assert.equal(p.liveEligible,false);assert.equal(JSON.stringify(g),before);
+    assert.ok(p.missingCoverage.includes('mid-loop-capacity-and-workforce-reconciliation'));
+    assert.equal(projectOrdinarySporgar(g,{...env,ticks:100,phase:3}).reason,'native-boundary');
+    assert.equal(projectOrdinarySporgar(g,{...env,ticks:100,phase:0,midStateCertificate:{ok:true,safeTicks:100}}).reason,'uncertified-mid-loop');
+}
+for(let i=0;i<1000;i++){
+    const g=projectionFixture(),phase=rand(20),ticks=1+rand(100),cert={ok:true,safeTicks:ticks,sourceDerived:true,noOtherStateWrites:true};
+    g.civic.foreign.gov0.trn=1+rand(10);g.civic.foreign.gov2.sab=1+rand(10);
+    const before=JSON.stringify(g),m=compileFungalEconomy(g,resolveOrdinarySporgarContext(g,env).context);
+    assert.ok(m.ok,m.reason);
+    const p=projectOrdinarySporgar(g,{...env,ticks,phase,midStateCertificate:cert});
+    const expected=Math.min(ticks,20-phase-1,4-phase%4+(g.civic.foreign.gov0.trn-1)*4-1,4-phase%4+(g.civic.foreign.gov2.sab-1)*4-1);
+    assert.equal(p.processed,expected);assert.equal(p.ok,expected>0);
+    if(p.ok){
+        let stock=Object.fromEntries(Object.entries(m.resources).map(([id,r])=>[id,r.amount]));
+        for(let n=0;n<expected;n++){
+            const tmp=Object.fromEntries(Object.entries(m.resources).map(([id,r])=>[id,r.max>0?r.max+stock[id]:r.max]));
+            for(const {id,delta} of m.operations){let v=stock[id]+delta;if(tmp[id]>=0&&v>tmp[id])v=tmp[id];stock[id]=v;if(delta<0&&tmp[id]>=0)tmp[id]=Math.max(0,tmp[id]+delta);}
+            for(const [id,r] of Object.entries(m.resources))if(r.max>=0)stock[id]=Math.min(stock[id],r.max);
+        }
+        assert.deepEqual(Object.fromEntries(Object.keys(stock).map(id=>[id,p.projectedState.resource[id].amount])),stock);
+        const midCount=Math.floor((phase+expected)/4)-Math.floor(phase/4);
+        assert.equal(p.projectedState.civic.foreign.gov0.trn,g.civic.foreign.gov0.trn-midCount);
+        assert.equal(p.projectedState.civic.foreign.gov2.sab,g.civic.foreign.gov2.sab-midCount);
+        assert.equal(p.phase,(phase+expected)%20);assert.equal(p.liveEligible,false);
+    }
+    assert.equal(JSON.stringify(g),before);
+}
+console.log('Detached civilization state projection: 1000 coupled stock and timer horizons, native periodic boundaries, immutability and explicit non-live coverage passed');
