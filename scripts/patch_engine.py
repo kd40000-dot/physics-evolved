@@ -635,7 +635,7 @@ replace("    var time_multiplier = 0.25;", "    var time_multiplier = 0.25 * per
 # The existing guarded RNA-only batch now uses the independent solver
 # for its final amount. Keep modRes's native delta/buffer bookkeeping,
 # diffCalc, and all periodic dispatchers intact. No civilization skips.
-s = "import { createOfflineProgression, predictOfflineRna } from './pe-offline.js';\nimport { createCivilizationAdapter, recordOfflineFoundry, recordOfflineFuel } from './pe-civilization.js';\n" + s
+s = "import { createOfflineProgression, predictOfflineRna, createAnalyticalEvolutionAdapter } from './pe-offline.js';\nimport { createCivilizationAdapter, recordOfflineFoundry, recordOfflineFuel } from './pe-civilization.js';\n" + s
 replace("            modRes('RNA',global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier);", "            const peRnaDelta = global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier;\n            const peRnaPrediction = periods > 1 ? predictOfflineRna(global.resource.RNA, peRnaDelta / periods, periods) : null;\n            modRes('RNA', peRnaDelta);\n            if (peRnaPrediction !== null) global.resource.RNA.amount = peRnaPrediction;")
 
 replace("    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){", "    if (peReplayQuiet) return; // Numeric rates above remain authoritative.\n    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){")
@@ -657,7 +657,7 @@ replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(g
 
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
-s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, offline: createOfflineProgression({ run: peRunClock, advanceCivilization: createCivilizationAdapter({ getGlobal: () => global, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, getRatios: () => ({mid:webWorker.midRatio,long:webWorker.longRatio}), run: peRunClock, hasCallbacks: peHasCallbacks, ready: () => !firstRun && webWorker.s, diagnosticsActive: () => peResourceTrace.isSampling(), getIndustrialState: () => ({p_on,support_on,int_on,gal_on,spire_on,power_generated}) }), planEvolution: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()) }), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
+s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, offline: createOfflineProgression({ run: peRunClock, advanceCivilization: createCivilizationAdapter({ getGlobal: () => global, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, getRatios: () => ({mid:webWorker.midRatio,long:webWorker.longRatio}), run: peRunClock, hasCallbacks: peHasCallbacks, ready: () => !firstRun && webWorker.s, diagnosticsActive: () => peResourceTrace.isSampling(), getIndustrialState: () => ({p_on,support_on,int_on,gal_on,spire_on,power_generated}) }), advanceEvolution: createAnalyticalEvolutionAdapter({ getGlobal: () => global, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, getRatios: () => ({mid:webWorker.midRatio,long:webWorker.longRatio}), run: peRunClock, hasCallbacks: peHasCallbacks, ready: () => !firstRun && webWorker.s, diagnosticsActive: () => peResourceTrace.isSampling(), longSkipReady: peEvolutionLongReady, skipLongBookkeeping: n => { kplv = ((kplv-1-n)%60+60)%60+1; }, random: peOfflineRandom, runBoundary: peEvolutionBoundary }), planEvolution: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()) }), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
 start = s.index('    const currentTimestamp = date.valueOf();')
 end = s.index("    if (global.race.species !== 'protoplasm' && (global.stats.days + global.stats.tdays)", start)
 s = s[:start] + "    // The reserve clock checkpoints complete ticks at real-time intervals.\n" + s[end:]
@@ -665,6 +665,37 @@ start = s.index('    if (global.settings.pause && webWorker.s){', start)
 end = s.index('\n}\n\nfunction buildGene', start)
 s = s[:start] + s[end:]
 replace("            if (!global.settings.pause && !webWorker.s){\n                gameLoop('start');\n            }", "            if (global.settings.pause) gameLoop('stop');\n            else gameLoop('start');")
+# Certified ordinary evolution: native final tick owns the actual event
+# effect and its countdown reset. Do not reroll an analytically scheduled
+# event, including when it is the immediately following native tick.
+replace("        if (Math.rand(0,global.event.t) === 0){", """        if (peMajorDecision === null) delete global.settings.peEvolutionMajor;
+        if (peMajorDecision === null ? Math.rand(0,global.event.t) === 0 : peMajorDecision){""")
+replace("let peReplayQuiet = false;", """let peReplayQuiet = false;
+let peMajorDecision = null;
+function peEvolutionBoundary(decision,quiet){
+    peMajorDecision=decision;
+    try { return peRunClock(1,quiet,false,true); }
+    finally { peMajorDecision=null; }
+}
+function peOfflineRandom(){
+    if(!window.crypto?.getRandomValues)return NaN;
+    const words=new Uint32Array(2);
+    window.crypto.getRandomValues(words);
+    return ((words[0]>>>5)*67108864+(words[1]>>>6))/9007199254740992;
+}
+function peEvolutionLongReady(g){
+    if(g.race.species!=='protoplasm'||g.eden?.mech_station||
+        (g.stats?.achieve?.endless_hunger&&g.city?.banquet?.on))return false;
+    const now=new Date();
+    // Real-date holidays, unlike in-game days, remain fixed across a
+    // synchronous leap. Require their native state to be initialized.
+    if(now.getHours()===23&&now.getMinutes()===59)return false;
+    const christmas=now.getMonth()===11&&now.getDate()>=17&&now.getDate()<=24;
+    if(christmas?(g.tech.santa!==1||!g.special?.gift?.['g'+now.getFullYear()]):Object.hasOwn(g.tech,'santa'))return false;
+    if(Boolean(eventActive('fool'))!==$('body').hasClass('fool'))return false;
+    return Number.isSafeInteger(kplv)&&kplv>0&&kplv<=60;
+}
+""")
 # Separate the audited independent tail from the mixed civilization body.
 # Keep the original calls in their original order, at the same tick frequency.
 fast_start = s.index('function fastLoop(periods = 1){')

@@ -1,0 +1,67 @@
+name: Analytical offline validation
+on:
+  push:
+    branches: [alpha-16.2-analytical-offline]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'engine/**'
+      - 'tests/**'
+      - 'scripts/patch_engine.py'
+      - 'UPSTREAM.lock'
+      - '.github/workflows/analytical-offline.yml'
+permissions:
+  contents: read
+jobs:
+  detached-models:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate pure offline models
+        run: |
+          node tests/time-clock.mjs
+          node tests/resource-solver.mjs
+          node tests/resource-trace.mjs
+          node tests/offline-engine.mjs
+      - name: Fetch pinned native reference
+        run: |
+          git init upstream
+          git -C upstream remote add origin https://github.com/pmotschmann/Evolve.git
+          git -C upstream fetch --depth=1 origin "$(cat UPSTREAM.lock)"
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "$(cat UPSTREAM.lock)"
+      - name: Compare analytical evolution with pinned native source
+        run: node tests/evolution-projection.mjs
+      - name: Compare ordinary terrestrial rates with pinned native source
+        run: node tests/terrestrial.mjs
+      - name: Validate shared native rules and adapters
+        run: |
+          python3 scripts/patch_engine.py upstream
+          for file in upstream/src/pe-*.js; do
+            node --input-type=module --check < "$file"
+          done
+          node tests/calendar.mjs
+          node tests/population.mjs
+          node tests/industry.mjs
+          node tests/queue.mjs
+          node tests/civilization.mjs
+      - name: Build native browser bundle
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pe-esbuild" --no-save esbuild@0.25.0
+          "$RUNNER_TEMP/pe-esbuild/node_modules/.bin/esbuild" upstream/src/main.js --bundle --minify --outfile=upstream/evolve/main.js
+          python3 scripts/bundle.py upstream
+      - name: Validate real browser analytical progression
+        run: |
+          npm install --no-save playwright@1.51.1
+          npx playwright install --with-deps chromium
+          mkdir -p /tmp/pe-web
+          ln -s "$PWD/app/src/main/assets" /tmp/pe-web/Evolve
+          ln -s "$PWD/app/src/main/assets/lib" /tmp/pe-web/lib
+          ln -s "$PWD/app/src/main/assets/font" /tmp/pe-web/font
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/pe-web &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node tests/analytical-browser.mjs
