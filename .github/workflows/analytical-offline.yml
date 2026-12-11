@@ -46,3 +46,20 @@ jobs:
           node tests/industry.mjs
           node tests/queue.mjs
           node tests/civilization.mjs
+      - name: Build native browser bundle
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pe-esbuild" --no-save esbuild@0.25.0
+          "$RUNNER_TEMP/pe-esbuild/node_modules/.bin/esbuild" upstream/src/main.js --bundle --minify --outfile=upstream/evolve/main.js
+          python3 scripts/bundle.py upstream
+      - name: Validate real browser analytical progression
+        run: |
+          npm install --no-save playwright@1.51.1
+          npx playwright install --with-deps chromium
+          mkdir -p /tmp/pe-web
+          ln -s "$PWD/app/src/main/assets" /tmp/pe-web/Evolve
+          ln -s "$PWD/app/src/main/assets/lib" /tmp/pe-web/lib
+          ln -s "$PWD/app/src/main/assets/font" /tmp/pe-web/font
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/pe-web &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node tests/analytical-browser.mjs
