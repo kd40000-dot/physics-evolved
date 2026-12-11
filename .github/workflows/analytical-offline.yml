@@ -42,6 +42,9 @@ jobs:
           node tests/terrestrial-timers.mjs
           node tests/terrestrial-industry.mjs
           node tests/terrestrial-economy.mjs
+          node tests/terrestrial-capacity.mjs
+          node tests/terrestrial-market.mjs
+          node tests/terrestrial-long.mjs
           node tests/terrestrial-context.mjs
       - name: Validate shared native rules and adapters
         run: |
