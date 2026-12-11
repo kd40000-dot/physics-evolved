@@ -136,3 +136,17 @@ assert.equal(exactOrdered({amount:20,max:100,deltas:[-7,1],ticks:115200}).proces
 const bounded=advanceOrderedFloat({amount:1,max:10,deltas:[0.1,0.2],ticks:100,maxProbes:1});
 assert.ok(bounded.processed<=1);assert.equal(bounded.reason,'probe-budget');
 console.log('Certified ordered float map: 20000 exact random comparisons, multi-operation eight-hour leaps, depletion and budget passed');
+
+const {compileExactIndependentResourceStep}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+for(let i=0;i<2000;i++){
+    const resources={A:{amount:frnd()*100,max:100},B:{amount:frnd()*100,max:100},C:{amount:frnd()*10,max:-1},D:{amount:0,max:0}};
+    const ops=Array.from({length:1+Math.floor(frnd()*8)},()=>({id:['A','B','C','D'][Math.floor(frnd()*4)],delta:(frnd()-.5)*8}));
+    const ticks=1+Math.floor(frnd()*250),expected=reference(resources,ops,ticks);
+    const p=compileExactIndependentResourceStep(resources,ops).advance(ticks,{maxProbes:100000});
+    assert.equal(p.processed,expected.processed);assert.deepEqual(p.amounts,expected.amounts);
+    assert.equal(p.analyticalResourceTicks+p.iterativeResourceSteps,p.processed*Object.keys(resources).length);
+}
+const exactAligned=compileExactIndependentResourceStep({Food:{amount:4,max:10},Growing:{amount:1,max:-1}},
+    [{id:'Food',delta:-2},{id:'Growing',delta:0.1}]).advance(115200);
+assert.equal(exactAligned.processed,2);assert.deepEqual(exactAligned.amounts,{Food:0,Growing:1+0.1+0.1});
+console.log('Exact independent common-prefix resource map: 2000 multi-resource parity cases and synchronized depletion passed');
