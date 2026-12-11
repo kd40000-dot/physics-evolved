@@ -73,9 +73,15 @@ const economyURL=mod(load('pe-terrestrial-economy.js').replace('./pe-terrestrial
 const solverURL=mod(load('pe-resource-solver.js'));
 const windowURL=mod(load('pe-terrestrial-window.js').replace('./pe-terrestrial.js',terrain).replace('./pe-resource-solver.js',solverURL));
 const timerURL=mod(load('pe-terrestrial-timers.js'));
+const capacityURL=mod(load('pe-terrestrial-capacity.js'));
+const marketURL=mod(load('pe-terrestrial-market.js'));
+const offlineURL=mod(load('pe-offline.js').replace('./pe-resource-solver.js',solverURL));
+const longURL=mod(load('pe-terrestrial-long.js').replace('./pe-terrestrial.js',terrain).replace('./pe-terrestrial-market.js',marketURL).replace('./pe-offline.js',offlineURL));
+const {BASE_CAPS,BASE_LABOR,calculateOrdinaryCapacity}=await import(capacityURL);
 const {projectOrdinarySporgar}=await import(mod(load('pe-terrestrial-projection.js')
     .replace('./pe-terrestrial-context.js',contextURL).replace('./pe-terrestrial-economy.js',economyURL)
-    .replace('./pe-terrestrial-window.js',windowURL).replace('./pe-terrestrial-timers.js',timerURL)));
+    .replace('./pe-terrestrial-window.js',windowURL).replace('./pe-terrestrial-timers.js',timerURL)
+    .replace('./pe-terrestrial-capacity.js',capacityURL).replace('./pe-terrestrial-long.js',longURL)));
 function projectionFixture(){
     const g=fixture();
     for(const f of Object.values(g.civic.foreign))Object.assign(f,{trn:0,sab:0});
@@ -115,3 +121,58 @@ for(let i=0;i<1000;i++){
     assert.equal(JSON.stringify(g),before);
 }
 console.log('Detached civilization state projection: 1000 coupled stock and timer horizons, native periodic boundaries, immutability and explicit non-live coverage passed');
+
+const dayStart=main.indexOf('        if (global.city.calendar.day > 0){',main.indexOf('function longLoop(){'));
+const dayEnd=main.indexOf("\n        if (!global.race['cataclysm'] && !global.race['orbit_decayed'] && !global.race['lone_survivor'] && !global.race['vax'])",dayStart);
+const calendarDay=new Function('g','{orbitLength,random,darkness}',main.slice(dayStart,dayEnd)
+    .replace('            setWeather();','            return true;').replaceAll('global.','g.').replaceAll('Math.rand(','random(').replace('traits.darkness.vars()[0]','darkness()'));
+function completeFixture(){
+    const g=projectionFixture();
+    for(const id of Object.keys(BASE_CAPS)){
+        if(!g.resource[id])g.resource[id]={amount:0,max:0,display:false,rate:0,delta:0,diff:0};
+        Object.assign(g.resource[id],{crates:0,containers:0,value:50});
+    }
+    Object.assign(g.resource.sporgar,{crates:0,containers:0});
+    for(const [id,max] of Object.entries(BASE_LABOR)){
+        if(!g.civic[id])g.civic[id]={workers:0,assigned:0,display:false,impact:1,stress:5,max};
+    }
+    // Independent synthetic buildings, sized to existing worker allocations.
+    g.city.wardenclyffe.count=8;g.city.university={count:10};g.city.bank={count:4};
+    g.city.garrison={count:3,on:3};g.city.basic_housing={count:g.resource.sporgar.amount-10};
+    g.city.market={mtrade:0};g.city.shed={count:50};g.city.storage_yard={count:10};g.city.warehouse={count:10};
+    g.city.oil_well.count=10;g.city.calendar={day:31,year:2,season:1,temp:1,weather:1,wind:0,moon:0,orbit:120};
+    Object.assign(g.city,{sun:0,hot:0,cold:0});g.stats.days=200;g.stats.tdays=0;
+    g.civic.garrison.m_use=0;g.civic.garrison.display=true;
+    for(const id of ['Mythril','Aerogel','Nanoweave','Scarletite','Quantium'])g.city.foundry[id]=0;
+    g.city.foundry.crafting=4;g.resource.Authority.display=false;
+    g.event={t:999,l:false};g.m_event={t:850,l:false};
+    g.queue={queue:[]};g.r_queue={queue:[]};g.settings.showResearch=true;
+    // Resolve only after matching population and full garrison.
+    let p=resolveOrdinarySporgarContext(g,env);assert.ok(p.ok,p.reason);
+    let caps=calculateOrdinaryCapacity(g,p.context);assert.ok(caps.ok,caps.reason);
+    for(const [id,max] of Object.entries(caps.caps)){g.resource[id].max=max;g.resource[id].amount=Math.min(g.resource[id].amount,max);}
+    for(const [id,max] of Object.entries(caps.labor))g.civic[id].max=max;
+    g.civic.professor.impact=caps.professorImpact;g.city.market.mtrade=caps.routes;
+    return g;
+}
+{
+    const g=completeFixture(),before=JSON.stringify(g),detachedRegime={calendarDay,randomAt:()=>.99};
+    const p=projectOrdinarySporgar(g,{...env,ticks:115200,phase:0,detachedRegime});
+    assert.ok(p.ok,p.reason);
+    assert.ok(p.processed>20);assert.ok(p.projectedDays>0);
+    assert.equal(p.liveEligible,false);assert.equal(p.approximateRandom,true);
+    assert.equal(p.projectedState.stats.days,g.stats.days+p.projectedDays);
+    assert.equal(p.projectedState.event.t,g.event.t-p.projectedDays);
+    assert.equal(JSON.stringify(g),before);
+    const first=projectOrdinarySporgar(g,{...env,ticks:20,phase:0,detachedRegime});
+    assert.ok(first.ok,first.reason);assert.equal(first.processed,20);
+    const second=projectOrdinarySporgar(first.projectedState,{...env,ticks:p.processed-20,phase:first.phase,
+        detachedRegime:{...detachedRegime,schedules:first.schedules}});
+    assert.ok(second.ok,second.reason);assert.equal(second.processed,p.processed-20);
+    assert.deepEqual(second.projectedState.resource,p.projectedState.resource);
+    assert.deepEqual(second.projectedState.city.calendar,p.projectedState.city.calendar);
+    assert.deepEqual(second.schedules,p.schedules);
+    g.resource.Lumber.max++;
+    assert.equal(projectOrdinarySporgar(g,{...env,ticks:100,phase:0,detachedRegime}).reason,'capacity-change:Lumber');
+}
+console.log('Integrated detached economy, fixed caps, timers and long calendar/market regime passed split-prefix projection');
