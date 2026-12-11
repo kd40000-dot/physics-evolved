@@ -8,33 +8,15 @@ const main=native('main.js'),actionsSrc=native('actions.js');
 const lines=main.split('\n'),take=(a,b)=>lines.slice(a-1,b).join('\n');
 // Use verbatim pinned native blocks for the target subset. The complete
 // midLoop is not claimed equivalent; inactive branches are omitted.
-const chunks=[
- [8188,8270],[8338,8344],[8590,8603],[8622,8661],[8671,8680],
- [8717,8719],[8726,8731],[8795,8799],[8805,8824],
- [8928,8932],[8943,8953],[9127,9131],[9142,9146],[9266,9271],
- [9275,9353],[9558,9570],[9642,9659],[9769,9771],[9861,9885],[10308,10314],[10347,10357]
-];
-// Complete a few intentionally truncated native blocks by anchors rather
-// than matching brace indentation from unrelated code.
-const find=(start,end)=>{let a=main.indexOf(start),b=main.indexOf(end,a);assert.ok(a>=0&&b>a);return main.slice(a,b);};
-const capsStart=find('        var caps = {','        if (global.race[\'cataclysm\']){');
+const midStart=main.indexOf('function midLoop(){');
+const find=(start,end)=>{let a=main.indexOf(start,midStart),b=main.indexOf(end,a);assert.ok(a>=midStart&&b>a);return main.slice(a,b);};
+const capsStart=take(8188,8270);
 const breakdownInit="caps[global.race.species]=0; breakdown.c=Object.fromEntries(Object.keys(caps).map(k=>[k,{}]));";
-const blocks=[
- [8590,8603],[8622,8661],[8671,8680],[8717,8719],
- [8795,8799],[8805,8824],[8928,8932],[8943,8953],
- [9127,9131],[9142,9146],[9266,9271],[9275,9353],
- [9642,9659],[9769,9771],[10308,10314]
-];
-// Use exact start/end marker for garrison and market, which vary with
-// nearby conditional blocks. Native cap application stops before UI code.
-const garrison=find("        if (global.race['parasite'] && !global.tech['isolation']){","        if (global.space['space_barracks']");
+const blocks=[[8590,8603],[8622,8661],[8671,8680],[8717,8719],[8727,8732],[8795,8799],[8805,8824],[8928,8932],[8943,8953],[9127,9131],[9142,9146],[9266,9271],[9275,9353]];
 const bank=find("        if (global.city['bank'] || (global.race['cataclysm'] && p_on['spaceport'])){","        if (global.eden['eternal_bank']){");
 const market=find("        breakdown['t_route'] = {};","        if (global.city['wharf']){");
-const crateApply=find("        let create_value = crateValue();","            global.resource[res].max = caps[res];")+"});";
-const housing=take(8805,8824);
-assert.ok(housing.trim().endsWith('}'));
-const referenceSource=[capsStart,breakdownInit,...blocks.slice(0,4).map(x=>take(...x)),garrison,
-    ...blocks.slice(4,12).map(x=>take(...x)),bank,...blocks.slice(12,14).map(x=>take(...x)),market, take(10308,10314),crateApply,
+const crateApply=take(10347,10357)+"});";
+const referenceSource=[capsStart,breakdownInit,...blocks.map(x=>take(...x)),bank,take(9642,9659),take(9769,9771),market,take(10308,10314),crateApply,
     "return {caps,labor:lCaps,professorImpact:global.civic.professor.impact,routes:global.city.market.mtrade};"].join('\n');
 const identity=x=>x;
 const shedStart=actionsSrc.indexOf("        shed: {"),shedEnd=actionsSrc.indexOf("\n        },",shedStart);
@@ -47,7 +29,7 @@ function reference(g,c){
     const global=structuredClone(g);
     const actions={city:{basic_housing:{citizens:()=>1},cottage:{citizens:()=>2},apartment:{citizens:()=>5},lodge:{citizens:()=>1},
         garrison:{soldiers:()=>2},shed:shedFactory(global),university:{knowVal:()=>500*(global.tech.science>=4?1+global.city.library.count*.02:1)}}};
-    const deps={global,actions,breakdown:{},p_on:c.powered,loc:identity,housingLabel:identity,wardenLabel:()=> 'wardenclyffe',structName:identity,
+    const deps={global,actions,traits:{parasite:{vars:()=>[2]}},breakdown:{},p_on:c.powered,loc:identity,housingLabel:identity,wardenLabel:()=> 'wardenclyffe',structName:identity,
         jobScale:identity,workerScale:identity,highPopAdjust:identity,spatialReasoning:Math.round,BHStorageMulti:Math.round,govActive:()=>0,fathomCheck:()=>0,
         storageMultipler:()=>((global.tech.storage??1)-1)*1.25+1,bank_vault:()=>global.tech.banking>=3?4000:1800,
         crateValue:()=>global.tech.container>=2?500:350,containerValue:()=>800};
