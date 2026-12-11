@@ -13,7 +13,7 @@ const find=(start,end)=>{let a=main.indexOf(start,midStart),b=main.indexOf(end,a
 const capsStart=take(8188,8270);
 const breakdownInit="caps[global.race.species]=0; breakdown.c=Object.fromEntries(Object.keys(caps).map(k=>[k,{}]));";
 const blocks=[[8590,8603],[8622,8661],[8671,8680],[8717,8719],[8727,8732],[8795,8799],[8805,8824],[8928,8932],[8943,8953],[9127,9131],[9142,9146],[9266,9271],[9275,9353]];
-const bank=take(9558,9589);
+const bank=take(9558,9590);
 const market=find("        breakdown['t_route'] = {};","        if (global.city['wharf']){");
 const crateApply=take(10347,10357)+"});";
 const referenceSource=[capsStart,breakdownInit,...blocks.map(x=>take(...x)),bank,take(9642,9659),take(9769,9771),market,take(10308,10314),crateApply,
