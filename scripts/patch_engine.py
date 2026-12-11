@@ -596,6 +596,7 @@ shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-clock.js', Path
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-offline.js', Path(sys.argv[1]) / 'src/pe-offline.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-calendar.js', Path(sys.argv[1]) / 'src/pe-calendar.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-population.js', Path(sys.argv[1]) / 'src/pe-population.js')
+shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-industry.js', Path(sys.argv[1]) / 'src/pe-industry.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-solver.js', Path(sys.argv[1]) / 'src/pe-resource-solver.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-trace.js', Path(sys.argv[1]) / 'src/pe-resource-trace.js')
 path = Path(sys.argv[1]) / 'src/functions.js'
@@ -720,6 +721,16 @@ population_path = Path(sys.argv[1]) / 'src/pe-population.js'
 population_path.write_text(population_path.read_text() + '\n// Extracted from pinned upstream main.js, MPL-2.0.\nexport function advanceCitizenGrowth(g,{fed,date,traits,astroSign,astroVal,jobScale,highPopAdjust,biomes,planetTraits,time_multiplier,random}){\n' + growth_body + '}\n')
 s = s[:growth_start] + "        advanceCitizenGrowth(global,{fed,date,traits,astroSign,astroVal,jobScale,highPopAdjust,biomes,planetTraits,time_multiplier,random:(min,max)=>Math.rand(min,max)});\n\n" + s[growth_end:]
 s = "import { advanceCitizenGrowth } from './pe-population.js';\n" + s
+# Share native foundry volume and ordinary smelter fuel checks without
+# changing the order of consumption, modifiers, or accounting.
+craft_start = s.index('                let volume = Math.floor(global.resource[crafting_costs[craft][0].r].amount / (crafting_costs[craft][0].a * speed * craft_costs / 140));', s.index('function fastLoop(periods = 1){'))
+craft_end = s.index('                for (let i=0; i<crafting_costs[craft].length; i++){', craft_start)
+craft_block = s[craft_start:craft_end]
+assert craft_block.count('Math.floor(') == 2 and 'volume = num;' in craft_block
+s = s[:craft_start] + '                let volume = foundryVolume(global.resource,crafting_costs[craft],speed,craft_costs,num);\n\n' + s[craft_end:]
+for fuel_res, cost in [('[fuel_config.l_type]', 'l_cost'), ('.Coal', 'c_cost'), ('.Oil', 'o_cost')]:
+    replace('Math.max(0, Math.floor(global.resource' + fuel_res + '.amount / (fuel_config.' + cost + ' * time_multiplier)))', 'fuelOperable(global.resource' + fuel_res + '.amount,fuel_config.' + cost + ',time_multiplier)')
+s = "import { foundryVolume, fuelOperable } from './pe-industry.js';\n" + s
 # Collect dispatcher timings only for offline work. Keep tick accounting
 # independent of timing and preserve native callback order.
 replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nlet peReplayProfile = null;")
