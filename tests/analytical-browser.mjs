@@ -19,29 +19,6 @@ try{
             // Browser fixture only: identical deterministic random sources.
             Math.random=()=>0.99;
             Object.defineProperty(Crypto.prototype,'getRandomValues',{configurable:true,value(arr){arr.fill(0xffffffff);return arr;}});
-            const install=()=>{
-                const g=base;
-                g.evolution={dna:1,membrane:{count:2},organelles:{count:5},nucleus:{count:4},eukaryotic_cell:{count:2},mitochondria:{count:1}};
-                g.tech.evo=5;
-                g.settings.expose=experimental;g.settings.peExperimentalOffline=experimental;
-                g.settings.pause=false;g.settings.at=0;
-                g.settings.peTime={version:2,bank,phase:0,session:null,report:null};
-                delete g.settings.peEvolutionMajor;
-                g.stats.current=Date.now()+60000; // exact test bank, no launch-delay credit
-                g.event={t:countdown,l:false};g.seed=seed;
-                Object.assign(g.resource.RNA,{amount:10,max:120,delta:0,display:true,rate:1});
-                Object.assign(g.resource.DNA,{amount:0,max:140,delta:0,display:true,rate:1});
-                localStorage.setItem('evolved',LZString.compressToUTF16(JSON.stringify(g)));
-                sessionStorage.setItem('pe-analytical-fixture','ready');
-            };
-            // LZString is loaded by the page. Store the save once after
-            // the first load, then reload into the actual native engine.
-            document.addEventListener('DOMContentLoaded',()=>{
-                if(!sessionStorage.getItem('pe-analytical-fixture')){
-                    window.peTimeClock?.shutdown();
-                    install();location.reload();
-                }
-            });
             document.addEventListener('pe-time-change',()=>{
                 if(!sessionStorage.getItem('pe-analytical-fixture')||window.__analyticalResult)return;
                 const clock=window.peTimeClock,s=clock?.snapshot();
@@ -51,7 +28,25 @@ try{
                 window.__analyticalResult.state=JSON.parse(LZString.decompressFromBase64(window.exportGame()));
             });
         },{base,experimental,bank,countdown,seed});
-        await page.goto(url,{waitUntil:'domcontentloaded'}).catch(error=>{if(!String(error).includes('ERR_ABORTED'))throw error;});
+        await page.goto(url);
+        await page.waitForFunction(()=>window.peTimeClock&&window.exportGame);
+        await page.evaluate(({base,experimental,bank,countdown,seed})=>{
+            const g=base;
+            g.evolution={dna:1,membrane:{count:2},organelles:{count:5},nucleus:{count:4},eukaryotic_cell:{count:2},mitochondria:{count:1}};
+            g.tech.evo=5;
+            g.settings.expose=experimental;g.settings.peExperimentalOffline=experimental;
+            g.settings.pause=false;g.settings.at=0;
+            g.settings.peTime={version:2,bank,phase:0,session:null,report:null};
+            delete g.settings.peEvolutionMajor;
+            g.stats.current=Date.now()+60000;
+            g.event={t:countdown,l:false};g.seed=seed;
+            Object.assign(g.resource.RNA,{amount:10,max:120,delta:0,display:true,rate:1});
+            Object.assign(g.resource.DNA,{amount:0,max:140,delta:0,display:true,rate:1});
+            window.peTimeClock.shutdown();
+            localStorage.setItem('evolved',LZString.compressToUTF16(JSON.stringify(g)));
+            sessionStorage.setItem('pe-analytical-fixture','ready');
+        },{base,experimental,bank,countdown,seed});
+        await page.reload();
         await page.waitForFunction(()=>window.__analyticalResult?.state,{},{timeout:120000});
         const result=await page.evaluate(()=>window.__analyticalResult);
         assert.deepEqual(errors,[]);
