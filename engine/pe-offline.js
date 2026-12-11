@@ -43,18 +43,20 @@ export function predictOfflineRna(resource,delta,ticks){
 // An adapter's plan is pure and must cover every affected subsystem, or
 // return zero/one to request native replay. Never retry after execution:
 // a thrown execution may have mutated state, so the clock stops on error.
-export function createOfflineProgression({run,planEvolution=()=>1,advanceCivilization=()=>null}){
+export function createOfflineProgression({run,planEvolution=()=>1,advanceCivilization=()=>null,advanceEvolution=()=>null}){
     return {
         advance(available){
             if(!Number.isSafeInteger(available)||available<1)throw new RangeError('Invalid offline budget');
             const civilization=advanceCivilization(available);
             if(civilization?.ticks)return civilization;
+            const analytical=advanceEvolution(available);
+            if(analytical?.ticks)return analytical;
             const proposed=planEvolution(available);
             const ticks=Number.isSafeInteger(proposed)&&proposed>1&&proposed<=available?proposed:1;
             const mode=ticks>1?'evolution':'native';
             const quiet=ticks<available;
             const profile=run(ticks,quiet,ticks>1,true);
-            return {ticks,mode,quiet,nativeCalls:1,analyticalTicks:ticks-1,profile,...(mode==='native'&&civilization?.reason?{reason:civilization.reason}:{})};
+            return {ticks,mode,quiet,nativeCalls:1,analyticalTicks:ticks-1,profile,...(mode==='native'&&(analytical?.reason||civilization?.reason)?{reason:analytical?.reason||civilization.reason}:{})};
         }
     };
 }
@@ -240,4 +242,62 @@ export function projectEvolutionProduction(g,ticks,{multiplier,frozenInputs=fals
     }
     return {ok:processed>0||reason==='unlock',processed,reason,event,
         amounts:{RNA:r/S,DNA:d/S},regimes};
+}
+
+// Source-audited multiplier=1 subset of ordinary protoplasm. Be conservative
+// about special modifiers and all non-production writes. Never infer this
+// from a sampled tick or display rates.
+export function ordinaryEvolutionEligibility(g){
+    if(g?.race?.species!=='protoplasm')return 'not-evolution';
+    const race=g.race,tech=g.tech,city=g.city,civic=g.civic,resources=g.resource;
+    if(!tech||!city||!civic?.govern||!civic.foreign||!resources||!g.genes||!g.prestige)return 'missing-evolution-state';
+    if(['no_plasmid','untapped','rainbow_active','gloomy','floating','ascended','corruption','rejuvenated','suction_grip','intelligent','slaver','scavenger','servants','unfathomable','smoldering','heat_intolerance','chilled','cold_intolerance','high_pop','calm','hibernator','fasting','slow','hyper','decay','warlord','witch_hunter'].some(k=>race[k]))return 'special-evolution-race';
+    if(['antimatter','evil','magic'].includes(race.universe)||tech.world_control||g.genes.challenge>=2||g.pillars)return 'special-evolution-modifier';
+    if(!['Plasmid','AntiPlasmid','Supercoiled'].every(k=>g.prestige[k]?.count===0))return 'prestige-multiplier';
+    if(!Array.isArray(city.ptrait)||city.ptrait.some(k=>['trashed','mellow','ozone'].includes(k))||city.firestorm>0)return 'planet-modifier';
+    if(civic.govern.protest>0||civic.govern.scandal>0||civic.govern.type==='anarchy'&&!(resources.protoplasm?.amount<=10))return 'government-modifier';
+    for(let i=0;i<3;i++){const f=civic.foreign['gov'+i];if(!f||f.occ||f.anx||f.buy)return 'foreign-modifier';}
+    if(civic.garrison||g.portal?.carport||tech.queue&&g.queue?.display)return 'other-evolution-mechanic';
+    // Every non-production resource is already within native bounds and has
+    // no residual accounting; the final native tick will restore temp buffers
+    // and displayed rates for all resources. RNA and DNA must be tracked.
+    for(const [id,v] of Object.entries(resources)){
+        if(!v||!Number.isFinite(v.amount)||!Number.isFinite(v.max)||v.amount<0||v.max>=0&&v.amount>v.max||
+           v.delta!==undefined&&v.delta!==0||v.gen_d!==undefined&&v.gen_d!==0)return 'resource-bookkeeping';
+        if((id==='RNA'||id==='DNA')&&!(v.rate>0))return 'untracked-evolution-resource';
+    }
+    return null;
+}
+
+// Certified early-stage live adapter. Skip across stable mid checks, but
+// retain every long tick, every unlock tick, and the final visible tick.
+// The prefix and its native boundary are ONE synchronous clock operation;
+// never checkpoint or yield between them. The native tick recalculates
+// resource buffers, deltas/diffs, breakdown, callbacks and presentation.
+export function createAnalyticalEvolutionAdapter({getGlobal,getPhase,setPhase,getRatios,run,ready=()=>true,hasCallbacks=()=>false,diagnosticsActive=()=>false}){
+    return available=>{
+        const g=getGlobal();
+        if(g?.race?.species!=='protoplasm')return null;
+        if(!g.settings?.expose||g.settings.peExperimentalOffline!==true)return null;
+        if(!ready()||hasCallbacks()||diagnosticsActive())return {reason:'evolution-engine-not-ready'};
+        const why=ordinaryEvolutionEligibility(g);
+        if(why)return {reason:why};
+        const phase=getPhase(),{mid,long}=getRatios();
+        if(mid!==4||long!==20||!Number.isSafeInteger(available)||available<2||
+            !Number.isSafeInteger(phase)||phase<0||phase>=long)return {reason:'evolution-cadence'};
+        // Reserve one native tick. Mid caps are certified equal by the
+        // production projector; quiet mid affordability work is presentation.
+        const prefix=Math.min(available,long-phase)-1;
+        if(prefix<1)return {reason:'evolution-periodic-boundary'};
+        const plan=projectEvolutionProduction(g,prefix,{multiplier:1,frozenInputs:true});
+        if(!plan.ok||plan.processed<1)return {reason:plan.reason||'evolution-projection'};
+        const ticks=plan.processed+1;
+        const quiet=ticks<available;
+        // Only mutate after every precondition has succeeded. No retry.
+        g.resource.RNA.amount=plan.amounts.RNA;
+        g.resource.DNA.amount=plan.amounts.DNA;
+        setPhase(phase+plan.processed);
+        const profile=run(1,quiet,false,true);
+        return {ticks,mode:'evolution',quiet,nativeCalls:1,analyticalTicks:plan.processed,profile};
+    };
 }
