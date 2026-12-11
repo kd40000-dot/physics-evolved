@@ -252,7 +252,7 @@ export function ordinaryEvolutionEligibility(g){
     const race=g.race,tech=g.tech,city=g.city,civic=g.civic,resources=g.resource;
     if(!tech||!city||!civic?.govern||!civic.foreign||!resources||!g.genes||!g.prestige)return 'missing-evolution-state';
     if(['no_plasmid','untapped','rainbow_active','gloomy','floating','ascended','corruption','rejuvenated','suction_grip','intelligent','slaver','scavenger','servants','unfathomable','smoldering','heat_intolerance','chilled','cold_intolerance','high_pop','calm','hibernator','fasting','slow','hyper','decay','warlord','witch_hunter'].some(k=>race[k]))return 'special-evolution-race';
-    if(['antimatter','evil','magic'].includes(race.universe)||tech.world_control||g.genes.challenge>=2||g.pillars)return 'special-evolution-modifier';
+    if(['antimatter','evil','magic'].includes(race.universe)||tech.world_control||g.genes.challenge>=2||(g.pillars&&Object.keys(g.pillars).length>0))return 'special-evolution-modifier';
     if(!['Plasmid','AntiPlasmid','Supercoiled'].every(k=>g.prestige[k]?.count===0))return 'prestige-multiplier';
     if(!Array.isArray(city.ptrait)||city.ptrait.some(k=>['trashed','mellow','ozone'].includes(k))||city.firestorm>0)return 'planet-modifier';
     if(civic.govern.protest>0||civic.govern.scandal>0||civic.govern.type==='anarchy'&&!(resources.protoplasm?.amount<=10))return 'government-modifier';
