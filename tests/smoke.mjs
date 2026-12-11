@@ -960,10 +960,22 @@ try {
         const modes=initial.report.offlineModes;
         assert.ok(modes && Number.isSafeInteger(modes.native) && Number.isSafeInteger(modes.evolution));
         assert.equal(modes.native+modes.evolution+(modes.civilization||0),initial.report.nativeCalls+initial.report.analyticalTicks);
-        const breakdown=page.locator('.pe-offline-report details').filter({has:page.locator('summary',{hasText:'Simulation breakdown'})});
-        await breakdown.locator('summary').click();
+        const breakdownHeading=page.locator('.pe-offline-report summary').filter({hasText:/^Simulation breakdown$/});
+        assert.equal(await breakdownHeading.count(),1);
+        await breakdownHeading.click();
+        const breakdown=breakdownHeading.locator('..');
         const reportText=await breakdown.innerText();
-        for(const label of ['Native calls','Skipped ticks','Total ticks','Native replay','Evolution batch'])assert.ok(reportText.includes(label),'Missing offline report label: '+label);
+        for(const label of ['Native calls','Skipped ticks','Total ticks','Native replay','Evolution batch','Civilization batch'])assert.ok(reportText.includes(label),'Missing offline report label: '+label);
+        const rejections=Object.entries(initial.report.offlineRejections||{});
+        assert.ok(rejections.every(([reason,count])=>reason.length>0&&Number.isSafeInteger(count)&&count>0));
+        assert.ok(rejections.reduce((sum,[,count])=>sum+count,0)<=modes.native);
+        if(rejections.length){
+            const reasonsHeading=breakdown.locator('summary').filter({hasText:/^Native fallback reasons$/});
+            assert.equal(await reasonsHeading.count(),1);
+            await reasonsHeading.click();
+            const reasonText=await reasonsHeading.locator('..').innerText();
+            for(const [reason] of rejections)assert.ok(reasonText.includes(reason.replace(/-/g,' ')),'Missing fallback reason: '+reason);
+        }
         assert.equal(await page.locator('.pe-time-speed,.pe-time-reserve').count(),0);
         await page.locator('#topBar .pe-calendar-toggle').click();
         await page.evaluate(()=>window.peResourceDiagnostics.start(3));
