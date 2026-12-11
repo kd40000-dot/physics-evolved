@@ -195,6 +195,7 @@ export function createResourceTrace(){
         }else if(invalid.some(([id,r])=>!retired.has(id)||!Number.isFinite(r.amount)||!Number.isFinite(r.max)||segment.buffers?.[id]!==undefined)){p.partial++;reject('partial-match-inactive-invalid-buffer',details);}else p.matched++;
     }
     return {
+        isSampling(){return remaining>0;},
         experimentalEnabled(){return report.experimental.enabled;},
         startExperimental(count=480,replace=false){this.start(count);report.experimental.enabled=true;report.experimental.mode=replace?'replacement':'verify';},
         markProduction(g,getBuffers,context){if(active)active.production={before:amounts(g),buffers:getBuffers(),start:active.ops.length,context:context?.()};},

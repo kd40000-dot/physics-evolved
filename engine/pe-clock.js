@@ -31,7 +31,7 @@ export function finishReport(s,after,now){
         if(Number.isFinite(delta)&&Math.abs(delta)>1e-8&&(v.display||before?.display))changes.push({id,name:v.name,delta});
     }
     s.report={away:session.away,credited:session.credited,processed:session.processed,endedAt:now,changes,
-        processingMs:finite(session.processingMs),nativeCalls:finite(session.nativeCalls),analyticalTicks:finite(session.analyticalTicks),profile:session.profile||null,quietCalls:finite(session.quietCalls),offlineModes:session.offlineModes||null};
+        processingMs:finite(session.processingMs),nativeCalls:finite(session.nativeCalls),analyticalTicks:finite(session.analyticalTicks),profile:session.profile||null,quietCalls:finite(session.quietCalls),offlineModes:session.offlineModes||null,offlineRejections:session.offlineRejections||null};
     s.session=null;return s.report;
 }
 // The only analytical path currently supported is the initial RNA-only
@@ -70,7 +70,7 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
     setPhase(state.phase % Math.max(1,webWorker.longRatio||20));
     const base=()=>Math.max(1,loopTimers().webWorkerMainTimer);
     function beginSession(){
-        if(!state.session)state.session={before:snapshotResources(global),processed:0,away:0,credited:state.bank,processingMs:0,nativeCalls:0,analyticalTicks:0,quietCalls:0,offlineModes:{native:0,evolution:0},profile:{fastMs:0,midMs:0,longMs:0,callbackMs:0,fastCalls:0,midCalls:0,longCalls:0,dispatchMs:0}};
+        if(!state.session)state.session={before:snapshotResources(global),processed:0,away:0,credited:state.bank,processingMs:0,nativeCalls:0,analyticalTicks:0,quietCalls:0,offlineModes:{native:0,evolution:0,civilization:0},offlineRejections:{},profile:{fastMs:0,midMs:0,longMs:0,callbackMs:0,fastCalls:0,midCalls:0,longCalls:0,dispatchMs:0}};
         return state.session;
     }
     function addAway(elapsed){
@@ -147,6 +147,7 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
                         state.session.nativeCalls=finite(state.session.nativeCalls)+result.nativeCalls;
                         state.session.analyticalTicks=finite(state.session.analyticalTicks)+result.analyticalTicks;
                         const modes=state.session.offlineModes??={};modes[result.mode]=finite(modes[result.mode])+ticks;
+                        if(result.reason){const rejected=state.session.offlineRejections??={};rejected[result.reason]=finite(rejected[result.reason])+1;}
                         state.session.quietCalls=finite(state.session.quietCalls)+(quiet?1:0);
                         if(profile){const aggregate=state.session.profile??={};for(const key of ['fastMs','midMs','longMs','callbackMs','fastCalls','midCalls','longCalls'])aggregate[key]=finite(aggregate[key])+finite(profile[key]);aggregate.dispatchMs=finite(aggregate.dispatchMs)+dispatchMs;}
                     }
@@ -186,8 +187,9 @@ export function installTimeClock(run,{getGlobal,save,webWorker,atrack,loopTimers
         if(global.settings.pause||!wanted)stop();else start();
     }
     const api={
-        snapshot(){return {bank:state.bank,cap:CAP,speed:speed(),developerEnabled:Boolean(global.settings.expose),catchingUp,paused:Boolean(global.settings.pause),failed,
+        snapshot(){return {bank:state.bank,cap:CAP,speed:speed(),developerEnabled:Boolean(global.settings.expose),experimentalOffline:Boolean(global.settings.expose&&global.settings.peExperimentalOffline),catchingUp,paused:Boolean(global.settings.pause),failed,
             session:state.session?{away:state.session.away,credited:state.session.credited,processed:state.session.processed}:null,report:state.report};},
+        setExperimentalOffline(value){global.settings.peExperimentalOffline=Boolean(global.settings.expose&&value);checkpoint();notify();return global.settings.peExperimentalOffline;},
         setDeveloperSpeed(value){
             developerSpeed=global.settings.expose?developerMultiplier(value):1;
             budget=0;lastMono=performance.now();notify();return developerSpeed;

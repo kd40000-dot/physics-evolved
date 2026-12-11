@@ -594,6 +594,7 @@ path.write_text(s)
 import shutil
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-clock.js', Path(sys.argv[1]) / 'src/pe-clock.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-offline.js', Path(sys.argv[1]) / 'src/pe-offline.js')
+shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-civilization.js', Path(sys.argv[1]) / 'src/pe-civilization.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-calendar.js', Path(sys.argv[1]) / 'src/pe-calendar.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-population.js', Path(sys.argv[1]) / 'src/pe-population.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-industry.js', Path(sys.argv[1]) / 'src/pe-industry.js')
@@ -602,8 +603,8 @@ shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-solver
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-trace.js', Path(sys.argv[1]) / 'src/pe-resource-trace.js')
 path = Path(sys.argv[1]) / 'src/functions.js'
 s = path.read_text()
-s = "import { recordResourceOperation, verifyTrackedOperation } from './pe-resource-trace.js';\n" + s
-replace("export function modRes(res,val,notrack){", "export function modRes(res,val,notrack){\n    recordResourceOperation(res,val,notrack);\n    return verifyTrackedOperation(global, tmp_vars.resource, res, val, notrack, () => peNativeModRes(res,val,notrack));\n}\nfunction peNativeModRes(res,val,notrack){")
+s = "import { recordResourceOperation, verifyTrackedOperation } from './pe-resource-trace.js';\nimport { recordOfflineOperation } from './pe-civilization.js';\n" + s
+replace("export function modRes(res,val,notrack){", "export function modRes(res,val,notrack){\n    recordResourceOperation(res,val,notrack);\n    recordOfflineOperation(res,val,notrack);\n    return verifyTrackedOperation(global, tmp_vars.resource, res, val, notrack, () => peNativeModRes(res,val,notrack));\n}\nfunction peNativeModRes(res,val,notrack){")
 start = s.index('export function gameLoop(act){')
 end = s.index('// Computes the relative', start)
 s = s[:start] + """export function gameLoop(act){
@@ -634,7 +635,7 @@ replace("    var time_multiplier = 0.25;", "    var time_multiplier = 0.25 * per
 # The existing guarded RNA-only batch now uses the independent solver
 # for its final amount. Keep modRes's native delta/buffer bookkeeping,
 # diffCalc, and all periodic dispatchers intact. No civilization skips.
-s = "import { createOfflineProgression, predictOfflineRna } from './pe-offline.js';\n" + s
+s = "import { createOfflineProgression, predictOfflineRna } from './pe-offline.js';\nimport { createCivilizationAdapter } from './pe-civilization.js';\n" + s
 replace("            modRes('RNA',global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier);", "            const peRnaDelta = global.evolution['organelles'].count * rna_multiplier * global_multiplier * time_multiplier;\n            const peRnaPrediction = periods > 1 ? predictOfflineRna(global.resource.RNA, peRnaDelta / periods, periods) : null;\n            modRes('RNA', peRnaDelta);\n            if (peRnaPrediction !== null) global.resource.RNA.amount = peRnaPrediction;")
 
 replace("    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){", "    if (peReplayQuiet) return; // Numeric rates above remain authoritative.\n    let el = $(`#res${res} .diff`);\n    if (global.race['decay']){")
@@ -656,7 +657,7 @@ replace("} else { fastLoop(); }", "} else {\n            peResourceTrace.begin(g
 
 start = s.index('if (window.Worker){\n    webWorker.w = new Worker("evolve/evolve.js");')
 end = s.index('resourceAlt();', start)
-s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, offline: createOfflineProgression({ run: peRunClock, planEvolution: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()) }), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
+s = s[:start] + "installTimeClock(peRunClock, { getGlobal: () => global, save, webWorker, atrack, loopTimers, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, offline: createOfflineProgression({ run: peRunClock, advanceCivilization: createCivilizationAdapter({ getGlobal: () => global, getPhase: () => loopTick, setPhase: value => { loopTick=value; }, getRatios: () => ({mid:webWorker.midRatio,long:webWorker.longRatio}), run: peRunClock, hasCallbacks: peHasCallbacks, ready: () => !firstRun && webWorker.s, diagnosticsActive: () => peResourceTrace.isSampling() }), planEvolution: limit => firstRun ? 1 : planLinearEvolutionBatch(global, loopTick, webWorker.midRatio, webWorker.longRatio, limit, peHasCallbacks()) }), onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']) });\n\n" + s[end:]
 start = s.index('    const currentTimestamp = date.valueOf();')
 end = s.index("    if (global.race.species !== 'protoplasm' && (global.stats.days + global.stats.tdays)", start)
 s = s[:start] + "    // The reserve clock checkpoints complete ticks at real-time intervals.\n" + s[end:]

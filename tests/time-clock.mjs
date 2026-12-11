@@ -59,7 +59,7 @@ assert.equal(count,8);assert.equal(clock.snapshot().speed,1);assert.equal(clock.
 assert.equal(saved.settings.peTime.phase,8);
 assert.equal(runCalls,2);assert.equal(quietCalls,1);
 assert.equal(clock.snapshot().report.nativeCalls,2);assert.equal(clock.snapshot().report.analyticalTicks,6);
-assert.deepEqual(clock.snapshot().report.offlineModes,{native:0,evolution:8});
+assert.deepEqual(clock.snapshot().report.offlineModes,{native:0,evolution:8,civilization:0});
 assert.equal(clock.snapshot().report.quietCalls,1);
 assert.equal(clock.snapshot().report.profile.fastCalls,2);
 assert.equal(clock.snapshot().report.profile.fastMs,4);

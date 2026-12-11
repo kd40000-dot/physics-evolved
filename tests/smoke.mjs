@@ -959,7 +959,7 @@ try {
         assert.match(await page.locator('.pe-offline-report').innerText(),/Processing time/);
         const modes=initial.report.offlineModes;
         assert.ok(modes && Number.isSafeInteger(modes.native) && Number.isSafeInteger(modes.evolution));
-        assert.equal(modes.native+modes.evolution,initial.report.nativeCalls+initial.report.analyticalTicks);
+        assert.equal(modes.native+modes.evolution+(modes.civilization||0),initial.report.nativeCalls+initial.report.analyticalTicks);
         const breakdown=page.locator('.pe-offline-report details').filter({has:page.locator('summary',{hasText:'Simulation breakdown'})});
         await breakdown.locator('summary').click();
         const reportText=await breakdown.innerText();

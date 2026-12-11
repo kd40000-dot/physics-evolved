@@ -5,7 +5,7 @@
 import { compileIndependentResourceStep } from './pe-resource-solver.js';
 
 export const OFFLINE_POLICY = Object.freeze({
-    version: 5,
+    version: 6,
     resourceModel: 'fixed-ordered-operations',
     storage: 'native-per-tick',
     depletion: 'stop-before-failed-consumption',
@@ -43,10 +43,12 @@ export function predictOfflineRna(resource,delta,ticks){
 // An adapter's plan is pure and must cover every affected subsystem, or
 // return zero/one to request native replay. Never retry after execution:
 // a thrown execution may have mutated state, so the clock stops on error.
-export function createOfflineProgression({run,planEvolution=()=>1}){
+export function createOfflineProgression({run,planEvolution=()=>1,advanceCivilization=()=>null}){
     return {
         advance(available){
             if(!Number.isSafeInteger(available)||available<1)throw new RangeError('Invalid offline budget');
+            const civilization=advanceCivilization(available);
+            if(civilization)return civilization;
             const proposed=planEvolution(available);
             const ticks=Number.isSafeInteger(proposed)&&proposed>1&&proposed<=available?proposed:1;
             const mode=ticks>1?'evolution':'native';
