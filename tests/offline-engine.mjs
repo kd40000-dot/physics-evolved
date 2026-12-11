@@ -19,7 +19,7 @@ assert.equal(planResourceInterval(resources,[{id:'unknown',delta:1}],10).ok,fals
 assert.equal(planResourceInterval({Bad:{amount:1,max:NaN}},[],10).ok,false);
 assert.equal(predictOfflineRna({amount:95,max:100},3,100000),100);
 assert.equal(predictOfflineRna({amount:5,max:100},-3,4),null);
-assert.equal(OFFLINE_POLICY.population,'native');
+assert.equal(OFFLINE_POLICY.population,'isolated-citizen-growth-and-detached-event-planner');
 let calls=[];
 const run=(...args)=>{calls.push(args);return {fastCalls:1};};
 const native=createOfflineProgression({run});
