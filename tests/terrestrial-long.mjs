@@ -12,11 +12,11 @@ const end=native.indexOf("\n        if (!global.race['cataclysm'] && !global.rac
 assert.ok(start>0&&end>start);
 const body=native.slice(start,end).replace('            setWeather();','            return true;').replaceAll('global.','g.').replaceAll('Math.rand(','random(').replace('traits.darkness.vars()[0]','darkness()');
 const calendarDay=new Function('g','{orbitLength,random,darkness}',body+'\nreturn false;');
-let seed=1643;
+let seed=1643,scheduleSeed=1643;
 const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n);};
 function randomAt(domain,day,index){
     let h=2166136261;
-    for(const c of domain+'|'+day+'|'+index+'|'+seed)h=Math.imul(h^c.charCodeAt(0),16777619);
+    for(const c of domain+'|'+day+'|'+index+'|'+scheduleSeed)h=Math.imul(h^c.charCodeAt(0),16777619);
     h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;
     return (h>>>0)/4294967296;
 }
@@ -59,7 +59,7 @@ for(let i=0;i<2000;i++){
     // Set actual season consistent with the day to avoid an artificial
     // invalid start, and retain a reproducible keyed random schedule.
     g.city.calendar.season=Math.floor((g.city.calendar.day-1)/30);
-    const snapshot=JSON.stringify(g),p=planOrdinaryLongRegime(g,{...opts,ticks,phase});
+    scheduleSeed=seed;const snapshot=JSON.stringify(g),p=planOrdinaryLongRegime(g,{...opts,ticks,phase});
     assert.ok(p.ok,p.reason);const expected=reference(g,ticks,phase);
     assert.equal(p.processed,expected.processed);assert.equal(p.days,expected.days);
     assert.deepEqual(p.calendar,expected.state.city.calendar);
