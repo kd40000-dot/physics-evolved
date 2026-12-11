@@ -257,7 +257,7 @@ export function ordinaryEvolutionEligibility(g){
     if(!Array.isArray(city.ptrait)||city.ptrait.some(k=>['trashed','mellow','ozone'].includes(k))||city.firestorm>0)return 'planet-modifier';
     if(civic.govern.protest>0||civic.govern.scandal>0||civic.govern.type==='anarchy'&&!(resources.protoplasm?.amount<=10))return 'government-modifier';
     for(let i=0;i<3;i++){const f=civic.foreign['gov'+i];if(!f||f.occ||f.anx||f.buy)return 'foreign-modifier';}
-    if(civic.garrison||g.portal?.carport||tech.queue&&g.queue?.display)return 'other-evolution-mechanic';
+    if(civic.garrison&&civic.garrison.workers<civic.garrison.max||g.portal?.carport||tech.queue&&g.queue?.display)return 'other-evolution-mechanic';
     // Every non-production resource is already within native bounds and has
     // no residual accounting; the final native tick will restore temp buffers
     // and displayed rates for all resources. RNA and DNA must be tracked.
@@ -269,12 +269,14 @@ export function ordinaryEvolutionEligibility(g){
     return null;
 }
 
-// Certified early-stage live adapter. Skip across stable mid checks, but
-// retain every long tick, every unlock tick, and the final visible tick.
+// Certified early-stage live adapter. The caller must own native dispatch,
+// and certify the non-event long-loop side effects before skipping days.
 // The prefix and its native boundary are ONE synchronous clock operation;
 // never checkpoint or yield between them. The native tick recalculates
 // resource buffers, deltas/diffs, breakdown, callbacks and presentation.
-export function createAnalyticalEvolutionAdapter({getGlobal,getPhase,setPhase,getRatios,run,ready=()=>true,hasCallbacks=()=>false,diagnosticsActive=()=>false}){
+export function createAnalyticalEvolutionAdapter({getGlobal,getPhase,setPhase,getRatios,run,ready=()=>true,hasCallbacks=()=>false,diagnosticsActive=()=>false,
+    longSkipReady=()=>false,skipLongBookkeeping=()=>{},random=()=>NaN,runBoundary=(decision,quiet)=>run(1,quiet,false,true)}){
+    const scheduleKey='peEvolutionMajor';
     return available=>{
         const g=getGlobal();
         if(g?.race?.species!=='protoplasm')return null;
@@ -285,19 +287,62 @@ export function createAnalyticalEvolutionAdapter({getGlobal,getPhase,setPhase,ge
         const phase=getPhase(),{mid,long}=getRatios();
         if(mid!==4||long!==20||!Number.isSafeInteger(available)||available<2||
             !Number.isSafeInteger(phase)||phase<0||phase>=long)return {reason:'evolution-cadence'};
-        // Reserve one native tick. Mid caps are certified equal by the
-        // production projector; quiet mid affordability work is presentation.
-        const prefix=Math.min(available,long-phase)-1;
+        let allowLong=longSkipReady(g)===true;
+        const eligibleEvent=!g.race.seeded||!!g.race.chose;
+        const countdown=g.event?.t;
+        if(eligibleEvent&&(!Number.isSafeInteger(countdown)||countdown<0))allowLong=false;
+        // First project all possible production, reserving a native tick for
+        // the actual boundary. Never skip a pending unlock.
+        let prefix=(allowLong?available:Math.min(available,long-phase))-1;
         if(prefix<1)return {reason:'evolution-periodic-boundary'};
-        const plan=projectEvolutionProduction(g,prefix,{multiplier:1,frozenInputs:true});
+        let plan=projectEvolutionProduction(g,prefix,{multiplier:1,frozenInputs:true});
         if(!plan.ok||plan.processed<1)return {reason:plan.reason||'evolution-projection'};
-        const ticks=plan.processed+1;
+        let ticks=plan.processed+1,scheduled=null;
+        if(allowLong&&eligibleEvent){
+            const old=g.settings[scheduleKey];
+            const valid=old?.countdown===countdown&&Number.isSafeInteger(old.eventCheck)&&old.eventCheck>=1&&old.eventCheck<=Math.max(1,countdown);
+            const eventCheck=valid?old.eventCheck:sampleCountdownEvent(countdown,random());
+            if(eventCheck===null){
+                // No reliable isolated RNG. Keep the next long loop native.
+                allowLong=false;
+                const bounded=Math.min(ticks,long-phase);
+                if(bounded<2)return {reason:'evolution-rng'};
+                if(bounded!==ticks){ticks=bounded;plan=projectEvolutionProduction(g,ticks-1,{multiplier:1,frozenInputs:true});}
+            }else{
+                scheduled={countdown,eventCheck};
+                const event=planCountdownEvent({countdown,eventCheck,phase,ticks,long});
+                if(!event.ok)return {reason:event.reason};
+                if(event.eventTick!==null&&event.eventTick<ticks){
+                    ticks=event.eventTick;
+                    if(ticks<2)return {reason:'evolution-event-boundary'};
+                    plan=projectEvolutionProduction(g,ticks-1,{multiplier:1,frozenInputs:true});
+                }
+            }
+        }
+        if(!plan.ok||plan.processed!==ticks-1||ticks<2)return {reason:'evolution-prefix-disagreement'};
+        const cadence=projectLoopCadence(phase,ticks-1,mid,long);
+        if(!cadence)return {reason:'evolution-phase-overflow'};
+        if(!allowLong&&cadence.longCalls)return {reason:'evolution-uncertified-long-loop'};
+        const finalLong=(cadence.phase+1)%long===0;
+        const decision=scheduled&&finalLong?scheduled.eventCheck===cadence.longCalls+1:null;
+        if(scheduled&&scheduled.eventCheck<=cadence.longCalls)return {reason:'evolution-event-crossed'};
         const quiet=ticks<available;
-        // Only mutate after every precondition has succeeded. No retry.
+        // Mutations start here. The native long-loop wrapper clears the
+        // schedule whenever it runs an unscheduled random check.
         g.resource.RNA.amount=plan.amounts.RNA;
         g.resource.DNA.amount=plan.amounts.DNA;
-        setPhase(phase+plan.processed);
-        const profile=run(1,quiet,false,true);
+        if(cadence.longCalls){
+            if(scheduled)g.event.t=countdown-cadence.longCalls;
+            skipLongBookkeeping(cadence.longCalls);
+        }
+        setPhase(cadence.phase);
+        const profile=runBoundary(decision,quiet);
+        if(getGlobal()===g){
+            const checks=cadence.longCalls+(finalLong?1:0);
+            if(scheduled&&decision!==true&&g.event.t===countdown-checks&&scheduled.eventCheck>checks)
+                g.settings[scheduleKey]={countdown:g.event.t,eventCheck:scheduled.eventCheck-checks};
+            else delete g.settings[scheduleKey];
+        }
         return {ticks,mode:'evolution',quiet,nativeCalls:1,analyticalTicks:plan.processed,profile};
     };
 }
