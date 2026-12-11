@@ -67,3 +67,54 @@ for(let i=0;i<2000;i++){
 }
 assert.equal(compileOrdinaryTerrestrialRates({frozenInputs:true}).ok,false);
 console.log('Pinned native terrestrial rate kernels:',checked,'exact operation comparisons passed; partial coverage only');
+
+const {ordinaryFarm,ordinaryWeatherMorale,ordinaryMoraleTail}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const jobs=execFileSync('git',['show','HEAD:src/jobs.js'],{cwd:new URL('../upstream/',import.meta.url),encoding:'utf8',maxBuffer:4*1024*1024});
+const farmerStart=jobs.indexOf('export function farmerValue(farm,servant){');
+const farmerEnd=jobs.indexOf('export function loadFoundry(',farmerStart);
+assert.ok(farmerStart>=0&&farmerEnd>farmerStart);
+const farmerSource=jobs.slice(farmerStart,farmerEnd).replace('export function','function');
+const weatherStart=native.indexOf('let weather_multiplier = 1;',native.indexOf('// Consumption'));
+const weatherEnd=native.indexOf("if (global.race['forager'])",weatherStart);
+assert.ok(weatherStart>=0&&weatherEnd>weatherStart);
+const weatherSource=native.slice(weatherStart,weatherEnd);
+const farmSource=block("let farmers = workerScale(global.civic.farmer.workers,'farmer');","food_base += (food * virgo * weather_multiplier * mill_multiplier * q_multiplier * production('psychic_boost','Food'));");
+const seasonStart=native.indexOf("if (global.city.calendar.season === 0 && global.city.calendar.year > 0)");
+const seasonEnd=native.indexOf("if (global.race['cheese'])",seasonStart);
+assert.ok(seasonStart>=0&&seasonEnd>seasonStart);
+const seasonSource=native.slice(seasonStart,seasonEnd);
+const weatherMoraleSource=block('let weather_morale = 0;',"morale += global.race['submerged'] ? 0 : weather_morale;");
+const tailStart=native.indexOf("if (global.civic.govern.type === 'anarchy'){\n            stress /= 2;");
+const tailEnd=native.indexOf("if (global.race['lazy']",tailStart);
+assert.ok(tailStart>=0&&tailEnd>tailStart);
+const tailSource=native.slice(tailStart,tailEnd);
+let further=0;
+for(let i=0;i<2000;i++){
+    const f={workers:rnd(50),farmCount:rnd(40),farmerImpact:frac(),agriculture:rnd(10),hoe:rnd(5),biome:frac(),trait:frac(),
+        millCount:rnd(30),millOn:0,temp:rnd(3),weather:rnd(3),virgo:frac(),quarantine:frac(),psychic:frac()};
+    f.millOn=rnd(f.millCount+1);
+    const season={season:rnd(4),year:rnd(20),temp:f.temp,weather:f.weather,wind:rnd(3)};
+    const g={race:{},tech:{agriculture:f.agriculture,hoe:f.hoe},city:{calendar:season,ptrait:[],biome:'grassland',
+        farm:{count:f.farmCount},mill:{count:f.millCount,on:f.millOn},morale:{}},civic:{farmer:{workers:f.workers,impact:f.farmerImpact}}};
+    const context={global:g,biomes:{grassland:{vars:()=>[f.biome]}},racialTrait:()=>f.trait,workerScale:x=>x,jobScale:x=>x,
+        breakdown:{p:{Food:{}}},jobName:x=>x,loc:x=>x,virgo:f.virgo,q_multiplier:f.quarantine,production:()=>f.psychic};
+    const expected=run(farmerSource+'\n'+weatherSource+'\nlet food_base=0;\n'+farmSource+
+        '\nreturn {foodBase:food_base,farmers,farmhands,weatherMultiplier:weather_multiplier,millMultiplier:mill_multiplier};',context);
+    assert.deepEqual(ordinaryFarm(f),expected);
+    run('let morale=100;\n'+seasonSource+'\n'+weatherMoraleSource,{global:g});
+    assert.deepEqual(ordinaryWeatherMorale(season),{season:g.city.morale.season,weather:g.city.morale.weather});
+    const m={moraleBeforeStress:80+rnd(100),rawStress:-frac()*30,anarchy:!!rnd(2),taxRate:rnd(80),baseCap:100+rnd(40),monuments:rnd(20),
+        joylessLevel:rnd(5),globalMultiplier:frac(),foreignAnnexations:rnd(4),protestAndFatigue:rnd(50)};
+    Object.assign(g,{space:{},tauceti:{},portal:{},eden:{},stats:{achieve:{joyless:{l:m.joylessLevel}}}});
+    g.tech={monuments:m.monuments};g.city.amphitheatre={count:m.baseCap-100};
+    Object.assign(g.civic,{govern:{type:m.anarchy?'anarchy':'democracy',fr:0},taxes:{tax_rate:m.taxRate},
+        foreign:Object.fromEntries([0,1,2].map(j=>['gov'+j,{anx:j<m.foreignAnnexations}])),
+        garrison:{protest:m.protestAndFatigue,fatigue:0}});
+    const nativeTail=run('let morale=initial,stress=initialStress,moraleCap;\n'+tailSource+
+        '\nreturn {stress,tax:global.city.morale.tax,warmonger:global.city.morale.warmonger,cap:global.city.morale.cap,potential:global.city.morale.potential,current:global.city.morale.current,globalMultiplier:global_multiplier};',
+        {global:g,initial:m.moraleBeforeStress,initialStress:m.rawStress,global_multiplier:m.globalMultiplier,
+            govActive:()=>0,geckoFathom:0,p_on:{},int_on:{},support_on:{},breakdown:{p:{Global:{}}},loc:x=>x});
+    assert.deepEqual(ordinaryMoraleTail(m),nativeTail);
+    further+=3;
+}
+console.log('Pinned native farm, weather morale and final morale map:',further,'additional exact comparisons passed');
