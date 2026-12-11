@@ -37,7 +37,9 @@ jobs:
       - name: Compare analytical evolution with pinned native source
         run: node tests/evolution-projection.mjs
       - name: Compare ordinary terrestrial rates with pinned native source
-        run: node tests/terrestrial.mjs
+        run: |
+          node tests/terrestrial.mjs
+          node tests/terrestrial-timers.mjs
       - name: Validate shared native rules and adapters
         run: |
           python3 scripts/patch_engine.py upstream
