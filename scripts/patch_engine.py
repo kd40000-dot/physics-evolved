@@ -597,6 +597,7 @@ shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-offline.js', Pa
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-calendar.js', Path(sys.argv[1]) / 'src/pe-calendar.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-population.js', Path(sys.argv[1]) / 'src/pe-population.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-industry.js', Path(sys.argv[1]) / 'src/pe-industry.js')
+shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-queue.js', Path(sys.argv[1]) / 'src/pe-queue.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-solver.js', Path(sys.argv[1]) / 'src/pe-resource-solver.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-trace.js', Path(sys.argv[1]) / 'src/pe-resource-trace.js')
 path = Path(sys.argv[1]) / 'src/functions.js'
@@ -731,6 +732,14 @@ s = s[:craft_start] + '                let volume = foundryVolume(global.resourc
 for fuel_res, cost in [('[fuel_config.l_type]', 'l_cost'), ('.Coal', 'c_cost'), ('.Oil', 'o_cost')]:
     replace('Math.max(0, Math.floor(global.resource' + fuel_res + '.amount / (fuel_config.' + cost + ' * time_multiplier)))', 'fuelOperable(global.resource' + fuel_res + '.amount,fuel_config.' + cost + ',time_multiplier)')
 s = "import { foundryVolume, fuelOperable } from './pe-industry.js';\n" + s
+# Reuse the exact ordinary resource affordability predicate in native actions.
+# All special costs, cap checks, and execution remain native.
+queue_actions = Path(sys.argv[1]) / 'src/actions.js'
+queue_source = queue_actions.read_text()
+queue_anchor = 'if (testCost > Number(global.resource[f_res].amount) || (global.resource[f_res].max >= 0 && testCost > global.resource[f_res].max)){'
+assert queue_source.count(queue_anchor) == 1
+queue_source = queue_source.replace(queue_anchor, 'if (!ordinaryCostAffordable(global.resource[f_res],testCost)){', 1)
+queue_actions.write_text("import { ordinaryCostAffordable } from './pe-queue.js';\n" + queue_source)
 # Collect dispatcher timings only for offline work. Keep tick accounting
 # independent of timing and preserve native callback order.
 replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nlet peReplayProfile = null;")
