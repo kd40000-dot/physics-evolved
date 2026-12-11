@@ -1,0 +1,87 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+// Concrete detached ordinary civilization projection. The modeled fields
+// are written only into a cloned save. Full native-state parity has not
+// yet been demonstrated; this module must never debit a live clock.
+import {resolveOrdinarySporgarContext} from './pe-terrestrial-context.js';
+import {compileFungalEconomy} from './pe-terrestrial-economy.js';
+import {planGuardedResourceWindow} from './pe-terrestrial-window.js';
+import {planTerrestrialTimers} from './pe-terrestrial-timers.js';
+
+export const SPORGAR_UNMODELED=Object.freeze([
+    'mid-loop-capacity-and-workforce-reconciliation',
+    'long-loop-calendar-weather-market-and-events',
+    'native-unlock-and-queue-effects',
+    'complete-native-bookkeeping-and-external-state'
+]);
+
+export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,frozenExternal=false,mid=4,long=20,midStateCertificate=null}={}){
+    const fail=(reason,extra={})=>({ok:false,processed:0,reason,completeState:false,liveEligible:false,...extra});
+    if(!Number.isSafeInteger(ticks)||ticks<1||!Number.isSafeInteger(phase)||phase<0||
+        mid!==4||long!==20||phase>=long||!Number.isSafeInteger(phase+ticks))return fail('invalid-cadence');
+    const resolved=resolveOrdinarySporgarContext(g,{astroSign,summerEvent,frozenExternal});
+    if(!resolved.ok)return fail(resolved.reason);
+    const model=compileFungalEconomy(g,resolved.context);
+    if(!model.ok)return fail(model.reason);
+    // Calendar/weather/random changes still require a native long loop.
+    // Until a complete mid-loop certificate exists, default to the next
+    // mid boundary too. A research/test caller can supply a bounded
+    // certificate, but this projection is still explicitly not live-safe.
+    const horizons=[{domain:'long-loop',safeTicks:long-phase-1}];
+    const midLimit=mid-phase%mid-1;
+    if(midStateCertificate===null)horizons.push({domain:'mid-loop',safeTicks:midLimit});
+    else{
+        const c=midStateCertificate;
+        if(c?.ok!==true||!Number.isSafeInteger(c.safeTicks)||c.safeTicks<0||c.safeTicks>ticks||
+            c.sourceDerived!==true||c.noOtherStateWrites!==true)return fail('uncertified-mid-loop');
+        horizons.push({domain:'mid-certificate',safeTicks:c.safeTicks});
+    }
+    const timer=planTerrestrialTimers(g,ticks,phase,{mid,long,frozenInputs:true});
+    if(!timer.ok)return fail(timer.reason);
+    horizons.push({domain:'timers',safeTicks:timer.safeTicks,events:timer.events});
+    let limit=Math.min(ticks,...horizons.map(h=>h.safeTicks));
+    if(limit<1)return fail('native-boundary',{boundaries:horizons.filter(h=>h.safeTicks===limit)});
+    const resources=planGuardedResourceWindow({resources:model.resources,operations:model.operations,guards:model.guards,
+        ticks:limit,frozenInputs:true,completeOperations:true});
+    if(!resources.ok)return fail(resources.reason);
+    if(resources.processed<limit){limit=resources.processed;horizons.push({domain:'resource-guard',safeTicks:limit,reason:resources.reason});}
+    // Re-evaluate the independent timer projection on the SAME committed
+    // prefix, so no subsystem progresses past a resource boundary.
+    const aligned=planTerrestrialTimers(g,limit,phase,{mid,long,frozenInputs:true});
+    if(!aligned.ok||aligned.processed!==limit)return fail('timer-prefix-disagreement');
+    const state=structuredClone(g);
+    for(const [id,amount] of Object.entries(resources.amounts))state.resource[id].amount=amount;
+    for(const [id,v] of Object.entries(aligned.foreign))Object.assign(state.civic.foreign[id],v);
+    if(aligned.pet)Object.assign(state.race.pet,aligned.pet);
+    // Known constant derived fields, independent of how many fast ticks
+    // were projected. Rate accounting is safe only when each tracked
+    // resource starts with a cleared delta (the native fast-loop invariant).
+    const {morale,context}=resolved, d=model.derived;
+    Object.assign(state.city.morale,{current:morale.current,potential:morale.potential,cap:morale.cap,
+        stress:morale.stress,tax:morale.tax,warmonger:morale.warmonger,season:morale.season,weather:morale.weather,
+        entertain:morale.entertainment,unemployed:morale.unemployed});
+    state.city.power_total=d.supply;
+    state.city.power=d.supply-Object.entries(context.powered).reduce((sum,[id,n])=>sum+n*(id==='wardenclyffe'?2:1),0);
+    if(state.city.sawmill)state.city.sawmill.psaw=d.psaw;
+    if(state.city.rock_quarry)state.city.rock_quarry.cnvay=d.quarryCnvay;
+    if(state.city.cement_plant&&d.cementCnvay!==undefined)state.city.cement_plant.cnvay=d.cementCnvay;
+    if(state.city.mine){state.city.mine.cpow=d.cpow;state.city.mine.ipow=d.ipow;}
+    if(state.city.coal_mine&&d.coalCpow!==undefined)state.city.coal_mine.cpow=d.coalCpow;
+    if(state.city.metal_refinery&&d.aluminium){
+        state.city.metal_refinery.cnvay=d.aluminium.cnvay;
+        if(state.city.rock_quarry)state.city.rock_quarry.almcvy=d.aluminium.cnvay;
+        if(d.aluminium.pwr!==null)state.city.metal_refinery.pwr=d.aluminium.pwr;
+    }
+    const net={};
+    for(const {id,delta} of model.operations)net[id]=(net[id]??0)+delta;
+    for(const [id,delta] of Object.entries(net)){
+        const before=g.resource[id],r=state.resource[id];
+        if(before.delta===0&&(before.rate>0||before.rate===0&&before.max===-1)){
+            r.diff=+(delta/.25).toFixed(2);r.delta=0;
+        }
+    }
+    // Return phase separately. A future clock transaction must own phase,
+    // persistence and elapsed debit together with native final dispatch.
+    return {ok:true,processed:limit,phase:(phase+limit)%long,projectedState:state,
+        boundaries:horizons.filter(h=>h.safeTicks===limit),resourceWork:{probes:resources.projectionProbes,guardChecks:resources.guardChecks},
+        completeState:false,liveEligible:false,missingCoverage:[...SPORGAR_UNMODELED]};
+}
