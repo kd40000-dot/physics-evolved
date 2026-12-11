@@ -2,7 +2,7 @@
 // Offline progression is a separate policy layer, not a faster live clock.
 // Only a subsystem adapter with explicit coverage can consume an interval.
 // Native fallback is mandatory until all affected state has an offline model.
-import { compileIndependentResourceStep } from './pe-resource-solver.js';
+import { compileIndependentResourceStep, compileExactIndependentResourceStep } from './pe-resource-solver.js';
 
 export const OFFLINE_POLICY = Object.freeze({
     version: 7,
@@ -101,15 +101,17 @@ export function planAnalyticalWindow({available,resources,operations,certificate
     if(limit===0)return fail('native-boundary',{boundaries:boundaries()});
     // The native resource primitive is a discrete map, not an ODE. Preserve
     // operation order, clipping and depletion; no extrapolated UI rates.
-    const plan=planResourceInterval(resources,operations,limit);
-    if(!plan.ok)return fail('resource-boundary',{detail:plan.reason||null});
+    let plan;
+    try{plan=compileExactIndependentResourceStep(resources,operations).advance(limit);}
+    catch(error){return fail('resource-boundary',{detail:String(error.message||error)});}
+    if(plan.processed<1)return fail('resource-boundary',{detail:plan.reason||null});
     if(plan.processed<limit){
         limit=plan.processed;
         horizons.push({domain:'resources',safeTicks:limit,reason:plan.reason||'resource-boundary'});
     }
     return {ok:true,processed:limit,amounts:plan.amounts,boundaries:boundaries(),
         resourceWork:{analyticalResourceTicks:plan.analyticalResourceTicks,
-            iterativeResourceSteps:plan.attemptedIterativeResourceSteps}};
+            iterativeResourceSteps:plan.attemptedIterativeResourceSteps,projectionProbes:plan.projectionProbes}};
 }
 
 // Source-derived detached projections. Pinned upstream main.js dispatcher,
