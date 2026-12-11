@@ -134,3 +134,62 @@ export function ordinaryMoraleTail({moraleBeforeStress,rawStress,anarchy,taxRate
     if(![stress,tax,warmonger,cap,potential,morale,multiplier].every(Number.isFinite))return null;
     return {stress,tax,warmonger,cap,potential,current:morale,globalMultiplier:multiplier};
 }
+
+// Fungal food production (main.js 3444-3470). Native compost consumes wood
+// BEFORE lumber income, so net rates alone cannot certify throughput.
+// Inputs are native-resolved factors; preserve multiplication order.
+export function detritivoreCompost({lumber,operating,compostTech,traitPercent,biome=1,trashed=1,psychic=1,freeFuel=false}={}){
+    if(![lumber,traitPercent,biome,trashed,psychic].every(number)||
+        ![operating,compostTech].every(count)||typeof freeFuel!=='boolean')return null;
+    const active=freeFuel?operating:Math.min(operating,Math.floor(lumber/0.125));
+    const woodDelta=freeFuel?0:-(active*0.5*0.25);
+    let foodBase=active*(1.2+compostTech*(traitPercent/100));
+    foodBase*=biome;foodBase*=trashed;foodBase*=psychic;
+    return number(foodBase)?{active,woodDelta:woodDelta||0,foodBase,
+        minimumLumber:freeFuel?0:active*0.125}:null;
+}
+// Parasite consumption excludes a resolved number of soldiers, and
+// Sporgar's fungal traits constrain reproduction by weather and wind.
+export function fungalPopulationFactors({soldiers,parasiteSoldiers=0,parasite=false,spongy=false,
+    weather,wind,isolation=false,cataclysm=false,orbitDecayed=false}={}){
+    if(![soldiers,parasiteSoldiers].every(number)||![weather,wind].every(count)||
+        weather>2||wind>2||![parasite,spongy,isolation,cataclysm,orbitDecayed].every(x=>typeof x==='boolean'))return null;
+    return {consumingSoldiers:parasite&&!isolation?Math.max(0,soldiers-parasiteSoldiers):soldiers,
+        growthAllowed:!(spongy&&weather===0)&&!(parasite&&wind===0&&!cataclysm&&!orbitDecayed),
+        extraGarrisonCapacity:parasite&&!isolation?parasiteSoldiers:0};
+}
+// Exact dyadic lumber model for a single fixed compost throughput regime.
+// The rest of the economy must certify that lumber income is the only
+// subsequent lumber operation and all inputs/other resources are frozen.
+// End BEFORE throughput changes; caller re-solves Food and Wood together.
+export function planCompostLumberWindow(input,ticks){
+    const fail=reason=>({ok:false,processed:0,reason});
+    if(input?.frozenInputs!==true||input?.soleLumberOperations!==true||
+        !Number.isSafeInteger(ticks)||ticks<1)return fail('uncertified-compost');
+    const {lumber,lumberMax,lumberIncome}=input;
+    const compost=detritivoreCompost(input);
+    if(!compost||![lumberMax,lumberIncome].every(number)||lumber>lumberMax)return fail('invalid-compost');
+    const S=1048576,B=2**45;
+    const units=x=>Number.isSafeInteger(x*S)&&Math.abs(x*S)<=B?x*S:null;
+    const x=units(lumber),cap=units(lumberMax),income=units(lumberIncome),cost=units(-compost.woodDelta);
+    if([x,cap,income,cost].some(v=>v===null)||cap===0)return fail('non-exact-compost-grid');
+    // Native temporary buffer reduced by the wood consumption.
+    const delta=Math.min(income,cap)-cost;
+    const position=n=>{
+        if(delta>0&&n>=Math.ceil((cap-x)/delta))return cap;
+        if(delta<0&&n>=Math.ceil(x/-delta))return 0;
+        return x+n*delta;
+    };
+    const activeAt=n=>input.freeFuel?input.operating:Math.min(input.operating,Math.floor(position(n)/(S/8)));
+    // A clipped affine recurrence is monotone. A throughput predicate can
+    // change only once during this regime, so binary-search its first change.
+    let processed=ticks;
+    if(activeAt(ticks-1)!==compost.active){
+        let lo=0,hi=ticks-1;
+        while(hi-lo>1){const mid=lo+Math.floor((hi-lo)/2);if(activeAt(mid)===compost.active)lo=mid;else hi=mid;}
+        processed=hi;
+    }
+    return {ok:true,processed,lumber:position(processed)/S,active:compost.active,
+        operations:[{id:'Lumber',delta:compost.woodDelta},{id:'Lumber',delta:lumberIncome}],
+        foodBase:compost.foodBase,reason:processed<ticks?'compost-throughput':'interval-end'};
+}
