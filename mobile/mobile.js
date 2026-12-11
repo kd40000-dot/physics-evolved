@@ -443,6 +443,16 @@
         }
         if(!report.changes.length){const empty=document.createElement('div');empty.textContent='No net resource changes.';details.append(empty);}
         section.append(details);
+        const tools=document.createElement('div');tools.className='pe-diagnostic-buttons';
+        const copy=document.createElement('button');copy.type='button';copy.textContent='Copy offline report';
+        const output=document.createElement('textarea');output.readOnly=true;output.hidden=true;output.setAttribute('aria-label','Offline report JSON');
+        const feedback=document.createElement('small');feedback.setAttribute('role','status');
+        copy.addEventListener('click',async()=>{
+            const value=JSON.stringify(report,null,2);
+            try{await navigator.clipboard.writeText(value);output.hidden=true;feedback.textContent='Report copied.';}
+            catch{output.hidden=false;output.value=value;output.focus();output.select();feedback.textContent='Select and copy the report manually.';}
+        });
+        tools.append(copy);section.append(tools,output,feedback);
         const note=document.createElement('small');note.textContent='Net changes after consumption and storage limits. Events and completed actions appear in the message log.';section.append(note);
     }
     function installTimeUI(bar,panel){
