@@ -78,3 +78,40 @@ assert.equal(planAnalyticalWindow({...input,certificates:invalid}).reason,'certi
 invalid.industry=()=>({ok:true,safeTicks:1});
 assert.equal(planAnalyticalWindow({...input,certificates:invalid}).reason,'uncertified:industry');
 console.log('Alpha 16.2 detached common horizon, eight-hour projection, ties, depletion and explicit coverage passed');
+
+const {projectLoopCadence,sampleCountdownEvent,planCountdownEvent,projectEvolutionCaps}=await import(asModule(source));
+// Compare phase arithmetic to the pinned dispatcher's increment/reset order.
+for(let phase=0;phase<20;phase++)for(let n=0;n<200;n++){
+    let p=phase,m=0,l=0;
+    for(let i=0;i<n;i++){p++;if(p%4===0)m++;if(p%20===0){l++;p=0;}}
+    const q=projectLoopCadence(phase,n);
+    assert.deepEqual([q.phase,q.fastCalls,q.midCalls,q.longCalls],[p,n,m,l]);
+}
+assert.deepEqual(projectLoopCadence(0,115200),{phase:0,fastCalls:115200,midCalls:28800,longCalls:5760,nextMid:4,nextLong:20});
+assert.equal(projectLoopCadence(20,1),null);
+assert.equal(projectLoopCadence(1,Number.MAX_SAFE_INTEGER),null);
+assert.equal(projectLoopCadence(0,20,3,20),null);
+// Exact probability mass under the original shrinking native countdown.
+for(let t=1;t<=100;t++)for(let k=1;k<=t;k++){
+    assert.equal(sampleCountdownEvent(t,(k-.5)/t),k);
+    let survival=1;
+    for(let i=0;i<k-1;i++)survival*=1-1/(t-i);
+    assert.ok(Math.abs(survival/(t-k+1)-1/t)<1e-12);
+}
+assert.equal(sampleCountdownEvent(0,0.5),1);
+assert.equal(sampleCountdownEvent(5,1),null);
+for(let phase=0;phase<20;phase++)for(let t=1;t<=20;t++)for(let k=1;k<=t;k++){
+    const a=planCountdownEvent({countdown:t,eventCheck:k,phase,ticks:9});
+    const b=planCountdownEvent({...a,phase:(phase+a.safeTicks)%20,ticks:1000});
+    const all=planCountdownEvent({countdown:t,eventCheck:k,phase,ticks:1009});
+    assert.equal(a.safeTicks+b.safeTicks,all.safeTicks);
+    assert.equal(b.countdown,all.countdown);
+    assert.equal(b.eventCheck,all.eventCheck);
+}
+assert.equal(planCountdownEvent({countdown:0,eventCheck:1,phase:19,ticks:10}).safeTicks,0);
+assert.equal(planCountdownEvent({countdown:2,eventCheck:3,phase:0,ticks:100}).ok,false);
+const evo={race:{species:'protoplasm'},stats:{achieve:{mass_extinction:{l:3}}},evolution:{membrane:{count:2},eukaryotic_cell:{count:3},mitochondria:{count:4}}};
+assert.deepEqual(projectEvolutionCaps(evo),{RNA:250,DNA:350});
+assert.deepEqual(projectEvolutionCaps({...evo,evolution:{},stats:{achieve:{}}}),{RNA:100,DNA:100});
+assert.equal(projectEvolutionCaps({...evo,race:{species:'human'}}),null);
+console.log('Source-derived cadence, exact countdown distribution, resumable event horizon and evolution caps passed');
