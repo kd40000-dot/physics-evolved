@@ -31,7 +31,7 @@ function fixture(){
     Object.assign(civic,{homeless:0,d_job:'unemployed',garrison:{workers:8,max:8,wounded:0,crew:0,protest:0,fatigue:0},taxes:{tax_rate:20},govern:{type:'democracy'},foreign:{gov0:{},gov1:{},gov2:{}}});
     const city={calendar:{year:3,season:1,weather:0,temp:2,wind:1},biome:'grassland',ptrait:[],geology:{},morale:{},compost:{count:24,on:24},coal_power:{count:3,on:3},wardenclyffe:{count:4,on:4},apartment:{count:2,on:2},
         cement_plant:{count:4,on:0},smelter:{count:4,cap:4,Wood:2,Coal:2,Iron:3,Steel:1,Oil:0,Star:0,Inferno:0,Iridium:0},sawmill:{count:8,on:0},lumber_yard:{count:8},rock_quarry:{count:8,on:0},metal_refinery:{count:3,on:0},mine:{count:8,on:0},coal_mine:{count:8,on:0},oil_well:{count:1},library:{count:8},amphitheatre:{count:6},foundry:{count:4,Plywood:1,Brick:1,Wrought_Iron:1,Sheet_Metal:1}};
-    const tech={compost:4,primitive:3,cement:3,smelting:2,axe:4,saw:2,hammer:3,explosives:2,alumina:1,pickaxe:3,banking:2,foundry:5,military:3,theatre:3,high_tech:3,oil:1};
+    const tech={currency:1,compost:4,primitive:3,cement:3,smelting:2,axe:4,saw:2,hammer:3,explosives:2,alumina:1,pickaxe:3,banking:2,foundry:5,military:3,theatre:3,high_tech:3,oil:1};
     return {race:{species:'sporgar',maintype:'fungi',universe:'standard',gods:'none',old_gods:'none',detritivore:1,parasite:1,spongy:1,infectious:1,pet:{type:'dog',event:0,pet:0}},resource,civic,city,tech,genes:{},blood:{},prestige:{Plasmid:{count:0}},stats:{achieve:{},feat:{}},power:['city:wardenclyffe','city:apartment','spc_moon:moon_base'],settings:{lowPowerBalance:false},space:{},portal:{},tauceti:{},interstellar:{},eden:{},galaxy:{}};
 }
 let g=fixture();let prior=JSON.stringify(g),p=resolveOrdinarySporgarContext(g,env);
