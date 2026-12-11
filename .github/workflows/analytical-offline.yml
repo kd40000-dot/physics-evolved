@@ -59,6 +59,7 @@ jobs:
           node tests/civilization.mjs
       - name: Build native browser bundle
         run: |
+          python3 scripts/patch_civilization_test.py upstream
           npm install --prefix "$RUNNER_TEMP/pe-esbuild" --no-save esbuild@0.25.0
           "$RUNNER_TEMP/pe-esbuild/node_modules/.bin/esbuild" upstream/src/main.js --bundle --minify --outfile=upstream/evolve/main.js
           python3 scripts/bundle.py upstream
@@ -74,3 +75,4 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           node tests/analytical-browser.mjs
+          node tests/terrestrial-browser.mjs
