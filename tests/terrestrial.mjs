@@ -168,3 +168,41 @@ const fullCompost=planCompostLumberWindow({lumber:100,lumberMax:100,lumberIncome
 assert.equal(fullCompost.processed,115200);assert.equal(fullCompost.lumber,100);
 assert.equal(planCompostLumberWindow({frozenInputs:true},10).ok,false);
 console.log('Native fungal compost and parasite parity, 4000 coupled lumber horizons and eight-hour fixed throughput passed');
+
+const moduleURL=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64');
+const floatSource=readFileSync(new URL('../engine/pe-resource-solver.js',import.meta.url),'utf8');
+const windowSource=readFileSync(new URL('../engine/pe-terrestrial-window.js',import.meta.url),'utf8')
+    .replace('./pe-resource-solver.js',moduleURL(floatSource)).replace('./pe-terrestrial.js',moduleURL(source));
+const {planFungalResourceWindow}=await import(moduleURL(windowSource));
+function fungalFixture(){
+    return {frozenInputs:true,soleLumberOperations:true,soleFoodOperation:true,populationStable:true,eventLimit:115200,
+        food:100,foodMax:1000,compost:{lumber:100,lumberMax:100,lumberIncome:5,operating:40,compostTech:2,traitPercent:60},
+        fungal:{soldiers:5,parasiteSoldiers:2,parasite:true,spongy:true,weather:1,wind:1},
+        nutrition:{hunting:0,globalMultiplier:0.988,quarantine:1,population:10,unemployed:1,hunters:0,consumptionMultiplier:1}};
+}
+const fullFungal=planFungalResourceWindow(fungalFixture(),115200);
+assert.equal(fullFungal.processed,115200);assert.deepEqual(fullFungal.amounts,{Food:1000,Lumber:100});assert.equal(fullFungal.completeState,false);
+for(let i=0;i<2000;i++){
+    const g=fungalFixture();
+    g.compost.lumber=rnd(801)/8;g.compost.lumberIncome=rnd(80)/8;g.compost.operating=rnd(100);g.compost.compostTech=rnd(5);
+    g.food=(rnd(8000)+1)/8;g.nutrition.population=rnd(100);g.nutrition.globalMultiplier=frac();g.nutrition.unemployed=0;
+    g.eventLimit=1+rnd(400);
+    const ticks=1+rnd(400),limit=Math.min(ticks,g.eventLimit),p=planFungalResourceWindow(g,ticks);
+    let wood=g.compost.lumber,food=g.food,n=0;
+    const initialActive=Math.min(g.compost.operating,Math.floor(wood/0.125));
+    for(;n<limit;n++){
+        const active=Math.min(g.compost.operating,Math.floor(wood/0.125));
+        if(active!==initialActive)break;
+        const foodBase=active*(1.2+g.compost.compostTech*(g.compost.traitPercent/100));
+        const consume=g.nutrition.population+3;
+        const next=food+(foodBase*g.nutrition.globalMultiplier-consume)*0.25;
+        if(next<=0)break;
+        const cost=active*0.125;
+        wood=Math.min(g.compost.lumberMax,g.compost.lumberMax+wood-cost,wood-cost+g.compost.lumberIncome);
+        food=Math.min(g.foodMax,next);
+    }
+    assert.equal(p.processed,n);assert.equal(p.ok,n>0);
+    if(p.ok)assert.deepEqual(p.amounts,{Food:food,Lumber:wood});
+}
+assert.equal(planFungalResourceWindow({...fungalFixture(),populationStable:false},100).ok,false);
+console.log('Coupled fungal food and lumber common horizon: 2000 reference cases, non-dyadic food rates, external boundaries and eight-hour saturation passed');
