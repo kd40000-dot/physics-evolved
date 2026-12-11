@@ -150,3 +150,94 @@ export function projectEvolutionCaps(g){
     const RNA=base+membrane*(mitochondria*5+5),DNA=base+cell*(mitochondria*10+10);
     return [RNA,DNA].every(Number.isSafeInteger)?{RNA,DNA}:null;
 }
+
+// Source-derived RNA/DNA production regimes (pinned main.js 1219-1284).
+function evolutionProductionInput(g,multiplier){
+    if(g?.race?.species!=='protoplasm'||!g.evolution||!g.tech||!g.stats?.feat||!g.stats?.achieve||
+       !Number.isFinite(multiplier)||multiplier<0)return null;
+    const e=g.evolution,r=g.race,tech=g.tech.evo;
+    const count=k=>e[k]?e[k].count:0;
+    const [nucleus,organelles,cell]=['nucleus','organelles','eukaryotic_cell'].map(count);
+    if(![nucleus,organelles,cell].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=1000000)||
+       (tech!==undefined&&(!Number.isSafeInteger(tech)||tech<0)))return null;
+    const prestige=((g.stats.feat.novice&&g.stats.achieve.apocalypse?.l>0)||g.sim)&&
+        r.universe!=='bigbang'&&(!r.seeded||r.chose);
+    const rank=prestige?(g.sim?5:Math.min(g.stats.achieve.apocalypse.l,g.stats.feat.novice)):0;
+    if(!Number.isSafeInteger(rank)||rank<0||typeof g.resource?.DNA?.display!=='boolean')return null;
+    return {nucleus,organelles,cell,hasNucleus:!!e.nucleus,hasOrganelles:!!e.organelles,
+        hasCell:!!e.eukaryotic_cell,hasMitochondria:!!e.mitochondria,hasMembrane:!!e.membrane,
+        hasDna:!!e.dna,tech:tech||0,rapid:!!r.rapid_mutation,rank,dnaDisplay:g.resource.DNA.display,multiplier};
+}
+
+export function projectEvolutionProduction(g,ticks,{multiplier,frozenInputs=false,maxRegimes=1024}={}){
+    const fail=reason=>({ok:false,processed:0,reason});
+    if(frozenInputs!==true||!Number.isSafeInteger(ticks)||ticks<1||
+       !Number.isSafeInteger(maxRegimes)||maxRegimes<1||maxRegimes>10000)return fail('uncertified-input');
+    const p=evolutionProductionInput(g,multiplier);
+    if(!p)return fail('unsupported-evolution');
+    // Exact dyadic lattice, so threshold decisions cannot be moved by
+    // repeated floating-point addition versus multiplication. Non-grid
+    // rates are not certified by this first production model.
+    const S=1048576,B=2**45;
+    const units=x=>Number.isSafeInteger(x*S)&&Math.abs(x*S)<=B?x*S:null;
+    const RNA=g.resource?.RNA,DNA=g.resource?.DNA;
+    const caps=projectEvolutionCaps(g);
+    if(!caps||!RNA||!DNA||RNA.max!==caps.RNA||DNA.max!==caps.DNA)return fail('capacity-refresh-required');
+    const capR=units(RNA.max),capD=units(DNA.max);
+    let r=units(RNA.amount),d=units(DNA.amount);
+    const organ=units(p.organelles*((p.rapid?2:1)+(p.tech>=2?1:0))*p.multiplier*0.25);
+    const bonusR=units((p.rank/2)*0.25*p.multiplier);
+    const bonusD=units(p.dnaDisplay?(p.rank/4)*0.25*p.multiplier:0);
+    if([r,d,capR,capD,organ,bonusR,bonusD].some(x=>x===null)||r<0||d<0||r>capR||d>capD)return fail('non-exact-production-grid');
+    const throughput=(x,y)=>p.hasNucleus&&y<capD?Math.min(p.nucleus,Math.floor(x/(2*S))):0;
+    function unlock(x,y){
+        if(x>=2*S&&!p.hasDna)return 'dna';
+        if(x>=10*S&&!p.hasMembrane)return 'membrane';
+        if(y>=4*S&&!p.hasOrganelles)return 'organelles';
+        if(p.hasOrganelles&&p.organelles>=2&&!p.hasNucleus)return 'nucleus';
+        if(p.hasNucleus&&p.nucleus>=1&&!p.hasCell)return 'eukaryotic_cell';
+        if(p.hasCell&&p.cell>=1&&!p.hasMitochondria)return 'mitochondria';
+        if(p.hasMitochondria&&!p.tech)return 'evo';
+        return null;
+    }
+    function rates(q){
+        const converted=units(q*(p.tech>=5?2:1)*p.multiplier*0.25);
+        if(converted===null)return null;
+        const consumed=q*S/2;
+        // Temporary cap equals starting stock + cap, reduced by consumption.
+        // All subsequent operations are nonnegative, so clipping is equivalent
+        // to capping their sum BEFORE adding the final net to starting stock.
+        return {r:-consumed+Math.min(capR,organ+bonusR),d:Math.min(capD,converted+bonusD)};
+    }
+    const jump=(x,delta,cap,n)=>{
+        if(delta===0)return x;
+        if(delta>0&&n>=Math.ceil((cap-x)/delta))return cap;
+        if(delta<0&&n>=Math.ceil(x/-delta))return 0;
+        return x+delta*n;
+    };
+    let processed=0,regimes=0,reason='interval-end',event=null;
+    while(processed<ticks){
+        if(regimes>=maxRegimes){reason='regime-budget';break;}
+        const q=throughput(r,d),rate=rates(q);
+        if(!rate){reason='non-exact-conversion-grid';break;}
+        // Predicate is monotone within fixed throughput: each stock is
+        // monotonic and an initially false unlock can only become true once.
+        const position=n=>[jump(r,rate.r,capR,n),jump(d,rate.d,capD,n)];
+        function boundary(i){
+            const [x,y]=position(i);
+            if(throughput(x,y)!==q)return 'throughput';
+            return unlock(x+rate.r,y+rate.d);
+        }
+        const first=boundary(0);
+        if(first){reason='unlock';event=first;break;}
+        let n=ticks-processed;
+        if(boundary(n-1)){
+            let lo=0,hi=n-1;
+            while(hi-lo>1){const mid=lo+Math.floor((hi-lo)/2);if(boundary(mid))hi=mid;else lo=mid;}
+            n=hi;
+        }
+        [r,d]=position(n);processed+=n;regimes++;
+    }
+    return {ok:processed>0||reason==='unlock',processed,reason,event,
+        amounts:{RNA:r/S,DNA:d/S},regimes};
+}
