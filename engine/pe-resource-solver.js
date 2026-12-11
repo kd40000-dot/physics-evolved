@@ -165,14 +165,14 @@ export function advanceConstantFloat({amount,max,delta,ticks,maxProbes=4096}={})
         if(!Number.isFinite(y))return {reason:'overflow'};
         return {value:y};
     }
-    let x=amount,processed=0,probes=0,reason=null;
+    let x=amount,processed=0,probes=0,directSteps=0,reason=null;
     while(processed<ticks){
         if(probes>=maxProbes){reason='probe-budget';break;}
         const a=step(x);probes++;
         if(a.reason){reason=a.reason;break;}
-        if(Object.is(a.value,x)){processed=ticks;break;}
+        if(Object.is(a.value,x)){directSteps++;processed=ticks;break;}
         const y=a.value;
-        if(processed+1===ticks||probes>=maxProbes){x=y;processed++;continue;}
+        if(processed+1===ticks||probes>=maxProbes){x=y;processed++;directSteps++;continue;}
         const b=step(y);probes++;
         const X=band(x),Y=band(y);
         if(!b.reason&&X.e===Y.e&&band(b.value).e===X.e){
@@ -193,9 +193,9 @@ export function advanceConstantFloat({amount,max,delta,ticks,maxProbes=4096}={})
                 }
             }
         }
-        x=y;processed++;
+        x=y;processed++;directSteps++;
     }
-    return {ok:true,processed,amount:x,reason,probes,skipped:Math.max(0,processed-probes)};
+    return {ok:true,processed,amount:x,reason,probes,directSteps,analyticalTicks:processed-directSteps,skipped:processed-directSteps};
 }
 
 // Exact ordered binary64 resource map with certified affine windows.
@@ -226,13 +226,13 @@ export function advanceOrderedFloat({amount,max,deltas,ticks,maxProbes=4096}={})
     // fixed-operation interval. Each amount expression is either constant
     // or translated exactly by s. Temporary buffer bounds are monotone.
     // Unknown clipping, rounding-band or tie changes shorten the window.
-    let x=amount,processed=0,probes=0,reason=null;
+    let x=amount,processed=0,probes=0,directSteps=0,reason=null;
     while(processed<ticks){
         if(probes>=maxProbes){reason='probe-budget';break;}
         const first=step(x);probes++;
         if(first.reason){reason=first.reason;break;}
         const y=first.value;
-        if(Object.is(y,x)){processed=ticks;break;}
+        if(Object.is(y,x)){directSteps++;processed=ticks;break;}
         const X=band(x),Y=band(y),i=x/X.ulp,j=y/X.ulp,stride=j-i;
         let jumped=0;
         if(X.e===Y.e&&Number.isSafeInteger(i)&&Number.isSafeInteger(j)&&stride!==0&&processed+1<ticks){
@@ -295,7 +295,49 @@ export function advanceOrderedFloat({amount,max,deltas,ticks,maxProbes=4096}={})
             }
         }
         if(jumped>1){x=(i+jumped*stride)*X.ulp;processed+=jumped;}
-        else{x=y;processed++;}
+        else{x=y;processed++;directSteps++;}
     }
-    return {ok:true,processed,amount:x,reason,probes};
+    return {ok:true,processed,amount:x,reason,probes,directSteps,analyticalTicks:processed-directSteps};
+}
+
+// Exact independent resource projection for the new analytical engine.
+// Rates and operation order must be certified by the caller. The legacy
+// sampled adapter keeps its existing solver until separately validated.
+export function compileExactIndependentResourceStep(resources,operations){
+    if(!resources||!Array.isArray(operations))throw new RangeError('Invalid exact resource model');
+    const groups=new Map();
+    for(const [id,r] of Object.entries(resources)){
+        if(!r||![r.amount,r.max].every(Number.isFinite)||r.amount<0||r.max>=0&&r.amount>r.max)
+            throw new RangeError('Invalid exact resource: '+id);
+        groups.set(id,[]);
+    }
+    for(const {id,delta} of operations){
+        if(!groups.has(id)||!Number.isFinite(delta))throw new RangeError('Invalid exact operation');
+        groups.get(id).push(delta);
+    }
+    const original=Object.fromEntries(Object.entries(resources).map(([id,r])=>[id,r.amount]));
+    const solvers=Array.from(groups,([id,deltas])=>{
+        const {amount,max}=resources[id];
+        return {id,advance:(ticks,maxProbes)=>{
+            if(deltas.length===0)return {ok:true,processed:ticks,amount,reason:null,probes:0,directSteps:0,analyticalTicks:ticks};
+            if(deltas.length===1)return advanceConstantFloat({amount,max,delta:deltas[0],ticks,maxProbes});
+            return advanceOrderedFloat({amount,max,deltas,ticks,maxProbes});
+        }};
+    });
+    return {advance(ticks,{maxProbes=4096}={}){
+        if(!Number.isSafeInteger(ticks)||ticks<0||!Number.isSafeInteger(maxProbes)||maxProbes<1)throw new RangeError('Invalid exact tick budget');
+        const results=solvers.map(s=>({id:s.id,...s.advance(ticks,maxProbes)}));
+        if(results.some(r=>!r.ok))return {processed:0,amounts:{...original},reason:'unsupported-exact-operations',analyticalResourceTicks:0,attemptedIterativeResourceSteps:0,projectionProbes:0};
+        const processed=results.reduce((n,r)=>Math.min(n,r.processed),ticks);
+        const reason=results.filter(r=>r.processed===processed&&r.reason).map(r=>r.id+':'+r.reason).join(';')||null;
+        const aligned=results.map((r,i)=>r.processed===processed?r:{id:r.id,...solvers[i].advance(processed,maxProbes)});
+        const projectionProbes=results.reduce((n,r)=>n+r.probes,0)+aligned.reduce((n,r,i)=>n+(r===results[i]?0:r.probes),0);
+        if(aligned.some(r=>!r.ok||r.processed!==processed))
+            return {processed:0,amounts:{...original},reason:'exact-prefix-alignment',analyticalResourceTicks:0,attemptedIterativeResourceSteps:0,projectionProbes};
+        return {processed,amounts:Object.fromEntries(aligned.map(r=>[r.id,r.amount])),reason,
+            analyticalResourceTicks:aligned.reduce((n,r)=>n+r.analyticalTicks,0),
+            iterativeResourceSteps:aligned.reduce((n,r)=>n+r.directSteps,0),
+            attemptedIterativeResourceSteps:results.reduce((n,r)=>n+r.directSteps,0)+aligned.reduce((n,r,i)=>n+(r===results[i]?0:r.directSteps),0),
+            projectionProbes};
+    }};
 }
