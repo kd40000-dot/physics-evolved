@@ -71,3 +71,66 @@ export function compileOrdinaryTerrestrialRates(input){
         {id:'Stone',delta:stone.delta},{id:'Money',delta:money.delta}
     ],nutrition:{generated:food.generated,consume:food.consume},derived:{psaw:wood.psaw,cnvay:stone.cnvay,rawIncome:money.rawIncome}};
 }
+
+// Ordinary farm worker value from jobs.js: farmerValue, and weather/mill
+// application from main.js consumption block. Caller resolves racialTrait,
+// workerScale and biome factors, and excludes special diets/servants.
+export function ordinaryFarm({workers,farmCount,farmerImpact,agriculture,hoe,biome,trait,
+    millCount,millOn,temp,weather,virgo=1,quarantine=1,psychic=1}={}){
+    if(![workers,farmerImpact,biome,trait,virgo,quarantine,psychic].every(number)||
+        ![farmCount,agriculture,hoe,millCount,millOn,temp,weather].every(count)||
+        millOn>millCount||temp>2||weather>2)return null;
+    const value=farm=>{
+        let farming=farmerImpact;
+        if(farm)farming+=agriculture>=2?1.15:0.65;
+        farming*=1+(hoe>0?hoe/3:0);
+        farming*=biome;farming*=trait;farming*=agriculture>=7?1.1:1;
+        return farming;
+    };
+    const farmers=Math.min(workers,farmCount),hands=workers-farmers;
+    let weatherMultiplier=1;
+    if(temp===0)weatherMultiplier*=weather===0?0.7:0.85;
+    if(weather===2)weatherMultiplier*=1.1;
+    let millMultiplier=1;
+    millMultiplier+=(millCount-millOn)*(agriculture>=5?0.05:0.03);
+    const food=farmers*value(true)+hands*value(false);
+    const foodBase=food*virgo*weatherMultiplier*millMultiplier*quarantine*psychic;
+    return number(foodBase)?{foodBase,farmers,farmhands:hands,weatherMultiplier,millMultiplier}:null;
+}
+
+// The native morale calculation has many independently varying components.
+// These helpers isolate the ordinary weather/season terms and the final
+// tax, stress and cap map; the caller must certify other terms and ordering.
+export function ordinaryWeatherMorale({season,year,temp,weather,wind}={}){
+    if(![season,year,temp,weather,wind].every(count)||season>3||temp>2||weather>2||wind>2)return null;
+    const seasonBonus=season===0&&year>0?5:season===3?-5:0;
+    let weatherBonus=0;
+    if(weather===0&&temp>0)weatherBonus=wind===1?-5:-2;
+    else if(weather===2&&(wind===0&&temp<2||wind===1&&temp===2))weatherBonus=2;
+    return {season:seasonBonus,weather:weatherBonus};
+}
+export function ordinaryMoraleTail({moraleBeforeStress,rawStress,anarchy,taxRate,baseCap,monuments,joylessLevel,
+    globalMultiplier,foreignAnnexations=0,protestAndFatigue=0}={}){
+    if(!Number.isFinite(moraleBeforeStress)||!Number.isFinite(rawStress)||
+        ![taxRate,baseCap,globalMultiplier,protestAndFatigue].every(number)||
+        ![monuments,joylessLevel,foreignAnnexations].every(count)||foreignAnnexations>3||baseCap<100||typeof anarchy!=='boolean')return null;
+    // Restricted to ordinary non-oligarchic, non-dictatorial, non-federation
+    // governments without special stress/minimum/cap modifiers or revolution.
+    let stress=rawStress;if(anarchy)stress/=2;
+    for(let i=0;i<foreignAnnexations;i++)stress*=1.1;
+    stress=+stress.toFixed(1);
+    let morale=moraleBeforeStress;morale+=stress;
+    let tax=20-taxRate;morale-=taxRate-20;
+    if(taxRate>40){const high=taxRate-40;tax-=high*0.5;morale-=high*0.5;}
+    const warmonger=protestAndFatigue>2?-Math.round(Math.log2(protestAndFatigue)):0;
+    morale+=warmonger;
+    let cap=baseCap;cap+=monuments*2;
+    if(taxRate<20)cap+=10-Math.floor(taxRate/2);
+    cap+=joylessLevel*2;
+    const potential=+morale.toFixed(1);
+    if(morale<50)morale=50;else if(morale>cap)morale=cap;
+    let multiplier=globalMultiplier;
+    if(morale<100)multiplier*=morale/100;else multiplier*=1+(morale-100)/200;
+    if(![stress,tax,warmonger,cap,potential,morale,multiplier].every(Number.isFinite))return null;
+    return {stress,tax,warmonger,cap,potential,current:morale,globalMultiplier:multiplier};
+}
