@@ -85,3 +85,49 @@ export function auditNativeLongBoundary(plan,g,{consumedWeather,consumedMarket,c
     if(differences.length)return {ok:false,reason:'boundary-state-change',differences};
     return {ok:true,schedules};
 }
+
+// A strict draw adapter for the native reference harness. This is not a
+// global Math.random override: callers bind only the audited call sites.
+// Refuse a changed bound, order or extra draw instead of silently resampling.
+export function createNativeLongBoundaryDraws(plan){
+    if(!plan?.ok)throw Error('invalid-boundary-plan');
+    const d=plan.decisions,marketIds=Object.keys(d.market),consumedMarket=[];
+    let weatherIndex=0,marketIndex=0,pendingVariance=null,major=false,minor=false,mercenary=false;
+    const expect=(condition,reason)=>{if(!condition)throw Error('boundary-draw:'+reason);};
+    return {
+        weather(min,max){
+            const q=d.weather[weatherIndex];
+            expect(q&&q.min===min&&q.max===max,'weather');
+            weatherIndex++;return q.value;
+        },
+        market(min,max){
+            expect(min===0,'market-min');
+            if(pendingVariance!==null){
+                expect(max===200,'market-variance');
+                const value=d.market[pendingVariance].variance;
+                consumedMarket.push(pendingVariance);pendingVariance=null;marketIndex++;
+                return value;
+            }
+            const id=marketIds[marketIndex],q=d.market[id];
+            expect(q&&max===4,'market-trigger');
+            if(q.trigger){pendingVariance=id;return 0;}
+            consumedMarket.push(id);marketIndex++;return 1;
+        },
+        mercenary(min,max){
+            expect(!mercenary&&d.mercenary&&min===0&&max===d.mercenary.max,'mercenary');
+            mercenary=true;return d.mercenary.roll;
+        },
+        event(id,countdown){
+            expect(id==='major'||id==='minor','event-id');
+            expect(d[id].countdown===countdown,'event-countdown');
+            if(id==='major'){expect(!major&&!minor,'major-order');major=true;}
+            else{expect(major&&!minor,'minor-order');minor=true;}
+            return d[id].trigger;
+        },
+        audit(g){
+            expect(pendingVariance===null,'unconsumed-variance');
+            return auditNativeLongBoundary(plan,g,{consumedWeather:weatherIndex,consumedMarket,
+                consumedMajor:major,consumedMinor:minor,consumedMercenary:mercenary});
+        }
+    };
+}
