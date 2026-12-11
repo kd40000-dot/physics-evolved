@@ -40,3 +40,41 @@ console.log('Dedicated offline resource interval, event/depletion bounds, RNA ad
 
 const declined=createOfflineProgression({run,advanceCivilization:()=>({reason:'food-depleted'})});
 const rejection=declined.advance(10);assert.equal(rejection.ticks,1);assert.equal(rejection.reason,'food-depleted');assert.deepEqual(calls.pop(),[1,true,false,true]);
+
+ // Analytical windows use actual ordered resource operations, and are not
+ // capped by the old mid/long loop cadence when coverage is certified.
+const {planAnalyticalWindow,ANALYTICAL_DOMAINS}=await import(asModule(source));
+const full=()=>Object.fromEntries(ANALYTICAL_DOMAINS.map(id=>[id,n=>({ok:true,safeTicks:n})]));
+const stocks={Wood:{amount:1,max:100},Genes:{amount:2,max:-2}};
+const production=[{id:'Wood',delta:1},{id:'Genes',delta:2}];
+const input={available:115200,resources:stocks,operations:production,certificates:full()};
+let window=planAnalyticalWindow(input);
+assert.equal(window.processed,115200);
+assert.deepEqual(window.amounts,{Wood:100,Genes:230402});
+assert.ok(window.resourceWork.analyticalResourceTicks>200000);
+assert.deepEqual(stocks,{Wood:{amount:1,max:100},Genes:{amount:2,max:-2}});
+const bounds=full();
+bounds.queues=n=>{assert.equal(n,115200);return {ok:true,safeTicks:41,reason:'construction'};};
+bounds.population=n=>{assert.equal(n,115200);return {ok:true,safeTicks:41,reason:'birth'};};
+bounds.calendar=()=>({ok:true,safeTicks:60,reason:'weather'});
+window=planAnalyticalWindow({...input,certificates:bounds});
+assert.equal(window.processed,41);
+assert.deepEqual(window.amounts,{Wood:42,Genes:84});
+assert.deepEqual(window.boundaries.map(x=>x.domain),['population','queues']);
+window=planAnalyticalWindow({...input,resources:{Iron:{amount:9,max:100}},operations:[{id:'Iron',delta:-2}],certificates:bounds});
+assert.equal(window.processed,4);
+assert.equal(window.amounts.Iron,1);
+assert.deepEqual(window.boundaries.map(x=>x.domain),['resources']);
+const missing=full();delete missing.military;
+assert.equal(planAnalyticalWindow({...input,certificates:missing}).reason,'missing-coverage:military');
+const zero=full();zero.randomEvents=()=>({ok:true,safeTicks:0,reason:'random-event'});
+window=planAnalyticalWindow({...input,certificates:zero});
+assert.equal(window.processed,0);assert.equal(window.reason,'native-boundary');
+assert.equal(window.boundaries[0].domain,'randomEvents');
+const invalid=full();invalid.industry=()=>({ok:true,safeTicks:115201});
+assert.equal(planAnalyticalWindow({...input,certificates:invalid}).reason,'uncertified:industry');
+invalid.industry=()=>{throw Error('bad model');};
+assert.equal(planAnalyticalWindow({...input,certificates:invalid}).reason,'certificate-error:industry');
+invalid.industry=()=>({ok:true,safeTicks:1});
+assert.equal(planAnalyticalWindow({...input,certificates:invalid}).reason,'uncertified:industry');
+console.log('Alpha 16.2 detached common horizon, eight-hour projection, ties, depletion and explicit coverage passed');
