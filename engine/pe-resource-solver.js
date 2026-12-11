@@ -197,3 +197,105 @@ export function advanceConstantFloat({amount,max,delta,ticks,maxProbes=4096}={})
     }
     return {ok:true,processed,amount:x,reason,probes,skipped:Math.max(0,processed-probes)};
 }
+
+// Exact ordered binary64 resource map with certified affine windows.
+export function advanceOrderedFloat({amount,max,deltas,ticks,maxProbes=4096}={}){
+    const fail=reason=>({ok:false,processed:0,reason});
+    if(![amount,max].every(Number.isFinite)||amount<0||max>=0&&amount>max||
+        !Array.isArray(deltas)||deltas.length>4096||!deltas.every(Number.isFinite)||
+        !Number.isSafeInteger(ticks)||ticks<0||!Number.isSafeInteger(maxProbes)||maxProbes<1)return fail('invalid-ordered-window');
+    const bits=new DataView(new ArrayBuffer(8));
+    function band(x){
+        bits.setFloat64(0,x);
+        const e=(bits.getUint32(0)>>>20)&2047;
+        return e===0?{e,ulp:Number.MIN_VALUE,lo:0,hi:2**52}:{e,ulp:2**(e-1075),lo:2**52,hi:2**53};
+    }
+    function step(x){
+        let v=x,temp=max>0?max+x:max;
+        for(const d of deltas){
+            let next=v+d;
+            if(temp>=0&&next>temp)next=temp;
+            else if(next<0)return {reason:'depletion'};
+            v=next;
+            if(d<0&&temp>=0)temp=Math.max(0,temp+d);
+        }
+        v=max>=0?Math.min(v,max):v;
+        return Number.isFinite(v)?{value:v}:{reason:'overflow'};
+    }
+    // Prove, rather than sample, F(x+k*s)=x+(k+1)*s on this
+    // fixed-operation interval. Each amount expression is either constant
+    // or translated exactly by s. Temporary buffer bounds are monotone.
+    // Unknown clipping, rounding-band or tie changes shorten the window.
+    let x=amount,processed=0,probes=0,reason=null;
+    while(processed<ticks){
+        if(probes>=maxProbes){reason='probe-budget';break;}
+        const first=step(x);probes++;
+        if(first.reason){reason=first.reason;break;}
+        const y=first.value;
+        if(Object.is(y,x)){processed=ticks;break;}
+        const X=band(x),Y=band(y),i=x/X.ulp,j=y/X.ulp,stride=j-i;
+        let jumped=0;
+        if(X.e===Y.e&&Number.isSafeInteger(i)&&Number.isSafeInteger(j)&&stride!==0&&processed+1<ticks){
+            const s=stride*X.ulp;
+            const room=stride>0?Math.floor((X.hi-1-i)/stride):Math.floor((i-(X.lo+1))/-stride);
+            const upper=Math.min(room,ticks-processed);
+            function certified(n){
+                if(probes>=maxProbes)return false;
+                probes++;
+                const zIndex=i+(n-1)*stride,endIndex=i+n*stride;
+                if(!Number.isSafeInteger(zIndex)||!Number.isSafeInteger(endIndex)||endIndex<=X.lo||endIndex>=X.hi)return false;
+                const z=zIndex*X.ulp,end=endIndex*X.ulp,shift=(n-1)*stride*X.ulp;
+                let a=x,b=z,ta=max>0?max+x:max,tb=max>0?max+z:max;
+                if(![ta,tb,z,end,shift,s].every(Number.isFinite))return false;
+                for(const d of deltas){
+                    let u=a+d,v=b+d;
+                    if(!Number.isFinite(u)||!Number.isFinite(v))return false;
+                    // A monotone rounding operation with equal endpoints
+                    // is constant. Otherwise verify its exponent grid and
+                    // translation, including ties-to-even parity.
+                    if(!Object.is(u,v)){
+                        if(u<0||v<0)return false;
+                        const U=band(u),V=band(v),ui=u/U.ulp,vi=v/U.ulp,grid=s/U.ulp;
+                        if(U.e!==V.e||ui<=U.lo||vi<=U.lo||
+                            !Number.isSafeInteger(ui)||!Number.isSafeInteger(vi)||!Number.isSafeInteger(grid)||
+                            v-u!==shift)return false;
+                        if(U.e!==0&&Math.abs(grid)%2===1){
+                            const bb=u-a;
+                            const err=(a-(u-bb))+(d-bb); // exact TwoSum residual
+                            if(!Number.isFinite(err)||Math.abs(err)>=U.ulp/2)return false;
+                        }
+                    }
+                    if(ta>=0){
+                        const rawMax=Math.max(u,v),rawMin=Math.min(u,v),tempMin=Math.min(ta,tb),tempMax=Math.max(ta,tb);
+                        if(rawMax<=tempMin){/* no buffer clipping anywhere */}
+                        else if(rawMin>tempMax&&Object.is(ta,tb)){u=ta;v=tb;}
+                        else return false;
+                    }
+                    if(u<0||v<0)return false;
+                    a=u;b=v;
+                    if(d<0&&ta>=0){ta=Math.max(0,ta+d);tb=Math.max(0,tb+d);}
+                }
+                if(max>=0){
+                    if(Math.max(a,b)<=max){/* no final clipping */}
+                    else if(Math.min(a,b)>=max){a=max;b=max;}
+                    else return false;
+                }
+                return Object.is(a,y)&&Object.is(b,end);
+            }
+            if(upper>=2){
+                if(certified(upper))jumped=upper;
+                else if(upper>2&&certified(2)){
+                    let lo=2,hi=upper;
+                    while(hi-lo>1&&probes<maxProbes){
+                        const mid=lo+Math.floor((hi-lo)/2);
+                        if(certified(mid))lo=mid;else hi=mid;
+                    }
+                    jumped=lo;
+                }
+            }
+        }
+        if(jumped>1){x=(i+jumped*stride)*X.ulp;processed+=jumped;}
+        else{x=y;processed++;}
+    }
+    return {ok:true,processed,amount:x,reason,probes};
+}
