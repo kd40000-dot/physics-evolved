@@ -5,6 +5,7 @@ const url='http://127.0.0.1:8765/Evolve/';
 const browser=await chromium.launch({headless:true});
 try{
     const origin=await browser.newPage();
+    origin.on('pageerror',e=>console.error('Initial browser error:',e));
     await origin.goto(url);
     await origin.waitForFunction(()=>window.peTimeClock&&window.exportGame);
     await origin.locator('#evolution-rna').waitFor();
