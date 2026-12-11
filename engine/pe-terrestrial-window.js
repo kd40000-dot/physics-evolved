@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 // Detached coupled fungal resource window. Not a complete civilization
 // simulator: caller must certify frozen external state and all omitted ops.
-import { advanceConstantFloat, advanceOrderedFloat } from './pe-resource-solver.js';
+import { advanceConstantFloat, advanceOrderedFloat, compileExactIndependentResourceStep } from './pe-resource-solver.js';
 import { planCompostLumberWindow, detritivoreCompost, ordinaryNutrition, fungalPopulationFactors } from './pe-terrestrial.js';
 
 export function planFungalResourceWindow(input,ticks){
@@ -78,4 +78,79 @@ export function planCompostFloatWindow(input,ticks){
 function projectWood(input,ticks){
     const exactGrid=planCompostLumberWindow(input,ticks);
     return exactGrid.ok?exactGrid:planCompostFloatWindow(input,ticks);
+}
+
+
+// A guard refers to the amount immediately BEFORE operation index 'before'
+// (0 = start of tick, operations.length = before final native clamp).
+// Under fixed ordered ops, both amount and temporary buffer are monotone in
+// initial stock. Every intermediate amount is therefore monotone across the
+// successive starts of a fixed-resource regime. Check actual native prefix
+// operations at the interval endpoints, rather than subtracting every
+// consumption regardless of order. Stop BEFORE the first violated guard.
+// Callers MUST supply all rate dependencies and the complete ordered ops
+// for the subset they wish to certify. This does not certify other state.
+export function planGuardedResourceWindow({resources,operations,guards,ticks,eventLimit=ticks,frozenInputs=false,completeOperations=false}={}){
+    const fail=reason=>({ok:false,processed:0,reason});
+    if(!frozenInputs||!completeOperations||!resources||!Array.isArray(operations)||!Array.isArray(guards)||
+        !Number.isSafeInteger(ticks)||ticks<1||!Number.isSafeInteger(eventLimit)||eventLimit<1)return fail('uncertified-guarded-resources');
+    if(guards.some(g=>!g||typeof g.id!=='string'||!Object.hasOwn(resources,g.id)||
+        !Number.isSafeInteger(g.before)||g.before<0||g.before>operations.length||
+        (g.min===undefined&&g.max===undefined)||
+        (g.min!==undefined&&(!Number.isFinite(g.min)||g.min<0))||
+        (g.max!==undefined&&(!Number.isFinite(g.max)||g.max<0))||
+        (g.min!==undefined&&g.max!==undefined&&g.min>g.max)||
+        typeof g.reason!=='string'||!g.reason))return fail('invalid-stock-guard');
+    try{
+        const solver=compileExactIndependentResourceStep(resources,operations);
+        const limit=Math.min(ticks,eventLimit),end=solver.advance(limit);
+        if(!end.processed)return fail(end.reason||'resource-boundary');
+        const byIndex=new Map();
+        for(const guard of guards){if(!byIndex.has(guard.before))byIndex.set(guard.before,[]);byIndex.get(guard.before).push(guard);}
+        function inspect(amounts){
+            const state={...amounts},temp=Object.fromEntries(Object.entries(resources).map(([id,r])=>[id,r.max>0?r.max+amounts[id]:r.max]));
+            for(let i=0;i<=operations.length;i++){
+                for(const g of byIndex.get(i)||[]){
+                    const x=state[g.id];
+                    if((g.min!==undefined&&x<g.min)||(g.max!==undefined&&x>g.max))return g.reason;
+                }
+                if(i===operations.length)break;
+                const {id,delta}=operations[i];let next=state[id]+delta;
+                if(temp[id]>=0&&next>temp[id])next=temp[id];
+                else if(next<0)return 'depletion:'+id;
+                if(!Number.isFinite(next))return 'overflow:'+id;
+                state[id]=next;
+                if(delta<0&&temp[id]>=0)temp[id]=Math.max(0,temp[id]+delta);
+            }
+            return null;
+        }
+        const original=Object.fromEntries(Object.entries(resources).map(([id,r])=>[id,r.amount]));
+        const initial=inspect(original);
+        if(initial)return fail(initial);
+        const cached=new Map([[0,{processed:0,amounts:original}],[end.processed,end]]);
+        function at(n){
+            if(!cached.has(n)){
+                const p=solver.advance(n);
+                if(p.processed!==n)throw Error('guard-prefix-disagreement');
+                cached.set(n,p);
+            }
+            return cached.get(n);
+        }
+        let processed=end.processed,reason=end.reason|| (limit<ticks?'external-boundary':'interval-end');
+        // A valid first tick and valid final tick certify all intervening
+        // monotone guard values. A failed final tick locates first failure.
+        if(guards.length){
+            const final=inspect(at(processed-1).amounts);
+            if(final){
+                let lo=0,hi=processed-1;
+                while(hi-lo>1){
+                    const m=lo+Math.floor((hi-lo)/2);
+                    if(inspect(at(m).amounts))hi=m;else lo=m;
+                }
+                processed=hi;reason=inspect(at(hi).amounts)||'stock-boundary';
+            }
+        }
+        const plan=at(processed);
+        return {...plan,ok:true,processed,reason,completeState:false,guardChecks:cached.size};
+    }catch(error){return fail(String(error.message||error));}
 }
