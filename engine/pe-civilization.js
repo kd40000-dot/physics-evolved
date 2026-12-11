@@ -45,7 +45,8 @@ export function civilizationEligibility(g){
     if(!food||!Number.isFinite(food.amount)||food.amount<=0)return 'food-depleted';
     if(!g.settings.showResearch)return 'research-unlock';
     const race=g.race;
-    if(['fasting','anthropophagite','carnivore','detritivore','unfathomable','ravenous','decay','calm','emfield','cataclysm','orbit_decayed','warlord','artifical','gnawer','soul_eater','psychic','truepath'].some(k=>race[k]))return 'special-race';
+    const blockedTraits=['fasting','anthropophagite','carnivore','detritivore','unfathomable','ravenous','decay','calm','emfield','cataclysm','orbit_decayed','warlord','artifical','gnawer','soul_eater','psychic','truepath'].filter(k=>race[k]);
+    if(blockedTraits.length)return 'special-race:'+blockedTraits.join(',');
     if(race.universe==='evil'||g.city?.firestorm>0||g.resource.Asphodel_Powder?.display)return 'special-environment';
     if(g.civic?.garrison&&g.civic.garrison.workers<g.civic.garrison.max)return 'military-training';
     if(g.city?.banquet?.on||g.city?.captive_housing||g.arpa?.sequence?.on)return 'dynamic-building';
