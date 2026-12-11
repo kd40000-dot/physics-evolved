@@ -27,6 +27,7 @@ export function resolveOrdinarySporgarContext(g,{astroSign,summerEvent,frozenExt
         return fail('unsupported-race');
     if(Object.entries(tech).some(([k,v])=>!count(v)||!Object.hasOwn(TECH_MAX,k)&&v>0||v>(TECH_MAX[k]??0)))
         return fail('unsupported-technology');
+    if(!(tech.currency>=1)||!(tech.military>=1)||!city.morale||!city.compost||city.factory?.on>0||Object.values(race.purgatory||{}).some(v=>!empty(v)))return fail('unsupported-initial-production');
     if(!empty(g.stats?.achieve)||!empty(g.stats?.feat)||!empty(g.blood)||!empty(g.pillars)||
         !g.prestige||Object.values(g.prestige).some(v=>v?.count!==0)||
         Object.entries(g.genes||{}).some(([k,v])=>k==='minor'?!empty(v):!!v))return fail('prestige-or-genes');
