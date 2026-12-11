@@ -35,6 +35,8 @@ jobs:
           test "$(git -C upstream rev-parse HEAD)" = "$(cat UPSTREAM.lock)"
       - name: Compare analytical evolution with pinned native source
         run: node tests/evolution-projection.mjs
+      - name: Compare ordinary terrestrial rates with pinned native source
+        run: node tests/terrestrial.mjs
       - name: Validate shared native rules and adapters
         run: |
           python3 scripts/patch_engine.py upstream
