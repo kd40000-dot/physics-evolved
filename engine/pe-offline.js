@@ -5,12 +5,12 @@
 import { compileIndependentResourceStep } from './pe-resource-solver.js';
 
 export const OFFLINE_POLICY = Object.freeze({
-    version: 1,
+    version: 2,
     resourceModel: 'fixed-ordered-operations',
     storage: 'native-per-tick',
     depletion: 'stop-before-failed-consumption',
     population: 'native',
-    calendar: 'native',
+    calendar: 'isolated-day-transition-and-detached-interval-planner',
     industry: 'native',
     queues: 'native',
     military: 'native',

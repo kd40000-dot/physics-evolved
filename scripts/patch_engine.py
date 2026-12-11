@@ -594,6 +594,7 @@ path.write_text(s)
 import shutil
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-clock.js', Path(sys.argv[1]) / 'src/pe-clock.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-offline.js', Path(sys.argv[1]) / 'src/pe-offline.js')
+shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-calendar.js', Path(sys.argv[1]) / 'src/pe-calendar.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-solver.js', Path(sys.argv[1]) / 'src/pe-resource-solver.js')
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'engine/pe-resource-trace.js', Path(sys.argv[1]) / 'src/pe-resource-trace.js')
 path = Path(sys.argv[1]) / 'src/functions.js'
@@ -693,6 +694,20 @@ assert pe_power_writes == 65, pe_power_writes
 assert fast.count('        updateDebugData();') == 1
 fast = fast.replace('        updateDebugData();', '        if (!peReplayQuiet) updateDebugData();', 1)
 s = s[:fast_start] + fast + s[fast_end:]
+# Extract the exact pinned calendar/weather state transition. The display
+# callback stays in longLoop (moon Easter eggs and incremental icon classes).
+calendar_start = s.index('        if (global.city.calendar.day > 0){', s.index('function longLoop(){'))
+calendar_end = s.index("\n        if (!global.race['cataclysm'] && !global.race['orbit_decayed'] && !global.race['lone_survivor'] && !global.race['vax'])", calendar_start)
+calendar_block = s[calendar_start:calendar_end]
+assert calendar_block.count('            setWeather();') == 1
+assert calendar_block.count('global.stats.days++;') == 1
+assert calendar_block.rstrip().endswith('}')
+calendar_body = calendar_block.replace('            setWeather();', '            return true;').replace('global.', 'g.').replace('Math.rand(', 'random(').replace('traits.darkness.vars()[0]', 'darkness()')
+assert 'global.' not in calendar_body and 'Math.rand(' not in calendar_body and 'setWeather(' not in calendar_body
+calendar_path = Path(sys.argv[1]) / 'src/pe-calendar.js'
+calendar_path.write_text(calendar_path.read_text() + '\n// Extracted from pinned upstream main.js, MPL-2.0.\nexport function advanceCalendarDay(g,{orbitLength,random,darkness}){\n' + calendar_body + '\n    return false;\n}\n')
+s = s[:calendar_start] + "        if (advanceCalendarDay(global,{orbitLength,random:(min,max)=>Math.rand(min,max),darkness:()=>traits.darkness.vars()[0]})) setWeather();\n" + s[calendar_end:]
+s = "import { advanceCalendarDay } from './pe-calendar.js';\n" + s
 # Collect dispatcher timings only for offline work. Keep tick accounting
 # independent of timing and preserve native callback order.
 replace("let peReplayQuiet = false;", "let peReplayQuiet = false;\nlet peReplayProfile = null;")
