@@ -25,9 +25,11 @@ export function peTestSentience(){
 
 main = upstream / 'main.js'
 s = main.read_text()
-s = """import { peTestSentience } from './actions.js';
-import { projectOrdinarySporgar } from './pe-terrestrial-projection.js';
-""" + s
+# Keep native cyclic dependency initialization order unchanged.
+anchor = 'import { peHasCallbacks, actions, updateDesc,'
+assert s.count(anchor) == 1
+s = s.replace(anchor, 'import { peTestSentience, peHasCallbacks, actions, updateDesc,', 1)
+s += "\nimport { projectOrdinarySporgar } from './pe-terrestrial-projection.js';\n"
 s += '''
 // The fixture is derived from a fresh native game, not any user's save.
 window.peCivilizationTest = {
