@@ -118,3 +118,53 @@ for(let i=0;i<2000;i++){
     further+=3;
 }
 console.log('Pinned native farm, weather morale and final morale map:',further,'additional exact comparisons passed');
+
+const {detritivoreCompost, fungalPopulationFactors,planCompostLumberWindow}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const compostStart=native.indexOf("let operating = global.city.compost.on;");
+const compostEnd=native.indexOf("food_base += food_compost;",compostStart)+"food_base += food_compost;".length;
+assert.ok(compostStart>=0&&compostEnd>compostStart);
+const compostSource=native.slice(compostStart,compostEnd);
+const parasiteStart=native.indexOf("let soldiers = global.civic.garrison.workers;",native.indexOf("let generated = food_base"));
+const parasiteEnd=native.indexOf("let consume = 0;",parasiteStart);
+assert.ok(parasiteStart>=0&&parasiteEnd>parasiteStart);
+const parasiteSource=native.slice(parasiteStart,parasiteEnd);
+for(let i=0;i<2000;i++){
+    const c={lumber:rnd(20000)/8,operating:rnd(80),compostTech:rnd(10),traitPercent:rnd(200),biome:frac(),trashed:frac(),psychic:frac(),freeFuel:!!rnd(2)};
+    const g={race:{kindling_kindred:c.freeFuel},city:{compost:{on:c.operating},biome:'grassland',ptrait:['trashed']},tech:{compost:c.compostTech},resource:{Lumber:{amount:c.lumber}}};
+    let consumed=0;
+    const actual=run('let food_base=0;\n'+compostSource+'\nreturn {active:operating,foodBase:food_base};',
+        {global:g,time_multiplier:0.25,modRes:(id,d)=>{consumed+=d;},traits:{detritivore:{vars:()=>[c.traitPercent]}},
+            biomes:{grassland:{vars:()=>[c.biome]}},planetTraits:{trashed:{vars:()=>[c.trashed]}},production:()=>c.psychic,loc:x=>x,breakdown:{p:{consume:{Lumber:{}},Food:{}}}});
+    const predicted=detritivoreCompost(c);
+    assert.deepEqual({active:predicted.active,foodBase:predicted.foodBase},actual);
+    assert.equal(predicted.woodDelta,consumed);
+    const f={soldiers:rnd(30),parasiteSoldiers:rnd(10),parasite:!!rnd(2),spongy:!!rnd(2),weather:rnd(3),wind:rnd(3),isolation:!!rnd(2),cataclysm:!!rnd(2),orbitDecayed:!!rnd(2)};
+    const p=fungalPopulationFactors(f);
+    const soldiers=run(parasiteSource+'\nreturn soldiers;',{
+        global:{civic:{garrison:{workers:f.soldiers}},race:{parasite:f.parasite},tech:{isolation:f.isolation}},
+        jobScale:x=>x,traits:{parasite:{vars:()=>[f.parasiteSoldiers]}}});
+    assert.equal(p.consumingSoldiers,soldiers);
+    assert.equal(p.growthAllowed,!(f.spongy&&f.weather===0)&&!(f.parasite&&f.wind===0&&!f.cataclysm&&!f.orbitDecayed));
+}
+for(let i=0;i<4000;i++){
+    const cap=(rnd(400)+1)/8;
+    const input={lumber:rnd(cap*8+1)/8,lumberMax:cap,lumberIncome:rnd(80)/8,operating:rnd(80),compostTech:rnd(5),traitPercent:60,
+        freeFuel:!!rnd(2),frozenInputs:true,soleLumberOperations:true};
+    const ticks=rnd(400)+1,p=planCompostLumberWindow(input,ticks);
+    assert.equal(p.ok,true);
+    let wood=input.lumber,n=0;
+    const activeAt=x=>input.freeFuel?input.operating:Math.min(input.operating,Math.floor(x/0.125));
+    const first=activeAt(wood);
+    for(;n<ticks;n++){
+        const active=activeAt(wood);if(active!==first)break;
+        const cost=input.freeFuel?0:active*0.125;
+        let temp=cap+wood;wood-=cost;temp=Math.max(0,temp-cost);
+        wood=Math.min(cap,temp,wood+input.lumberIncome);
+    }
+    assert.equal(p.processed,n);assert.equal(p.lumber,wood);assert.equal(p.active,first);
+}
+const fullCompost=planCompostLumberWindow({lumber:100,lumberMax:100,lumberIncome:10,operating:40,compostTech:2,traitPercent:60,
+    frozenInputs:true,soleLumberOperations:true},115200);
+assert.equal(fullCompost.processed,115200);assert.equal(fullCompost.lumber,100);
+assert.equal(planCompostLumberWindow({frozenInputs:true},10).ok,false);
+console.log('Native fungal compost and parasite parity, 4000 coupled lumber horizons and eight-hour fixed throughput passed');
