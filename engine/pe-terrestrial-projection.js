@@ -6,6 +6,8 @@ import {resolveOrdinarySporgarContext} from './pe-terrestrial-context.js';
 import {compileFungalEconomy} from './pe-terrestrial-economy.js';
 import {planGuardedResourceWindow} from './pe-terrestrial-window.js';
 import {planTerrestrialTimers} from './pe-terrestrial-timers.js';
+import {certifyCapacityFixedPoint} from './pe-terrestrial-capacity.js';
+import {planOrdinaryLongRegime} from './pe-terrestrial-long.js';
 
 export const SPORGAR_UNMODELED=Object.freeze([
     'mid-loop-capacity-and-workforce-reconciliation',
@@ -14,7 +16,7 @@ export const SPORGAR_UNMODELED=Object.freeze([
     'complete-native-bookkeeping-and-external-state'
 ]);
 
-export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,frozenExternal=false,mid=4,long=20,midStateCertificate=null}={}){
+export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,frozenExternal=false,mid=4,long=20,midStateCertificate=null,detachedRegime=null}={}){
     const fail=(reason,extra={})=>({ok:false,processed:0,reason,completeState:false,liveEligible:false,...extra});
     if(!Number.isSafeInteger(ticks)||ticks<1||!Number.isSafeInteger(phase)||phase<0||
         mid!==4||long!==20||phase>=long||!Number.isSafeInteger(phase+ticks))return fail('invalid-cadence');
@@ -22,18 +24,34 @@ export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,froz
     if(!resolved.ok)return fail(resolved.reason);
     const model=compileFungalEconomy(g,resolved.context);
     if(!model.ok)return fail(model.reason);
-    // Calendar/weather/random changes still require a native long loop.
-    // Until a complete mid-loop certificate exists, default to the next
-    // mid boundary too. A research/test caller can supply a bounded
-    // certificate, but this projection is still explicitly not live-safe.
-    const horizons=[{domain:'long-loop',safeTicks:long-phase-1}];
-    const midLimit=mid-phase%mid-1;
-    if(midStateCertificate===null)horizons.push({domain:'mid-loop',safeTicks:midLimit});
-    else{
-        const c=midStateCertificate;
-        if(c?.ok!==true||!Number.isSafeInteger(c.safeTicks)||c.safeTicks<0||c.safeTicks>ticks||
-            c.sourceDerived!==true||c.noOtherStateWrites!==true)return fail('uncertified-mid-loop');
-        horizons.push({domain:'mid-certificate',safeTicks:c.safeTicks});
+    // Optional research-only longer regime. The capacity domain has an
+    // internal source-derived fixed-point certificate; unmodeled mid/long
+    // presentation, unlock, queue and bookkeeping fields remain explicit.
+    // Neither this option nor an external mid certificate authorizes live
+    // skipping. Default remains the strictly bounded native-loop planner.
+    const horizons=[];
+    let longPlan=null,projectLong=null;
+    if(detachedRegime!==null){
+        const capacity=certifyCapacityFixedPoint(g,resolved.context);
+        if(!capacity.ok)return fail(capacity.reason);
+        if(!Array.isArray(g.queue?.queue)||g.queue.queue.length||!Array.isArray(g.r_queue?.queue)||g.r_queue.queue.length||
+            !g.settings?.showResearch)return fail('unmodeled-queue-or-unlock');
+        const context={...resolved.context,noMarketDependencies:true};
+        projectLong=n=>planOrdinaryLongRegime(g,{ticks:n,phase,long,context,
+            calendarDay:detachedRegime.calendarDay,randomAt:detachedRegime.randomAt,schedules:detachedRegime.schedules??{}});
+        longPlan=projectLong(ticks);
+        if(!longPlan.ok)return fail(longPlan.reason);
+        horizons.push({domain:'long-regime',safeTicks:longPlan.safeTicks,events:longPlan.events});
+    }else{
+        horizons.push({domain:'long-loop',safeTicks:long-phase-1});
+        const midLimit=mid-phase%mid-1;
+        if(midStateCertificate===null)horizons.push({domain:'mid-loop',safeTicks:midLimit});
+        else{
+            const c=midStateCertificate;
+            if(c?.ok!==true||!Number.isSafeInteger(c.safeTicks)||c.safeTicks<0||c.safeTicks>ticks||
+                c.sourceDerived!==true||c.noOtherStateWrites!==true)return fail('uncertified-mid-loop');
+            horizons.push({domain:'mid-certificate',safeTicks:c.safeTicks});
+        }
     }
     const timer=planTerrestrialTimers(g,ticks,phase,{mid,long,frozenInputs:true});
     if(!timer.ok)return fail(timer.reason);
@@ -48,10 +66,23 @@ export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,froz
     // prefix, so no subsystem progresses past a resource boundary.
     const aligned=planTerrestrialTimers(g,limit,phase,{mid,long,frozenInputs:true});
     if(!aligned.ok||aligned.processed!==limit)return fail('timer-prefix-disagreement');
+    if(projectLong){
+        longPlan=projectLong(limit);
+        if(!longPlan.ok||longPlan.processed!==limit)return fail('long-prefix-disagreement');
+        if(aligned.pet&&(!longPlan.pet||aligned.pet.event!==longPlan.pet.event||aligned.pet.pet!==longPlan.pet.pet))
+            return fail('pet-prefix-disagreement');
+    }
     const state=structuredClone(g);
     for(const [id,amount] of Object.entries(resources.amounts))state.resource[id].amount=amount;
     for(const [id,v] of Object.entries(aligned.foreign))Object.assign(state.civic.foreign[id],v);
     if(aligned.pet)Object.assign(state.race.pet,aligned.pet);
+    if(longPlan){
+        Object.assign(state.city,{calendar:longPlan.calendar,sun:longPlan.sun,hot:longPlan.hot,cold:longPlan.cold});
+        state.stats.days=longPlan.statsDays;
+        Object.assign(state.civic.garrison,longPlan.army);
+        state.event.t=longPlan.schedules.major.countdown;state.m_event.t=longPlan.schedules.minor.countdown;
+        for(const [id,value] of Object.entries(longPlan.marketValues))state.resource[id].value=value;
+    }
     // Known constant derived fields, independent of how many fast ticks
     // were projected. Rate accounting is safe only when each tracked
     // resource starts with a cleared delta (the native fast-loop invariant).
@@ -83,5 +114,6 @@ export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,froz
     // persistence and elapsed debit together with native final dispatch.
     return {ok:true,processed:limit,phase:(phase+limit)%long,projectedState:state,
         boundaries:horizons.filter(h=>h.safeTicks===limit),resourceWork:{probes:resources.projectionProbes,guardChecks:resources.guardChecks},
+        ...(longPlan?{schedules:longPlan.schedules,projectedDays:longPlan.days,approximateRandom:true}:{}),
         completeState:false,liveEligible:false,missingCoverage:[...SPORGAR_UNMODELED]};
 }
