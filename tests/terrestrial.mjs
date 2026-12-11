@@ -213,3 +213,38 @@ decimalFungal.compost.lumber=63.21234567;decimalFungal.compost.lumberIncome=5.12
 const decimalWindow=planFungalResourceWindow(decimalFungal,115200);
 assert.equal(decimalWindow.processed,115200);assert.deepEqual(decimalWindow.amounts,{Food:1000,Lumber:100});
 console.log('Coupled fungal window also accepts non-dyadic native lumber and food rates');
+
+const {planGuardedResourceWindow}=await import(moduleURL(windowSource));
+function guardReference({resources,operations,guards,ticks,eventLimit=ticks}){
+    let a=Object.fromEntries(Object.entries(resources).map(([id,v])=>[id,v.amount])),processed=0;
+    for(;processed<Math.min(ticks,eventLimit);processed++){
+        const next={...a},temp=Object.fromEntries(Object.entries(resources).map(([id,v])=>[id,v.max>0?v.max+a[id]:v.max]));
+        let failed=false;
+        for(let i=0;i<=operations.length;i++){
+            if(guards.some(g=>g.before===i&&(g.min!==undefined&&next[g.id]<g.min||g.max!==undefined&&next[g.id]>g.max))){failed=true;break;}
+            if(i===operations.length)break;
+            const {id,delta}=operations[i];let x=next[id]+delta;
+            if(temp[id]>=0&&x>temp[id])x=temp[id];else if(x<0){failed=true;break;}
+            next[id]=x;if(delta<0&&temp[id]>=0)temp[id]=Math.max(0,temp[id]+delta);
+        }
+        if(failed)break;
+        a=Object.fromEntries(Object.entries(resources).map(([id,v])=>[id,v.max>=0?Math.min(next[id],v.max):next[id]]));
+    }
+    return {processed,amounts:a};
+}
+for(let i=0;i<2000;i++){
+    const resources={Wood:{amount:rnd(10000)/100,max:100},Coal:{amount:rnd(10000)/100,max:100}};
+    const operations=Array.from({length:1+rnd(6)},()=>({id:rnd(2)?'Wood':'Coal',delta:(rnd(2001)-1000)/100}));
+    const guards=Array.from({length:rnd(4)},()=>({id:rnd(2)?'Wood':'Coal',before:rnd(operations.length+1),min:rnd(4000)/100,max:60+rnd(4000)/100,reason:'throughput-change'}));
+    const input={resources,operations,guards,ticks:1+rnd(250),eventLimit:1+rnd(250),frozenInputs:true,completeOperations:true};
+    const before=JSON.stringify(input),expected=guardReference(input),actual=planGuardedResourceWindow(input);
+    assert.equal(actual.processed,expected.processed);assert.equal(actual.ok,expected.processed>0);
+    if(actual.ok)assert.deepEqual(actual.amounts,expected.amounts);
+    assert.equal(JSON.stringify(input),before);
+}
+// An earlier same-tick production can satisfy a later material guard.
+const sequence={resources:{Coal:{amount:1,max:100}},operations:[{id:'Coal',delta:5},{id:'Coal',delta:-4}],
+    guards:[{id:'Coal',before:1,min:5,reason:'fuel-shortage'}],ticks:115200,frozenInputs:true,completeOperations:true};
+assert.equal(planGuardedResourceWindow(sequence).processed,115200);
+assert.equal(planGuardedResourceWindow({...sequence,guards:[{...sequence.guards[0],before:0}]}).processed,0);
+console.log('Native operation-position stock guards: 2000 reference cases and same-tick production dependency passed');
