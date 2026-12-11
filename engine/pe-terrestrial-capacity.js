@@ -106,7 +106,9 @@ export function certifyCapacityFixedPoint(g,context){
         const f=g.city.foundry;
         let available=g.civic.craftsman.workers,total=0;
         for(const id of ['Plywood','Brick','Wrought_Iron','Sheet_Metal','Mythril','Aerogel','Nanoweave','Scarletite','Quantium','Thermite']){
-            const n=f[id];
+            // Thermite is only initialized by loadFoundry during the summer event.
+            // Its missing final recipe field causes no native state write.
+            const n=id==='Thermite'?(f[id]??0):f[id];
             if(!count(n)||n>available)return fail('foundry-allocation-change');
             if(!['Plywood','Brick','Wrought_Iron','Sheet_Metal'].includes(id)&&n>0)return fail('unsupported-foundry');
             available-=n;total+=n;
