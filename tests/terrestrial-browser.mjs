@@ -4,24 +4,34 @@ const browser=await chromium.launch({headless:true});
 try{
     const page=await browser.newPage({viewport:{width:412,height:800},isMobile:true,hasTouch:true});
     const errors=[];
-    page.on('pageerror',e=>errors.push(String(e)));
+    page.on('pageerror',e=>{errors.push(String(e));console.error('Civilization page error:',e);});
+    page.on('console',m=>{if(m.text().startsWith('PE fixture:'))console.log(m.text());});
+    page.setDefaultTimeout(15000);
     // Keep external astrology/holidays and native random checks reproducible.
     await page.clock.setFixedTime(new Date('2025-12-11T12:00:00Z'));
-    await page.addInitScript(()=>{Math.random=()=>.99;});
-    await page.goto('http://127.0.0.1:8765/Evolve/');
+    // Native world creation requires varied random draws (e.g. unique choices).
+    // Freeze draws only during measured replay, never during initialization.
+    await page.addInitScript(()=>{let seed=123456789;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};});
+    console.log('PE fixture: initial navigation');
+    await page.goto('http://127.0.0.1:8765/Evolve/',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.peCivilizationTest&&window.peTimeClock);
+    console.log('PE fixture: native sentience initialization');
     await page.evaluate(()=>window.peCivilizationTest.initialize());
-    await page.reload();
+    console.log('PE fixture: reload initialized save');
+    await page.reload({waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.peCivilizationTest&&window.peTimeClock);
-    const start=await page.evaluate(()=>window.peCivilizationTest.run(20));
+    console.log('PE fixture: native warmup');
+    const start=await page.evaluate(()=>{Math.random=()=>.99;return window.peCivilizationTest.run(20);});
     assert.equal(start.state.race.species,'sporgar');
     assert.equal(start.firstRun,false);
     assert.equal(start.phase,0);
+    console.log('PE fixture: analytical projection');
     const plan=await page.evaluate(()=>window.peCivilizationTest.project(100));
     assert.ok(plan.ok,JSON.stringify({reason:plan.reason,boundaries:plan.boundaries,race:start.state.race,
         tech:start.state.tech,city:Object.keys(start.state.city),garrison:start.state.civic.garrison}));
     assert.ok(plan.processed>=20,'Synthetic fixture must cross at least one full long loop');
     assert.equal(plan.liveEligible,false);
+    console.log('PE fixture: native comparison');
     const actual=await page.evaluate(ticks=>window.peCivilizationTest.run(ticks),plan.processed);
     assert.equal(actual.phase,plan.phase);
     const projected=plan.projectedState;
