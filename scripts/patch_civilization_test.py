@@ -87,6 +87,35 @@ function peTestRuntime(){
 function peTestOtherRuntime(){
     return JSON.parse(JSON.stringify({breakdown,tmp_vars}));
 }
+// CI-only in-place scalar transaction. Never install a detached projection
+// as a new global object: Vue and native modules retain object references.
+// Reject structural edits, stale bases and unsupported runtime writes.
+// No time-clock debit or persisted reserve mutation is authorized here.
+function peTestSnapshot(){
+    return {phase:loopTick,firstRun,callbacks:peHasCallbacks(),state:JSON.parse(JSON.stringify(global)),
+        runtime:peTestRuntime(),otherRuntime:peTestOtherRuntime()};
+}
+function peTestScalarWrites(target,before,after,path=[],writes=[]){
+    const object=x=>x!==null&&typeof x==='object';
+    if(object(before)||object(after)){
+        if(!object(before)||!object(after)||!object(target)||
+            Array.isArray(before)!==Array.isArray(after)||
+            Object.keys(before).length!==Object.keys(after).length||
+            Object.keys(before).some(k=>!Object.hasOwn(after,k)||!Object.hasOwn(target,k)))
+            throw Error('Unsupported structural change: '+path.join('.'));
+        for(const k of Object.keys(before)){
+            if(object(before[k])||object(after[k]))peTestScalarWrites(target[k],before[k],after[k],[...path,k],writes);
+            else if(!Object.is(before[k],after[k])){
+                if(!Object.is(target[k],before[k]))throw Error('Stale field: '+[...path,k].join('.'));
+                if(typeof after[k]==='number'&&!Number.isFinite(after[k]))throw Error('Nonfinite projected field');
+                writes.push({target,key:k,before:before[k],after:after[k]});
+            }
+        }
+        return writes;
+    }
+    throw Error('Expected object root');
+}
+let pePendingProjection=null;
 window.peCivilizationTest = {
     initialize(){
         window.peTimeClock.setRunning(false);
@@ -163,7 +192,53 @@ window.peCivilizationTest = {
                     throw Error('Fixture city costs changed at tick '+(i+1));
             }
         }finally{webWorker.s=false;}
-        return {phase:loopTick,firstRun,callbacks:peHasCallbacks(),state:JSON.parse(JSON.stringify(global)),runtime:peTestRuntime(),otherRuntime:peTestOtherRuntime()};
+        return peTestSnapshot();
+    },
+    snapshot(){return peTestSnapshot();},
+    prepare(ticks){
+        pePendingProjection=null;
+        const before=peTestSnapshot(),plan=this.project(ticks);
+        if(!plan.ok||!plan.projectedRuntime)return {ok:false,reason:plan.reason};
+        pePendingProjection={before,plan};
+        return {ok:true,processed:plan.processed,phase:plan.phase};
+    },
+    commit(){
+        const pending=pePendingProjection;
+        pePendingProjection=null; // single use, even on rejection
+        if(!pending)return {ok:false,reason:'no-prepared-projection'};
+        const {before,plan}=pending;
+        if(webWorker.s||peHasCallbacks()||JSON.stringify(peTestSnapshot())!==JSON.stringify(before))
+            return {ok:false,reason:'stale-projection'};
+        const writes=peTestScalarWrites(global,before.state,plan.projectedState);
+        const rt=plan.projectedRuntime;
+        // Only these runtime fields can change in the certified test scope.
+        const allowed=new Set(['buffers','kplv','moraleCap']);
+        for(const key of Object.keys(before.runtime)){
+            if(!allowed.has(key)&&JSON.stringify(before.runtime[key])!==JSON.stringify(rt[key]))
+                throw Error('Unsupported runtime change: '+key);
+        }
+        for(const [id,value] of Object.entries(rt.buffers)){
+            const target=tmp_vars.resource[id];
+            if(!target||!Number.isFinite(value)||target.temp_max!==before.runtime.buffers[id])
+                throw Error('Invalid buffer transaction: '+id);
+            if(target.temp_max!==value)writes.push({target,key:'temp_max',before:target.temp_max,after:value});
+        }
+        const original={phase:loopTick,kplv,moraleCap};
+        const applied=[];
+        try{
+            for(const w of writes){applied.push(w);w.target[w.key]=w.after;}
+            loopTick=plan.phase;kplv=rt.kplv;moraleCap=rt.moraleCap;
+            const actual=peTestSnapshot();
+            if(JSON.stringify(actual.state)!==JSON.stringify(plan.projectedState)||
+                JSON.stringify(actual.runtime)!==JSON.stringify(rt)||actual.phase!==plan.phase)
+                throw Error('Projected readback mismatch');
+            return {ok:true,processed:plan.processed,writes:writes.length,snapshot:actual};
+        }catch(error){
+            for(const w of applied.reverse())w.target[w.key]=w.before;
+            loopTick=original.phase;kplv=original.kplv;moraleCap=original.moraleCap;
+            if(JSON.stringify(peTestSnapshot())!==JSON.stringify(before))throw Error('Projection rollback mismatch');
+            return {ok:false,reason:String(error.message||error)};
+        }
     },
     project(ticks){
         const p=projectOrdinarySporgar(JSON.parse(JSON.stringify(global)),{

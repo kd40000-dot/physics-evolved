@@ -72,4 +72,60 @@ try{
     }
     assert.deepEqual(errors,[]);
     console.log('Synthetic Sporgar complete serialized state matched native full-dispatch replay at five prefixes');
+
+    // Independent identical browser instance; do not restore a native
+    // reference snapshot to fake the analytic branch's starting runtime.
+    const leap=await browser.newPage({viewport:{width:412,height:800},isMobile:true,hasTouch:true});
+    leap.on('pageerror',e=>{errors.push(String(e));console.error('Leap page error:',e);});
+    await leap.clock.setFixedTime(new Date('2025-12-11T12:00:00Z'));
+    await leap.addInitScript(()=>{let seed=123456789;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};});
+    await leap.goto('http://127.0.0.1:8765/Evolve/',{waitUntil:'domcontentloaded'});
+    await leap.waitForFunction(()=>window.peCivilizationTest&&window.peTimeClock);
+    await leap.evaluate(()=>window.peCivilizationTest.initialize());
+    await leap.reload({waitUntil:'domcontentloaded'});
+    await leap.waitForFunction(()=>window.peCivilizationTest&&window.peTimeClock);
+    const leapStart=await leap.evaluate(()=>{Math.random=()=>.99;return window.peCivilizationTest.run(20);});
+    assert.deepEqual(leapStart,start,'Independent fixture start equality');
+
+    // A prepared plan must be discarded if any native tick intervenes.
+    const stale=await leap.evaluate(()=>{
+        const test=window.peCivilizationTest;
+        const prepared=test.prepare(100);
+        test.run(1,true);
+        const before=test.snapshot(),result=test.commit(),after=test.snapshot();
+        return {prepared,result,before,after,reused:test.commit()};
+    });
+    assert.ok(stale.prepared.ok,stale.prepared.reason);
+    assert.deepEqual(stale.result,{ok:false,reason:'stale-projection'});
+    assert.deepEqual(stale.before,stale.after);
+    assert.deepEqual(stale.reused,{ok:false,reason:'no-prepared-projection'});
+
+    // Starting at phase one also exercises a nonzero cadence alignment.
+    const applied=await leap.evaluate(()=>{
+        const test=window.peCivilizationTest,refs=[globalThis.peTimeClock];
+        const prepared=test.prepare(99);
+        if(!prepared.ok)return prepared;
+        const committed=test.commit();
+        if(committed.ok&&refs[0]!==globalThis.peTimeClock)throw Error('Clock identity changed');
+        return committed;
+    });
+    assert.ok(applied.ok,applied.reason);
+    assert.equal(applied.processed,99);
+    const reference=await page.evaluate(()=>window.peCivilizationTest.snapshot());
+    assert.deepEqual(applied.snapshot.state,reference.state,'In-place leap serialized parity');
+    assert.deepEqual(applied.snapshot.runtime,reference.runtime,'In-place leap runtime parity');
+    assert.equal(applied.snapshot.phase,reference.phase);
+    assert.deepEqual(applied.snapshot.otherRuntime,reference.otherRuntime,'In-place leap remaining caches');
+    console.log('Analytical in-place leap',JSON.stringify({ticks:applied.processed,writes:applied.writes,phase:applied.snapshot.phase}));
+
+    // The strongest gate here: both actual running engines continue
+    // normally, crossing multiple mid and long boundaries afterward.
+    for(const n of [1,3,16,20]){
+        const a=await page.evaluate(n=>window.peCivilizationTest.run(n,true),n);
+        const b=await leap.evaluate(n=>window.peCivilizationTest.run(n,true),n);
+        assert.deepEqual(b,a,'Native continuation after in-place analytical leap: '+n);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Analytical in-place transaction, stale-plan rejection and 40 native continuation ticks passed');
+    await leap.close();
 }finally{await browser.close();}
