@@ -28,15 +28,20 @@ try{
     assert.equal(start.firstRun,false);
     assert.equal(start.phase,0);
     console.log('PE fixture: analytical projection');
-    const plan=await page.evaluate(()=>window.peCivilizationTest.project(100));
+    const plans=await page.evaluate(()=>[1,3,4,97,100].map(ticks=>window.peCivilizationTest.project(ticks)));
+    const plan=plans[plans.length-1];
     assert.ok(plan.ok,JSON.stringify({reason:plan.reason,boundaries:plan.boundaries,race:start.state.race,
         tech:start.state.tech,city:Object.keys(start.state.city),garrison:start.state.civic.garrison}));
     assert.ok(plan.processed>=20,'Synthetic fixture must cross at least one full long loop');
     assert.equal(plan.liveEligible,false);
     console.log('PE fixture: native comparison');
-    const actual=await page.evaluate(ticks=>window.peCivilizationTest.run(ticks),plan.processed);
-    assert.equal(actual.phase,plan.phase);
-    const projected=plan.projectedState;
+    let elapsed=0;
+    for(const candidate of plans){
+    assert.ok(candidate.ok,JSON.stringify({reason:candidate.reason,boundaries:candidate.boundaries}));
+    const actual=await page.evaluate(ticks=>window.peCivilizationTest.run(ticks,true),candidate.processed-elapsed);
+    elapsed=candidate.processed;
+    assert.equal(actual.phase,candidate.phase);
+    const projected=candidate.projectedState;
     const differences=[];
     function diff(a,b,path=[]){
         if(a===b)return;
@@ -52,9 +57,11 @@ try{
         calendar:s.city.calendar,days:s.stats.days,event:s.event.t,minor:s.m_event.t,
         foreign:s.civic.foreign,pet:s.race.pet
     });
-    console.log('Native civilization replay',JSON.stringify({ticks:plan.processed,days:plan.projectedDays,
+    console.log('Native civilization replay',JSON.stringify({ticks:candidate.processed,days:candidate.projectedDays,
         mismatchCount:differences.length,differences:differences.slice(0,100)}));
     assert.deepEqual(modeled(projected),modeled(actual.state));
+    assert.deepEqual(projected,actual.state,'Complete serialized fixture parity at tick '+elapsed);
+    }
     assert.deepEqual(errors,[]);
-    console.log('Synthetic Sporgar projected domains matched native full-dispatch replay');
+    console.log('Synthetic Sporgar complete serialized state matched native full-dispatch replay at five prefixes');
 }finally{await browser.close();}

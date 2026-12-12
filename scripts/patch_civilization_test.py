@@ -45,6 +45,26 @@ export function peTestInitUnlockedCity(){
             throw Error('Missing native powered structure: '+id);
     }
 }
+// Evaluate costs in native order, mirroring timeCheck's exclusions.
+// Called only by the synthetic test; no user save or live mutation.
+export function peTestCityCosts(){
+    const snapshot={};
+    for(const id of Object.keys(global.city)){
+        const action=actions.city[id];
+        if(!action?.cost||!global.city[id])continue;
+        const costs=action.doNotAdjustCost?action.cost:adjustCosts(action,false);
+        snapshot[id]=[];
+        for(const res of Object.keys(costs)){
+            if(Object.hasOwn(global.prestige,res)||['Morale','HellArmy','Structs','Bool','Army','Troops'].includes(res))continue;
+            const cost=Number(costs[res]());
+            if(!(cost>0))continue;
+            const key=res==='Species'?global.race.species:res;
+            if(!global.resource[key]||!Number.isFinite(cost))throw Error('Unsupported fixture cost: '+id+':'+res);
+            snapshot[id].push([key,cost]);
+        }
+    }
+    return snapshot;
+}
 ''')
 
 main = upstream / 'main.js'
@@ -52,7 +72,7 @@ s = main.read_text()
 # Keep native cyclic dependency initialization order unchanged.
 anchor = 'import { peHasCallbacks, actions, updateDesc,'
 assert s.count(anchor) == 1
-s = s.replace(anchor, 'import { peTestSentience, peTestInitUnlockedCity, peHasCallbacks, actions, updateDesc,', 1)
+s = s.replace(anchor, 'import { peTestSentience, peTestInitUnlockedCity, peTestCityCosts, peHasCallbacks, actions, updateDesc,', 1)
 s += "\nimport { projectOrdinarySporgar } from './pe-terrestrial-projection.js';\n"
 s += '''
 // The fixture is derived from a fresh native game, not any user's save.
@@ -120,19 +140,25 @@ window.peCivilizationTest = {
             food:global.resource.Food,coal:global.resource.Coal,
             apartment:global.city.apartment,wardenclyffe:global.city.wardenclyffe};
     },
-    run(ticks){
+    run(ticks,verifyCosts=false){
         // Synchronous native dispatch, no live reserve or real-time scheduling.
         window.peTimeClock.shutdown();
         webWorker.s=true;
+        const costSnapshot=verifyCosts?JSON.stringify(peTestCityCosts()):null;
         try{
-            for(let i=0;i<ticks;i++)peRunClock(1,true,false,false);
+            for(let i=0;i<ticks;i++){
+                peRunClock(1,true,false,false);
+                if(verifyCosts&&JSON.stringify(peTestCityCosts())!==costSnapshot)
+                    throw Error('Fixture city costs changed at tick '+(i+1));
+            }
         }finally{webWorker.s=false;}
         return {phase:loopTick,firstRun,callbacks:peHasCallbacks(),state:JSON.parse(JSON.stringify(global))};
     },
     project(ticks){
         const p=projectOrdinarySporgar(JSON.parse(JSON.stringify(global)),{
             ticks,phase:loopTick,astroSign:astrologySign(),summerEvent:Boolean(eventActive('summer')),
-            frozenExternal:true,detachedRegime:{calendarDay:advanceCalendarDay,randomAt:()=>.99}
+            frozenExternal:true,detachedRegime:{calendarDay:advanceCalendarDay,randomAt:()=>.99,
+                affordability:{costs:peTestCityCosts(),format:timeFormat,frozenCosts:true}}
         });
         return p;
     }

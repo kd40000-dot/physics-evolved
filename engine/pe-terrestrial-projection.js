@@ -8,6 +8,7 @@ import {planGuardedResourceWindow} from './pe-terrestrial-window.js';
 import {planTerrestrialTimers} from './pe-terrestrial-timers.js';
 import {certifyCapacityFixedPoint} from './pe-terrestrial-capacity.js';
 import {planOrdinaryLongRegime} from './pe-terrestrial-long.js';
+import {projectCityAffordability} from './pe-terrestrial-affordability.js';
 
 export const SPORGAR_UNMODELED=Object.freeze([
     'mid-loop-capacity-and-workforce-reconciliation',
@@ -115,6 +116,26 @@ export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,froz
         const before=g.resource[id],r=state.resource[id];
         if(before.delta===0&&(before.rate>0||before.rate===0&&before.max===-1)){
             r.diff=+(delta/.25).toFixed(2);r.delta=0;
+        }
+    }
+    // The native affordability scan runs at mid cadence, not every fast
+    // tick. Resolve stock at the LAST mid boundary of this exact prefix.
+    // The optional native cost snapshot is research-only until the runtime
+    // independently certifies every cost dependency and presentation effect.
+    const affordability=detachedRegime?.affordability;
+    const lastMid=limit-(phase+limit)%mid;
+    if(affordability&&lastMid>0){
+        const prefix=lastMid===limit?resources:planGuardedResourceWindow({
+            resources:model.resources,operations:model.operations,guards:model.guards,
+            ticks:lastMid,frozenInputs:true,completeOperations:true});
+        if(!prefix.ok||prefix.processed!==lastMid)return fail('affordability-prefix-disagreement');
+        const atMid=Object.fromEntries(Object.entries(state.resource).map(([id,r])=>[id,
+            {...r,amount:Object.hasOwn(prefix.amounts,id)?prefix.amounts[id]:r.amount}]));
+        const eta=projectCityAffordability({...affordability,resources:atMid});
+        if(!eta.ok)return fail(eta.reason);
+        for(const [id,fields] of Object.entries(eta.fields)){
+            if(!state.city[id])return fail('unknown-affordability-building:'+id);
+            Object.assign(state.city[id],fields);
         }
     }
     // Return phase separately. A future clock transaction must own phase,
