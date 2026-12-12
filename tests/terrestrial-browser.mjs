@@ -20,8 +20,10 @@ try{
     console.log('PE fixture: reload initialized save');
     await page.reload({waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.peCivilizationTest&&window.peTimeClock);
+    console.log('PE fixture: before warmup',JSON.stringify(await page.evaluate(()=>window.peCivilizationTest.inspect())));
     console.log('PE fixture: native warmup');
     const start=await page.evaluate(()=>{Math.random=()=>.99;return window.peCivilizationTest.run(20);});
+    console.log('PE fixture: after warmup',JSON.stringify(await page.evaluate(()=>window.peCivilizationTest.inspect())));
     assert.equal(start.state.race.species,'sporgar');
     assert.equal(start.firstRun,false);
     assert.equal(start.phase,0);

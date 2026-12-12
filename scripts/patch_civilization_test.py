@@ -87,7 +87,8 @@ window.peCivilizationTest = {
         }
         Object.assign(global.civic,{d_job:'unemployed',homeless:0});
         Object.assign(global.civic.govern,{type:'democracy',fr:0,rev:0});
-        Object.assign(global.civic.garrison,{workers:8,max:8,wounded:0,crew:0,protest:0,fatigue:0,m_use:0});
+        // Native mid-loop clears workers of hidden jobs, including garrison.
+        Object.assign(global.civic.garrison,{display:true,disabled:false,workers:8,max:8,wounded:0,crew:0,protest:0,fatigue:0,m_use:0});
         global.civic.taxes.tax_rate=20;
         for(const f of Object.values(global.civic.foreign))Object.assign(f,{trn:0,sab:0});
         global.race.pet={type:'dog',event:0,pet:0};
@@ -110,6 +111,14 @@ window.peCivilizationTest = {
         peTestInitUnlockedCity();
         window.peTimeClock.shutdown();
         save.setItem('evolved',LZString.compressToUTF16(JSON.stringify(global)));
+    },
+    inspect(){
+        return {population:global.resource.sporgar,homeless:global.civic.homeless,
+            defaultJob:global.civic.d_job,garrison:global.civic.garrison,
+            power:global.city.power,powerTotal:global.city.power_total,priority:global.power,
+            jobs:Object.fromEntries(Object.keys(job_desc).map(id=>[id,global.civic[id]])),
+            food:global.resource.Food,coal:global.resource.Coal,
+            apartment:global.city.apartment,wardenclyffe:global.city.wardenclyffe};
     },
     run(ticks){
         // Synchronous native dispatch, no live reserve or real-time scheduling.
