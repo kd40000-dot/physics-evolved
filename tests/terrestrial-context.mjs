@@ -232,3 +232,27 @@ console.log('Integrated detached economy, fixed caps, timers and long calendar/m
     }
     console.log('Detached runtime resource buffers and cyclic counter: 2000 native-reference comparisons passed');
 }
+
+// Event schedule handoff tests: countdown and phase must match, surviving
+// schedules retain conditional event distance, triggered streams expire.
+{
+    const {resolveTerrestrialEventBoundary,continueTerrestrialEventSchedules}=await import(mod(load('pe-terrestrial-boundary.js')));
+    for(let i=0;i<2000;i++){
+        const a=1+rand(999),b=1+rand(850);
+        const schedules={major:{countdown:a,check:1+rand(a)},minor:{countdown:b,check:1+rand(b)}};
+        const g={race:{species:'sporgar'},event:{t:a},m_event:{t:b}};
+        assert.equal(resolveTerrestrialEventBoundary(g,{phase:18,schedules}).ok,false);
+        const resolved=resolveTerrestrialEventBoundary(g,{phase:19,schedules});
+        assert.ok(resolved.ok,resolved.reason);
+        assert.deepEqual(resolved.decisions,{major:schedules.major.check===1,minor:schedules.minor.check===1});
+        g.event.t=resolved.decisions.major?999:a-1;
+        g.m_event.t=resolved.decisions.minor?850:b-1;
+        const next=continueTerrestrialEventSchedules(g,{before:{major:a,minor:b},decisions:resolved.decisions,schedules});
+        assert.ok(next.ok,next.reason);
+        for(const id of ['major','minor']){
+            if(resolved.decisions[id])assert.equal(Object.hasOwn(next.schedules,id),false);
+            else assert.deepEqual(next.schedules[id],{countdown:schedules[id].countdown-1,check:schedules[id].check-1});
+        }
+    }
+    console.log('Terrestrial native event boundary: 2000 randomized schedule handoffs passed');
+}

@@ -73,7 +73,15 @@ s = main.read_text()
 anchor = 'import { peHasCallbacks, actions, updateDesc,'
 assert s.count(anchor) == 1
 s = s.replace(anchor, 'import { peTestSentience, peTestInitUnlockedCity, peTestCityCosts, peHasCallbacks, actions, updateDesc,', 1)
+# CI only: force the two event checks without replacing native event
+# pools, seeded selection, reset, effects, or the surrounding dispatcher.
+major = 'peMajorDecision === null ? Math.rand(0,global.event.t) === 0 : peMajorDecision'
+minor = 'Math.rand(0,global.m_event.t) === 0'
+assert s.count(major) == 1 and s.count(minor) == 1
+s = s.replace(major, 'peTestEventDecisions === null ? (' + major + ') : peTestEventDecisions.major', 1)
+s = s.replace(minor, 'peTestEventDecisions === null ? (' + minor + ') : peTestEventDecisions.minor', 1)
 s += "\nimport { projectOrdinarySporgar } from './pe-terrestrial-projection.js';\n"
+s += "\nimport { resolveTerrestrialEventBoundary, continueTerrestrialEventSchedules } from './pe-terrestrial-boundary.js';\n"
 s += '''
 // The fixture is derived from a fresh native game, not any user's save.
 function peTestRuntime(){
@@ -116,6 +124,7 @@ function peTestScalarWrites(target,before,after,path=[],writes=[]){
     throw Error('Expected object root');
 }
 let pePendingProjection=null;
+let peTestEventDecisions=null;
 window.peCivilizationTest = {
     initialize(){
         window.peTimeClock.setRunning(false);
@@ -195,12 +204,12 @@ window.peCivilizationTest = {
         return peTestSnapshot();
     },
     snapshot(){return peTestSnapshot();},
-    prepare(ticks){
+    prepare(ticks,schedules={}){
         pePendingProjection=null;
-        const before=peTestSnapshot(),plan=this.project(ticks);
+        const before=peTestSnapshot(),plan=this.project(ticks,schedules);
         if(!plan.ok||!plan.projectedRuntime)return {ok:false,reason:plan.reason};
         pePendingProjection={before,plan};
-        return {ok:true,processed:plan.processed,phase:plan.phase};
+        return {ok:true,processed:plan.processed,phase:plan.phase,schedules:plan.schedules,boundaries:plan.boundaries};
     },
     commit(){
         const pending=pePendingProjection;
@@ -232,7 +241,7 @@ window.peCivilizationTest = {
             if(JSON.stringify(actual.state)!==JSON.stringify(plan.projectedState)||
                 JSON.stringify(actual.runtime)!==JSON.stringify(rt)||actual.phase!==plan.phase)
                 throw Error('Projected readback mismatch');
-            return {ok:true,processed:plan.processed,writes:writes.length,snapshot:actual};
+            return {ok:true,processed:plan.processed,writes:writes.length,snapshot:actual,schedules:plan.schedules};
         }catch(error){
             for(const w of applied.reverse())w.target[w.key]=w.before;
             loopTick=original.phase;kplv=original.kplv;moraleCap=original.moraleCap;
@@ -240,10 +249,26 @@ window.peCivilizationTest = {
             return {ok:false,reason:String(error.message||error)};
         }
     },
-    project(ticks){
+    nativeEventTick(decisions){
+        if(loopTick!==19||webWorker.s||typeof decisions?.major!=='boolean'||typeof decisions?.minor!=='boolean')
+            throw Error('Invalid event test dispatch');
+        peTestEventDecisions=decisions;
+        try{return this.run(1);}
+        finally{peTestEventDecisions=null;}
+    },
+    scheduledEventTick(schedules){
+        const resolved=resolveTerrestrialEventBoundary(global,{phase:loopTick,schedules});
+        if(!resolved.ok)return resolved;
+        const before={major:global.event.t,minor:global.m_event.t};
+        const snapshot=this.nativeEventTick(resolved.decisions);
+        const next=continueTerrestrialEventSchedules(global,{before,decisions:resolved.decisions,schedules});
+        if(!next.ok)throw Error(next.reason);
+        return {ok:true,snapshot,decisions:resolved.decisions,schedules:next.schedules};
+    },
+    project(ticks,schedules={}){
         const p=projectOrdinarySporgar(JSON.parse(JSON.stringify(global)),{
             ticks,phase:loopTick,astroSign:astrologySign(),summerEvent:Boolean(eventActive('summer')),
-            frozenExternal:true,detachedRegime:{calendarDay:advanceCalendarDay,randomAt:()=>.99,
+            frozenExternal:true,detachedRegime:{calendarDay:advanceCalendarDay,randomAt:()=>.99,schedules,
                 affordability:{costs:peTestCityCosts(),format:timeFormat,frozenCosts:true},runtime:peTestRuntime()}
         });
         return p;

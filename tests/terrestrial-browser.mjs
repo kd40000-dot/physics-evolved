@@ -127,5 +127,42 @@ try{
     }
     assert.deepEqual(errors,[]);
     console.log('Analytical in-place transaction, stale-plan rejection and 40 native continuation ticks passed');
+    // Exercise a sampled event that occurs before the countdown expires.
+    // The reference dispatch uses native effects with explicitly selected
+    // checks; the leap dispatch must derive the same checks from schedules.
+    const eventStart=await page.evaluate(()=>window.peCivilizationTest.snapshot());
+    assert.equal(eventStart.phase,0);
+    const schedules={major:{countdown:eventStart.state.event.t,check:1},
+        minor:{countdown:eventStart.state.m_event.t,check:2}};
+    const projectedEvent=await leap.evaluate(schedules=>{
+        const test=window.peCivilizationTest;
+        const prepared=test.prepare(100,schedules);
+        if(!prepared.ok)return prepared;
+        const committed=test.commit();
+        return {...committed,boundaries:prepared.boundaries};
+    },schedules);
+    assert.ok(projectedEvent.ok,projectedEvent.reason);
+    assert.equal(projectedEvent.processed,19,'Must stop immediately before the event tick');
+    assert.ok(projectedEvent.boundaries.some(b=>b.events?.some(e=>e.domain==='major-event')));
+    const preEvent=await page.evaluate(()=>window.peCivilizationTest.run(19,true));
+    assert.deepEqual(projectedEvent.snapshot,preEvent,'Pre-event analytical state');
+    const staleSchedule=structuredClone(projectedEvent.schedules);
+    staleSchedule.major.countdown++;
+    const rejected=await leap.evaluate(schedules=>{
+        const test=window.peCivilizationTest,before=test.snapshot();
+        return {result:test.scheduledEventTick(schedules),before,after:test.snapshot()};
+    },staleSchedule);
+    assert.equal(rejected.result.ok,false);
+    assert.deepEqual(rejected.before,rejected.after);
+    const eventNative=await page.evaluate(()=>window.peCivilizationTest.nativeEventTick({major:true,minor:false}));
+    const eventLeap=await leap.evaluate(s=>window.peCivilizationTest.scheduledEventTick(s),projectedEvent.schedules);
+    assert.ok(eventLeap.ok,eventLeap.reason);
+    assert.deepEqual(eventLeap.decisions,{major:true,minor:false});
+    assert.deepEqual(eventLeap.snapshot,eventNative,'Native event effects after analytical leap');
+    assert.equal(Object.hasOwn(eventLeap.schedules,'major'),false);
+    assert.deepEqual(eventLeap.schedules.minor,{countdown:schedules.minor.countdown-1,check:1});
+    console.log('Analytical scheduled event boundary',JSON.stringify({ticks:projectedEvent.processed,
+        major:eventLeap.snapshot.state.event,minor:eventLeap.snapshot.state.m_event,next:eventLeap.schedules}));
+    assert.deepEqual(errors,[]);
     await leap.close();
 }finally{await browser.close();}
