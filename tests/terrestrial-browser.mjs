@@ -61,6 +61,14 @@ try{
         mismatchCount:differences.length,differences:differences.slice(0,100)}));
     assert.deepEqual(modeled(projected),modeled(actual.state));
     assert.deepEqual(projected,actual.state,'Complete serialized fixture parity at tick '+elapsed);
+    const runtimeDifferences=[];
+    for(const key of new Set([...Object.keys(candidate.projectedRuntime),...Object.keys(actual.runtime)])){
+        try{assert.deepEqual(candidate.projectedRuntime[key],actual.runtime[key]);}
+        catch{runtimeDifferences.push(key);}
+    }
+    console.log('Native runtime replay',JSON.stringify({ticks:elapsed,differences:runtimeDifferences,otherCacheKeys:Object.keys(actual.otherRuntime.tmp_vars)}));
+    assert.deepEqual(candidate.projectedRuntime,actual.runtime,'Projected runtime subset at tick '+elapsed);
+    assert.equal(candidate.completeRuntime,false);
     }
     assert.deepEqual(errors,[]);
     console.log('Synthetic Sporgar complete serialized state matched native full-dispatch replay at five prefixes');

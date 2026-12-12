@@ -79,12 +79,14 @@ const offlineURL=mod(load('pe-offline.js').replace('./pe-resource-solver.js',sol
 const longURL=mod(load('pe-terrestrial-long.js').replace('./pe-terrestrial.js',terrain).replace('./pe-terrestrial-market.js',marketURL).replace('./pe-offline.js',offlineURL));
 const {BASE_CAPS,BASE_LABOR,calculateOrdinaryCapacity}=await import(capacityURL);
 const affordabilityURL=mod(load('pe-terrestrial-affordability.js'));
+const runtimeURL=mod(load('pe-terrestrial-runtime.js'));
+const {projectTerrestrialRuntime}=await import(runtimeURL);
 const {projectCityAffordability}=await import(affordabilityURL);
 const {projectOrdinarySporgar}=await import(mod(load('pe-terrestrial-projection.js')
     .replace('./pe-terrestrial-context.js',contextURL).replace('./pe-terrestrial-economy.js',economyURL)
     .replace('./pe-terrestrial-window.js',windowURL).replace('./pe-terrestrial-timers.js',timerURL)
     .replace('./pe-terrestrial-capacity.js',capacityURL).replace('./pe-terrestrial-long.js',longURL)
-    .replace('./pe-terrestrial-affordability.js',affordabilityURL)));
+    .replace('./pe-terrestrial-affordability.js',affordabilityURL).replace('./pe-terrestrial-runtime.js',runtimeURL)));
 function projectionFixture(){
     const g=fixture();
     for(const f of Object.values(g.civic.foreign))Object.assign(f,{trn:0,sab:0});
@@ -201,4 +203,32 @@ console.log('Integrated detached economy, fixed caps, timers and long calendar/m
     }
     assert.equal(projectCityAffordability({costs:{},resources:{},format:String}).ok,false);
     console.log('Detached city affordability: 2000 randomized comparisons with pinned native timeCheck passed');
+}
+
+// Compare against native resetResBuffer/modRes without any approximation of
+// the temporary consumption buffer or the cyclic long counter.
+{
+    const source=native('functions.js');
+    const begin=source.indexOf('export function resetResBuffer()');
+    const end=source.indexOf('export function genCivName(',begin);
+    assert.ok(begin>=0&&end>begin);
+    const nativeBuffers=new Function('global','tmp_vars',source.slice(begin,end).replaceAll('export function','function')+'\nreturn {resetResBuffer,modRes};');
+    for(let i=0;i<2000;i++){
+        const ids=['Food','Lumber','Steel'];
+        const resources=Object.fromEntries(ids.map((id,j)=>[id,{amount:rand(10000)/10,max:j===2?-1:1000,delta:0}]));
+        const before=structuredClone(resources);
+        const tmp={resource:Object.fromEntries(ids.map(id=>[id,{temp_max:0}]))};
+        const api=nativeBuffers({resource:resources,race:{}},tmp);
+        const operations=Array.from({length:8},()=>({id:ids[rand(3)],delta:(rand(2000)-1000)/100}));
+        api.resetResBuffer();
+        for(const {id,delta} of operations)api.modRes(id,delta,false);
+        const kplv=1+rand(60),days=rand(500),rt={firstRun:false,callbacks:false,geneSequence:false,quantumLevel:0,acceleratedTime:0,kplv,moraleCap:100,buffers:Object.fromEntries(ids.map(id=>[id,0]))};
+        const result=projectTerrestrialRuntime({runtime:rt,resources:before,preLastAmounts:{},operations,days,moraleCap:106});
+        assert.ok(result.ok,result.reason);
+        assert.deepEqual(result.runtime.buffers,Object.fromEntries(ids.map(id=>[id,tmp.resource[id].temp_max])));
+        let counter=kplv;for(let n=0;n<days;n++){if(--counter<=0)counter=60;}
+        assert.equal(result.runtime.kplv,counter);
+        assert.equal(result.completeRuntime,false);
+    }
+    console.log('Detached runtime resource buffers and cyclic counter: 2000 native-reference comparisons passed');
 }

@@ -76,6 +76,17 @@ s = s.replace(anchor, 'import { peTestSentience, peTestInitUnlockedCity, peTestC
 s += "\nimport { projectOrdinarySporgar } from './pe-terrestrial-projection.js';\n"
 s += '''
 // The fixture is derived from a fresh native game, not any user's save.
+function peTestRuntime(){
+    return JSON.parse(JSON.stringify({
+        firstRun,callbacks:peHasCallbacks(),geneSequence:gene_sequence,quantumLevel:quantum_level,
+        acceleratedTime:atrack.t,kplv,moraleCap,
+        buffers:Object.fromEntries(Object.entries(tmp_vars.resource).map(([id,r])=>[id,r.temp_max])),
+        p_on,support_on,int_on,gal_on,spire_on,power_generated,active_rituals
+    }));
+}
+function peTestOtherRuntime(){
+    return JSON.parse(JSON.stringify({breakdown,tmp_vars}));
+}
 window.peCivilizationTest = {
     initialize(){
         window.peTimeClock.setRunning(false);
@@ -152,13 +163,13 @@ window.peCivilizationTest = {
                     throw Error('Fixture city costs changed at tick '+(i+1));
             }
         }finally{webWorker.s=false;}
-        return {phase:loopTick,firstRun,callbacks:peHasCallbacks(),state:JSON.parse(JSON.stringify(global))};
+        return {phase:loopTick,firstRun,callbacks:peHasCallbacks(),state:JSON.parse(JSON.stringify(global)),runtime:peTestRuntime(),otherRuntime:peTestOtherRuntime()};
     },
     project(ticks){
         const p=projectOrdinarySporgar(JSON.parse(JSON.stringify(global)),{
             ticks,phase:loopTick,astroSign:astrologySign(),summerEvent:Boolean(eventActive('summer')),
             frozenExternal:true,detachedRegime:{calendarDay:advanceCalendarDay,randomAt:()=>.99,
-                affordability:{costs:peTestCityCosts(),format:timeFormat,frozenCosts:true}}
+                affordability:{costs:peTestCityCosts(),format:timeFormat,frozenCosts:true},runtime:peTestRuntime()}
         });
         return p;
     }

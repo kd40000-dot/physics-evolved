@@ -9,6 +9,7 @@ import {planTerrestrialTimers} from './pe-terrestrial-timers.js';
 import {certifyCapacityFixedPoint} from './pe-terrestrial-capacity.js';
 import {planOrdinaryLongRegime} from './pe-terrestrial-long.js';
 import {projectCityAffordability} from './pe-terrestrial-affordability.js';
+import {projectTerrestrialRuntime} from './pe-terrestrial-runtime.js';
 
 export const SPORGAR_UNMODELED=Object.freeze([
     'mid-loop-capacity-and-workforce-reconciliation',
@@ -138,10 +139,22 @@ export function projectOrdinarySporgar(g,{ticks,phase,astroSign,summerEvent,froz
             Object.assign(state.city[id],fields);
         }
     }
+    let runtimeProjection=null;
+    if(detachedRegime?.runtime){
+        const prior=limit===1?{ok:true,processed:0,amounts:{}}:planGuardedResourceWindow({
+            resources:model.resources,operations:model.operations,guards:model.guards,
+            ticks:limit-1,frozenInputs:true,completeOperations:true});
+        if(!prior.ok||prior.processed!==limit-1)return fail('runtime-prefix-disagreement');
+        runtimeProjection=projectTerrestrialRuntime({runtime:detachedRegime.runtime,
+            resources:g.resource,preLastAmounts:prior.amounts,operations:model.operations,
+            days:longPlan.days,moraleCap:morale.cap});
+        if(!runtimeProjection.ok)return fail(runtimeProjection.reason);
+    }
     // Return phase separately. A future clock transaction must own phase,
     // persistence and elapsed debit together with native final dispatch.
     return {ok:true,processed:limit,phase:(phase+limit)%long,projectedState:state,
         boundaries:horizons.filter(h=>h.safeTicks===limit),resourceWork:{probes:resources.projectionProbes,guardChecks:resources.guardChecks},
         ...(longPlan?{schedules:longPlan.schedules,projectedDays:longPlan.days,approximateRandom:true}:{}),
+        ...(runtimeProjection?{projectedRuntime:runtimeProjection.runtime,completeRuntime:false}:{}),
         completeState:false,liveEligible:false,missingCoverage:[...(longPlan?SPORGAR_REGIME_UNMODELED:SPORGAR_UNMODELED)]};
 }
