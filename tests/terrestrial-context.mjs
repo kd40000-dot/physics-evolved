@@ -78,10 +78,13 @@ const marketURL=mod(load('pe-terrestrial-market.js'));
 const offlineURL=mod(load('pe-offline.js').replace('./pe-resource-solver.js',solverURL));
 const longURL=mod(load('pe-terrestrial-long.js').replace('./pe-terrestrial.js',terrain).replace('./pe-terrestrial-market.js',marketURL).replace('./pe-offline.js',offlineURL));
 const {BASE_CAPS,BASE_LABOR,calculateOrdinaryCapacity}=await import(capacityURL);
+const affordabilityURL=mod(load('pe-terrestrial-affordability.js'));
+const {projectCityAffordability}=await import(affordabilityURL);
 const {projectOrdinarySporgar}=await import(mod(load('pe-terrestrial-projection.js')
     .replace('./pe-terrestrial-context.js',contextURL).replace('./pe-terrestrial-economy.js',economyURL)
     .replace('./pe-terrestrial-window.js',windowURL).replace('./pe-terrestrial-timers.js',timerURL)
-    .replace('./pe-terrestrial-capacity.js',capacityURL).replace('./pe-terrestrial-long.js',longURL)));
+    .replace('./pe-terrestrial-capacity.js',capacityURL).replace('./pe-terrestrial-long.js',longURL)
+    .replace('./pe-terrestrial-affordability.js',affordabilityURL)));
 function projectionFixture(){
     const g=fixture();
     for(const f of Object.values(g.civic.foreign))Object.assign(f,{trn:0,sab:0});
@@ -176,3 +179,26 @@ function completeFixture(){
     assert.equal(projectOrdinarySporgar(g,{...env,ticks:100,phase:0,detachedRegime}).reason,'capacity-change:Lumber');
 }
 console.log('Integrated detached economy, fixed caps, timers and long calendar/market regime passed split-prefix projection');
+
+// Compare the detached untracked ETA calculation with the pinned native
+// implementation, not just expected values from our own formula.
+{
+    const source=native('functions.js');
+    const begin=source.indexOf('export function timeCheck(');
+    const end=source.indexOf('// This function returns the time to complete all remaining Arpa segments.',begin);
+    assert.ok(begin>=0&&end>begin);
+    const nativeTimeCheck=new Function('global','adjustCosts',source.slice(begin,end).replace('export function','function')+'\nreturn timeCheck;');
+    for(let i=0;i<2000;i++){
+        const ids=['Lumber','Stone','Money','Steel'];
+        const resources=Object.fromEntries(ids.map(id=>[id,{amount:rand(10000)/10,max:10000,diff:(rand(300)-100)/10}]));
+        const costs=ids.map(id=>[id,1+rand(10000)/10]);
+        const g={resource:resources,race:{species:'sporgar'},prestige:{},interstellar:{},genes:{},tech:{}};
+        const action={id:'city-test',cost:Object.fromEntries(costs.map(([id,cost])=>[id,()=>cost]))};
+        const native=nativeTimeCheck(g,a=>a.cost)(action,false,true);
+        const actual=projectCityAffordability({costs:{test:costs},resources,format:String,frozenCosts:true});
+        assert.ok(actual.ok,actual.reason);
+        assert.deepEqual(actual.fields.test,{time:String(native.t),bn:native.r});
+    }
+    assert.equal(projectCityAffordability({costs:{},resources:{},format:String}).ok,false);
+    console.log('Detached city affordability: 2000 randomized comparisons with pinned native timeCheck passed');
+}
