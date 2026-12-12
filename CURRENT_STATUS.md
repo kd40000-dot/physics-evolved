@@ -1,0 +1,12 @@
+# Active development checkpoint — 2026-12-12
+
+Read this first when continuing in a new chat. GitHub's default branch `main` is NOT the current development branch.
+
+- Active branch: `alpha-16.2-terrestrial-model`. Always inspect this branch's HEAD and its push-triggered Actions runs, rather than relying on default-branch commit search.
+- Latest installed/device-accepted version: Alpha 16.2, versionCode 59; signed build Android alpha #94 (run 48777461072), branch `alpha-16.2-analytical-offline`, commit a3d3db1. Keep this APK until a newer signed candidate is validated. The earlier 16.1 build on main is obsolete.
+- Current objective: source-derived analytical offline evolution of the complete game state, starting with ordinary terrestrial Sporgar civilization. No approximate resource-only model may debit live time. Detached projections must remain completeState:false/liveEligible:false until full parity and transaction gates are satisfied.
+- Last known validation: run 48955078601 (#113), commit 318cd16, failed in the CI-only civilization browser fixture on reload (native setAction attempted to access a missing powered structure). The pure models, native source comparisons, shared rules, real evolution browser progression and isolated bundle build all passed. The previous constant RNG initialization hang is resolved.
+- This checkpoint's corrective change initializes unlocked structures using native predicates and initStruct after synthetic technology grants, verifies the powered structure invariant before reload, and leaves production renderer and modeled-domain comparison untouched. Verify the resulting HEAD's CI; do not assume success.
+- Next: diagnose any remaining fixture/native dispatcher differences; compare projected and actual state, include affordability and hidden runtime/event/queue side effects, then integrate only certified full-state transactions into live clock; build a permanently signed APK only after validation.
+- User action: none until a new signed candidate or a genuinely necessary device test. Existing private save was analyzed previously; never publish it. See HANDOFF.md for detailed history and licensing.
+- After each successful APK build report signed download, verified tests, user actions, next step and roadmap. When a new chat starts, reconcile this checkpoint against live GitHub branch/CI before acting. Update this checkpoint whenever active branch, accepted APK, blocker or objective changes.

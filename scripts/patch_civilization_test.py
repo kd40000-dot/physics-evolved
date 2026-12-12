@@ -21,6 +21,30 @@ export function peTestSentience(){
     global.tech.evo_fungi=2;
     sentience();
 }
+// Synthetic tech grants bypass the normal research action's struct creation.
+// Use the native unlock predicates and native zero-count defaults, not dummy
+// objects or a patch to the production renderer.
+export function peTestInitUnlockedCity(){
+    const initialized=[];
+    for(const [id,action] of Object.entries(actions.city)){
+        if(typeof action.struct !== 'function' || !checkCityRequirements(id) ||
+            !checkTechQualifications(action,id)) continue;
+        const {p}=action.struct();
+        if(!global[p[1]].hasOwnProperty(p[0])){
+            initStruct(action);
+            initialized.push(id);
+        }
+    }
+    console.log('PE fixture: native zero-count structures '+JSON.stringify(initialized));
+    // Match the exact precondition of native setAction for every eligible
+    // powered building so invalid fixtures fail before saving/reloading.
+    for(const [id,action] of Object.entries(actions.city)){
+        if(!action.powered || !checkCityRequirements(id) ||
+            !checkTechQualifications(action,id))continue;
+        if(!global[action.region||'city']?.[id])
+            throw Error('Missing native powered structure: '+id);
+    }
+}
 ''')
 
 main = upstream / 'main.js'
@@ -28,7 +52,7 @@ s = main.read_text()
 # Keep native cyclic dependency initialization order unchanged.
 anchor = 'import { peHasCallbacks, actions, updateDesc,'
 assert s.count(anchor) == 1
-s = s.replace(anchor, 'import { peTestSentience, peHasCallbacks, actions, updateDesc,', 1)
+s = s.replace(anchor, 'import { peTestSentience, peTestInitUnlockedCity, peHasCallbacks, actions, updateDesc,', 1)
 s += "\nimport { projectOrdinarySporgar } from './pe-terrestrial-projection.js';\n"
 s += '''
 // The fixture is derived from a fresh native game, not any user's save.
@@ -83,6 +107,7 @@ window.peCivilizationTest = {
             expose:false,pause:true,at:0,peExperimentalOffline:false,
             peTime:{version:2,bank:0,phase:0,session:null,report:null}});
         global.queue.queue=[];global.r_queue.queue=[];
+        peTestInitUnlockedCity();
         window.peTimeClock.shutdown();
         save.setItem('evolved',LZString.compressToUTF16(JSON.stringify(global)));
     },
