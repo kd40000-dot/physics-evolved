@@ -165,4 +165,61 @@ try{
         major:eventLeap.snapshot.state.event,minor:eventLeap.snapshot.state.m_event,next:eventLeap.schedules}));
     assert.deepEqual(errors,[]);
     await leap.close();
+
+    // Real reserve-clock integration in the isolated bundle. Start with
+    // 100 ticks banked, warm up without debiting reserve, then checkpoint
+    // after 99 projected ticks. Reload and consume the remaining tick.
+    const clockPage=await browser.newPage({viewport:{width:412,height:800},isMobile:true,hasTouch:true});
+    clockPage.on('pageerror',e=>{errors.push(String(e));console.error('Clock page error:',e);});
+    await clockPage.clock.setFixedTime(new Date('2025-12-11T12:00:00Z'));
+    await clockPage.addInitScript(()=>{let seed=123456789;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};});
+    await clockPage.goto('http://127.0.0.1:8765/Evolve/',{waitUntil:'domcontentloaded'});
+    await clockPage.waitForFunction(()=>window.peCivilizationTest&&window.peTimeClock);
+    await clockPage.evaluate(()=>window.peCivilizationTest.initialize(25000));
+    await clockPage.reload({waitUntil:'domcontentloaded'});
+    await clockPage.waitForFunction(()=>window.peCivilizationTest&&window.peTimeClock);
+    await clockPage.evaluate(()=>{
+        Math.random=()=>.99;
+        window.peCivilizationTest.run(20,false,true);
+        window.peCivilizationTest.startClock(true);
+    });
+    await clockPage.waitForFunction(()=>window.peTimeClock.snapshot().paused&&window.peCivilizationTest.clockLeaps()>0);
+    const interrupted=await clockPage.evaluate(()=>({clock:window.peTimeClock.snapshot(),saved:window.peCivilizationTest.saved(),
+        snapshot:window.peCivilizationTest.snapshot()}));
+    assert.equal(interrupted.clock.bank,250);
+    assert.equal(interrupted.clock.session.processed,24750);
+    assert.equal(interrupted.saved.settings.peTime.bank,250);
+    assert.equal(interrupted.saved.settings.peTime.phase,19);
+    assert.equal(interrupted.saved.settings.peTime.session.analyticalTicks,99);
+    assert.equal(interrupted.saved.settings.peTime.session.nativeCalls,0);
+    assert.deepEqual(interrupted.saved,interrupted.snapshot.state,'Checkpoint atomically contains game and debit');
+    console.log('Clock checkpoint after analytical transaction',JSON.stringify({bank:interrupted.clock.bank,
+        processed:interrupted.clock.session.processed,phase:interrupted.saved.settings.peTime.phase}));
+    await clockPage.reload({waitUntil:'domcontentloaded'});
+    await clockPage.waitForFunction(()=>window.peCivilizationTest&&window.peTimeClock);
+    const restored=await clockPage.evaluate(()=>({clock:window.peTimeClock.snapshot(),snapshot:window.peCivilizationTest.snapshot()}));
+    assert.equal(restored.clock.bank,250);
+    assert.equal(restored.clock.session.processed,24750);
+    assert.equal(restored.snapshot.phase,19);
+    await clockPage.evaluate(()=>{Math.random=()=>.99;window.peCivilizationTest.startClock();});
+    await clockPage.waitForFunction(()=>window.peTimeClock.snapshot().report?.processed===25000&&window.peTimeClock.snapshot().paused);
+    const done=await clockPage.evaluate(()=>({clock:window.peTimeClock.snapshot(),saved:window.peCivilizationTest.saved(),
+        snapshot:window.peCivilizationTest.snapshot()}));
+    assert.equal(done.clock.bank,0);
+    assert.equal(done.clock.session,null);
+    assert.equal(done.clock.report.credited,25000);
+    assert.equal(done.clock.report.processed,25000);
+    assert.equal(done.clock.report.analyticalTicks,99);
+    assert.equal(done.clock.report.nativeCalls,1);
+    assert.equal(done.saved.settings.peTime.phase,0);
+    assert.deepEqual(done.saved.resource,plan.projectedState.resource,'Final resources match native-validated projection');
+    assert.deepEqual(done.saved.city.calendar,plan.projectedState.city.calendar);
+    assert.deepEqual(done.saved.civic,plan.projectedState.civic);
+    console.log('Clock reload and final native tick',JSON.stringify({bank:done.clock.bank,report:done.clock.report}));
+    await clockPage.reload({waitUntil:'domcontentloaded'});
+    await clockPage.waitForFunction(()=>window.peCivilizationTest&&window.peTimeClock);
+    const final=await clockPage.evaluate(()=>window.peTimeClock.snapshot());
+    assert.equal(final.bank,0);assert.equal(final.session,null);assert.equal(final.report.processed,25000);
+    assert.deepEqual(errors,[]);
+    await clockPage.close();
 }finally{await browser.close();}

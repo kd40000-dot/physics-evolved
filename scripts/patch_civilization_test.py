@@ -67,12 +67,33 @@ export function peTestCityCosts(){
 }
 ''')
 
+# Hook the actual clock AFTER debit and report accounting, before the next
+# dispatch. The test can simulate a pause/checkpoint at this exact boundary.
+# This patch is used only by the isolated browser validation bundle.
+clock = upstream / 'pe-clock.js'
+clock_source = clock.read_text()
+debit_anchor = '                    if(performance.now()>=deadline)break;'
+assert clock_source.count(debit_anchor) == 1
+clock.write_text(clock_source.replace(debit_anchor,
+    '                    if(window.peCivilizationTest?.afterClockDebit?.())break;\n'+debit_anchor,1))
+
 main = upstream / 'main.js'
 s = main.read_text()
 # Keep native cyclic dependency initialization order unchanged.
 anchor = 'import { peHasCallbacks, actions, updateDesc,'
 assert s.count(anchor) == 1
 s = s.replace(anchor, 'import { peTestSentience, peTestInitUnlockedCity, peTestCityCosts, peHasCallbacks, actions, updateDesc,', 1)
+# Use the actual clock and policy with an explicitly opted-in fixture adapter.
+# Retain the production adapter for every other test and all signed builds.
+clock_adapter = 'advanceCivilization: createCivilizationAdapter('
+assert s.count(clock_adapter) == 1
+s = s.replace(clock_adapter, 'advanceCivilization: peTestClockAdapter(createCivilizationAdapter(', 1)
+adapter_end = 'power_generated}) }), advanceEvolution:'
+assert s.count(adapter_end) == 1
+s = s.replace(adapter_end, 'power_generated}) })), advanceEvolution:', 1)
+complete = "onComplete: report => messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress'])"
+assert s.count(complete) == 1
+s = s.replace(complete, 'onComplete: peTestClockComplete', 1)
 # CI only: force the two event checks without replacing native event
 # pools, seeded selection, reset, effects, or the surrounding dispatcher.
 major = 'peMajorDecision === null ? Math.rand(0,global.event.t) === 0 : peMajorDecision'
@@ -125,8 +146,31 @@ function peTestScalarWrites(target,before,after,path=[],writes=[]){
 }
 let pePendingProjection=null;
 let peTestEventDecisions=null;
+let peTestClockMode=false,peTestClockDispatch=false,peTestInterrupt=false,peTestClockLeaps=0;
+function peTestClockAdapter(original){
+    return available=>{
+        if(!peTestClockMode)return original(available);
+        // Keep the final native tick visible. Any unsupported prefix is
+        // handled by the real policy, not silently counted as analytical.
+        if(firstRun||available<2||peHasCallbacks())return {reason:'fixture-native-fallback'};
+        const test=window.peCivilizationTest,prepared=test.prepare(available-1);
+        if(!prepared.ok)return {reason:prepared.reason||'fixture-plan-rejected'};
+        peTestClockDispatch=true;
+        try{
+            const committed=test.commit();
+            if(!committed.ok)return {reason:committed.reason};
+            peTestClockLeaps++;
+            return {ticks:committed.processed,mode:'civilization',quiet:true,nativeCalls:0,
+                analyticalTicks:committed.processed,profile:null};
+        }finally{peTestClockDispatch=false;}
+    };
+}
+function peTestClockComplete(report){
+    messageQueue('Offline progression: '+timeFormat(report.processed/1000)+' processed.', 'success', false, ['progress']);
+    if(peTestClockMode)global.settings.pause=true;
+}
 window.peCivilizationTest = {
-    initialize(){
+    initialize(bank=0){
         window.peTimeClock.setRunning(false);
         peTestSentience();
         global.tech={primitive:3,compost:4,housing:3,currency:2,storage:2,axe:4,banking:2,
@@ -175,7 +219,7 @@ window.peCivilizationTest = {
         Object.assign(global.settings,{showResearch:true,showCivic:true,showIndustry:true,showResources:true,
             showMarket:true,showStorage:true,showPowerGrid:true,showMil:true,lowPowerBalance:false,
             expose:false,pause:true,at:0,peExperimentalOffline:false,
-            peTime:{version:2,bank:0,phase:0,session:null,report:null}});
+            peTime:{version:2,bank,phase:0,session:null,report:null}});
         global.queue.queue=[];global.r_queue.queue=[];
         peTestInitUnlockedCity();
         window.peTimeClock.shutdown();
@@ -189,9 +233,10 @@ window.peCivilizationTest = {
             food:global.resource.Food,coal:global.resource.Coal,
             apartment:global.city.apartment,wardenclyffe:global.city.wardenclyffe};
     },
-    run(ticks,verifyCosts=false){
+    run(ticks,verifyCosts=false,keepClock=false){
         // Synchronous native dispatch, no live reserve or real-time scheduling.
-        window.peTimeClock.shutdown();
+        if(keepClock)window.peTimeClock.setRunning(false);
+        else window.peTimeClock.shutdown();
         webWorker.s=true;
         const costSnapshot=verifyCosts?JSON.stringify(peTestCityCosts()):null;
         try{
@@ -204,6 +249,19 @@ window.peCivilizationTest = {
         return peTestSnapshot();
     },
     snapshot(){return peTestSnapshot();},
+    startClock(interrupt=false){
+        peTestClockMode=true;peTestInterrupt=interrupt;peTestClockLeaps=0;
+        global.settings.pause=false;
+        window.peTimeClock.setRunning(true);
+    },
+    afterClockDebit(){
+        if(!peTestClockMode||!peTestInterrupt||!peTestClockLeaps)return false;
+        peTestInterrupt=false;
+        global.settings.pause=true;
+        return true;
+    },
+    saved(){return JSON.parse(LZString.decompressFromUTF16(save.getItem('evolved')));},
+    clockLeaps(){return peTestClockLeaps;},
     prepare(ticks,schedules={}){
         pePendingProjection=null;
         const before=peTestSnapshot(),plan=this.project(ticks,schedules);
@@ -216,7 +274,7 @@ window.peCivilizationTest = {
         pePendingProjection=null; // single use, even on rejection
         if(!pending)return {ok:false,reason:'no-prepared-projection'};
         const {before,plan}=pending;
-        if(webWorker.s||peHasCallbacks()||JSON.stringify(peTestSnapshot())!==JSON.stringify(before))
+        if((webWorker.s&&!peTestClockDispatch)||peHasCallbacks()||JSON.stringify(peTestSnapshot())!==JSON.stringify(before))
             return {ok:false,reason:'stale-projection'};
         const writes=peTestScalarWrites(global,before.state,plan.projectedState);
         const rt=plan.projectedRuntime;
