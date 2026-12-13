@@ -31,6 +31,13 @@ try{
     // The test fixture checks its availability without mutating any state.
     const previewDisabled=await page.evaluate(()=>window.peTerrestrialPreview());
     assert.deepEqual(previewDisabled,{ok:false,reason:'developer-tools-disabled'});
+    const preview=await page.evaluate(()=>window.peCivilizationTest.preview());
+    assert.ok(preview.ok,JSON.stringify(preview));
+    assert.equal(preview.mode,'read-only-preview');
+    assert.equal(preview.liveEligible,false);
+    assert.ok(preview.projectedTicks>0&&preview.projectedTicks<=115200);
+    assert.deepEqual(await page.evaluate(()=>window.peCivilizationTest.snapshot()),start);
+    console.log('Production civilization read-only preview',JSON.stringify(preview));
     console.log('PE fixture: analytical projection');
     const plans=await page.evaluate(()=>[1,3,4,97,100].map(ticks=>window.peCivilizationTest.project(ticks)));
     const plan=plans[plans.length-1];

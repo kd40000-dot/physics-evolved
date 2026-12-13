@@ -101,7 +101,7 @@ minor = 'Math.rand(0,global.m_event.t) === 0'
 assert s.count(major) == 1 and s.count(minor) == 1
 s = s.replace(major, 'peTestEventDecisions === null ? (' + major + ') : peTestEventDecisions.major', 1)
 s = s.replace(minor, 'peTestEventDecisions === null ? (' + minor + ') : peTestEventDecisions.minor', 1)
-s += "\nimport { projectOrdinarySporgar } from './pe-terrestrial-projection.js';\n"
+# Production patch already imports the detached projector for its read-only preview.
 s += "\nimport { resolveTerrestrialEventBoundary, continueTerrestrialEventSchedules } from './pe-terrestrial-boundary.js';\n"
 s += '''
 // The fixture is derived from a fresh native game, not any user's save.
@@ -249,6 +249,15 @@ window.peCivilizationTest = {
         return peTestSnapshot();
     },
     snapshot(){return peTestSnapshot();},
+    preview(){
+        const previous=global.settings.expose;
+        global.settings.expose=true;
+        try{
+            const before=peTestSnapshot(),result=window.peTerrestrialPreview();
+            if(JSON.stringify(peTestSnapshot())!==JSON.stringify(before))throw Error('Preview mutated engine state');
+            return result;
+        }finally{global.settings.expose=previous;}
+    },
     startClock(interrupt=false){
         peTestClockMode=true;peTestInterrupt=interrupt;peTestClockLeaps=0;
         global.settings.pause=false;
