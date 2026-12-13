@@ -88,3 +88,9 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           node tests/terrestrial-browser.mjs
+
+  signed-device-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/alpha-16.2-terrestrial-model'
+    needs: detached-models
+    uses: ./.github/workflows/android.yml
+    secrets: inherit

@@ -26,7 +26,7 @@ try{
         Object.assign(g.resource.DNA,{amount:0,max:140,delta:0,display:true,rate:1});
         return LZString.compressToBase64(JSON.stringify(g));
     },base);
-    writeFileSync('Physics-Evolved-alpha16.2-benchmark-save.txt',fixture+'\n');
+    writeFileSync('Physics-Evolved-alpha16.3-benchmark-save.txt',fixture+'\n');
     await origin.close();
     async function replay({experimental,bank,countdown,seed}){
         const page=await browser.newPage({viewport:{width:412,height:800},isMobile:true,hasTouch:true});

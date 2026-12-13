@@ -324,7 +324,7 @@
             panel=document.createElement('details');panel.className='pe-resource-diagnostics';
             panel.innerHTML='<summary>Analytical simulation diagnostics</summary><p>Native comparison or guarded alternating native/replacement test. Keep the game running while sampling.</p><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="start">Sample 480 ticks</button><button type="button" data-pe-diag="stop">Stop</button></div><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="experiment">Verify experimental production (480 ticks)</button></div><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="replace">Test production replacement (480 ticks)</button></div><div class="pe-diagnostic-status" role="status"></div><pre class="pe-diagnostic-reasons"></pre><strong>Multi-tick predictions</strong><pre class="pe-diagnostic-predictions"></pre><div class="pe-diagnostic-buttons"><button type="button" data-pe-diag="copy">Copy results</button><button type="button" data-pe-diag="export">Export JSON</button></div><textarea class="pe-diagnostic-output" readonly hidden aria-label="Diagnostic JSON"></textarea><p class="pe-diagnostic-feedback" role="status"></p>';
             const output=panel.querySelector('textarea'),feedback=panel.querySelector('.pe-diagnostic-feedback');
-            const json=()=>JSON.stringify({version:'16.2',...api.snapshot()},null,2);
+            const json=()=>JSON.stringify({version:'16.3',...api.snapshot()},null,2);
             panel.querySelector('[data-pe-diag=start]').addEventListener('click',()=>{api.start(480);feedback.textContent='Sampling started.';output.hidden=true;refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=experiment]').addEventListener('click',()=>{api.startExperimental(480);feedback.textContent='Experimental verification started.';output.hidden=true;refreshResourceDiagnostics(state,host);});
             panel.querySelector('[data-pe-diag=replace]').addEventListener('click',()=>{api.startExperimental(480,true);feedback.textContent='Alternating native and replacement ticks.';output.hidden=true;refreshResourceDiagnostics(state,host);});
@@ -377,6 +377,18 @@
                 btn.addEventListener('click',()=>window.peTimeClock.setExperimentalOffline(!window.peTimeClock.snapshot().experimentalOffline));
                 const note=document.createElement('small');note.textContent='Experimental offline progression: source-derived ordinary evolution with scheduled events; guarded sampled civilization batches. Unsupported states use native replay.';
                 host.append(btn,note);
+            }
+            if(window.peTerrestrialPreview&&!host.querySelector('.pe-terrestrial-preview')){
+                const panel=document.createElement('div');panel.className='pe-terrestrial-preview';
+                const btn=document.createElement('button');btn.type='button';btn.textContent='Analyze civilization (8h preview)';
+                const note=document.createElement('small');note.textContent='Read-only diagnostic: predicts the next supported interval without advancing the game or spending offline time.';
+                const output=document.createElement('textarea');output.readOnly=true;output.hidden=true;output.rows=12;
+                output.setAttribute('aria-label','Analytical civilization preview JSON');
+                output.style.width='100%';
+                btn.addEventListener('click',()=>{
+                    output.hidden=false;output.value=JSON.stringify(window.peTerrestrialPreview(),null,2);
+                });
+                panel.append(btn,note,output);host.append(panel);
             }
             const offlineBtn=host.querySelector('.pe-experimental-offline'),offlineText='Experimental offline: '+(state.experimentalOffline?'On':'Off');
             if(offlineBtn.textContent!==offlineText)offlineBtn.textContent=offlineText;

@@ -27,6 +27,10 @@ try{
     assert.equal(start.state.race.species,'sporgar');
     assert.equal(start.firstRun,false);
     assert.equal(start.phase,0);
+    // The signed-bundle preview is exposed only through developer mode.
+    // The test fixture checks its availability without mutating any state.
+    const previewDisabled=await page.evaluate(()=>window.peTerrestrialPreview());
+    assert.deepEqual(previewDisabled,{ok:false,reason:'developer-tools-disabled'});
     console.log('PE fixture: analytical projection');
     const plans=await page.evaluate(()=>[1,3,4,97,100].map(ticks=>window.peCivilizationTest.project(ticks)));
     const plan=plans[plans.length-1];

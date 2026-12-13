@@ -382,6 +382,11 @@ path.write_text(s)
 # integer count; ordinary event arguments still use the upstream multiplier.
 path = Path(sys.argv[1]) / 'src/jobs.js'
 s = path.read_text()
+# Native loadJob overwrites the professor impact with 0.5 even when the
+# native mid loop has already derived the shelving bonus. Preserve the
+# same source-derived value at reload rather than lose production until
+# the next mid tick. New/unresearched civilizations keep the native base.
+replace("    loadJob('professor',define,0.5,6,'advanced');", "    loadJob('professor',define,global.tech['science'] >= 3 && global.city['library'] ? 0.5 + global.city.library.count * 0.01 : 0.5,6,'advanced');")
 start=s.index('    var id = servant ?')
 end=s.index('\nexport function loadServants',start)
 part=s[start:end]
@@ -1115,4 +1120,49 @@ s = path.read_text()
 s, n = re.subn(r'<svg version="1[.]1" x="0px" y="0px" width="12px" height="12px"[^>]*>[\s\S]*?</svg>', "${window.peIconMarkup('settings')}", s)
 assert n == 1
 s = s.replace('<i class="fas fa-sort-down"></i>', "${window.peIconMarkup('chevron','pe-sort-icon')}")
+path.write_text(s)
+
+# Alpha 16.3: read-only source-derived civilization preview in the production
+# bundle. No new adapter is registered with the reserve clock. The preview
+# never runs a native tick, writes a save, changes RNG state, or debits time.
+engine = Path(__file__).resolve().parents[1] / 'engine'
+for source in engine.glob('pe-terrestrial*.js'):
+    shutil.copyfile(source, Path(sys.argv[1]) / 'src' / source.name)
+path = Path(sys.argv[1]) / 'src/main.js'
+s = path.read_text()
+s += """
+import { projectOrdinarySporgar } from './pe-terrestrial-projection.js';
+window.peTerrestrialPreview = function(){
+    if(!global.settings.expose)return {ok:false,reason:'developer-tools-disabled'};
+    const started=performance.now(),ticks=115200;
+    // Private deterministic diagnostic stream; independent of native RNG.
+    // Addresses keep repeated predictions and shortened prefixes stable.
+    const seed=String(global.seed)+':'+String(global.stats.days);
+    const randomAt=(...address)=>{
+        let hash=2166136261;
+        for(const c of JSON.stringify([seed,...address]))hash=Math.imul(hash^c.charCodeAt(0),16777619);
+        hash^=hash>>>16;hash=Math.imul(hash,0x7feb352d);hash^=hash>>>15;
+        hash=Math.imul(hash,0x846ca68b);hash^=hash>>>16;
+        return (hash>>>0)/4294967296;
+    };
+    try{
+        const before=JSON.parse(JSON.stringify(global));
+        const plan=projectOrdinarySporgar(before,{
+            ticks,phase:loopTick,astroSign:astrologySign(),summerEvent:Boolean(eventActive('summer')),
+            frozenExternal:true,detachedRegime:{calendarDay:advanceCalendarDay,randomAt}
+        });
+        const result={version:'16.3',mode:'read-only-preview',ok:plan.ok,requestedTicks:ticks,
+            projectedTicks:plan.processed||0,projectedSeconds:(plan.processed||0)*.25,
+            phaseBefore:loopTick,phaseAfter:plan.phase??loopTick,
+            computationMs:performance.now()-started,reason:plan.reason??null,
+            boundaries:plan.boundaries??[],completeState:false,liveEligible:false,
+            missingCoverage:plan.missingCoverage??[]};
+        if(plan.ok)result.resourceChanges=Object.fromEntries(Object.entries(plan.projectedState.resource)
+            .filter(([id,r])=>r.display&&r.amount!==before.resource[id]?.amount)
+            .map(([id,r])=>[id,r.amount-before.resource[id].amount]));
+        return result;
+    }catch(error){return {version:'16.3',mode:'read-only-preview',ok:false,
+        reason:String(error.message||error),completeState:false,liveEligible:false};}
+};
+"""
 path.write_text(s)
